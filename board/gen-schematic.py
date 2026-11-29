@@ -257,7 +257,9 @@ fpga = {
     '36': 'tmds_d2_p', '37': 'tmds_d2_n', '42': 'tmds_clk_p', '43': 'tmds_clk_n',
     '6': 'din', '9': 'irq', '12': 'uart_rx', '13': 'uart_tx',
     '18': 'usb1_dp', '19': 'usb1_dm', '21': 'usb2_dp', '23': 'usb2_dm',
-    '2': 'audio_out', '3': 'amp_sd_n',
+    '2': 'audio_out', '3': 'amp_sd_n', '38': 'spi_cs0_n', '11': 'spi_cs1_n',
+    # The RGB pins, open-drain I/O when the LED drivers are unused.
+    '39': 'i2c_sda', '40': 'i2c_scl', '41': 'hdmi_hpd',
 }
 title('FPGA', 20, 20)
 place('U1', 'FPGA_Lattice:ICE40UP5K-SG48ITR', 'ICE40UP5K-SG48I', 50, 90, fpga,
@@ -422,12 +424,36 @@ for n in ('VBUS_IN', '+5V', '5V_A', 'GND', 'VPP', 'VPHY', 'VPLL', 'USB1_VBUS', '
     c.flag(n)
 # HDMI, docs/vga.md: each TMDS line is an FPGA pin through 270 ohms, a
 # starting point, into the sink's 50 ohms to 3.3 V.  The resistors belong at
-# the FPGA.  +5V through a Schottky, so a monitor can't feed the board; DDC,
-# CEC and hot plug detect are not connected, as the RTL has no use for them.
+# the FPGA.  +5V through a Schottky, so a monitor can't feed the board; DDC
+# and CEC are not connected, as there are no pins for them.
 c = Column(x, c.y + 10, 'HDMI')
 for n in ('d0_p', 'd0_n', 'd1_p', 'd1_n', 'd2_p', 'd2_n', 'clk_p', 'clk_n'):
     c.r('270', f'tmds_{n}', f'HDMI_{n.upper()}')
 c.row('D', 'Device:D_Schottky', 'B5819W', 'HDMI_5V', '+5V', 'Diode_SMD:D_SOD-123', 'C8598')
+# Hot plug detect: the monitor's, up to 5.3 V, divided by 0.6 for pin 41, which
+# may not take 5 V.  A sink's usual 5 V through 1k reads about 2.8 V, over the
+# 2.0 V the pin needs; the 15k reads low with nothing plugged in.
+c.r('10k', 'HDMI_HPD_5V', 'hdmi_hpd')
+c.r('15k', 'hdmi_hpd', 'GND')
+# The SPI header, rtl/spi.sv: a Pmod socket, Digilent's extended SPI pinout,
+# on the flash's clock and data.  33 ohms in each line out, at the junction,
+# so the header's wiring is a damped stub on the flash's clock; 270 ohms in
+# MISO, so a header device that drives it when it shouldn't loses to the
+# flash.  The selects are held high while the FPGA is unconfigured, so
+# nothing on the header answers while the flash is programmed or read.
+c = Column(x - 2 * W, 280, 'SPI header')
+c.r('33', 'FLASH_CLK', 'HDR_SCK')
+c.r('33', 'FLASH_DI', 'HDR_MOSI')
+c.r('270', 'HDR_MISO', 'FLASH_DO')
+c.r('33', 'spi_cs0_n', 'HDR_CS0_N')
+c.r('33', 'spi_cs1_n', 'HDR_CS1_N')
+c.r('10k', '+3V3', 'spi_cs0_n')
+c.r('10k', '+3V3', 'spi_cs1_n')
+c.c('0.1u', '+3V3')
+# I2C on a Qwiic / STEMMA QT socket: pins 39 and 40 are open-drain, so the
+# bus's own pull-ups make its highs.
+c.r('2.2k', '+3V3', 'i2c_sda')
+c.r('2.2k', '+3V3', 'i2c_scl')
 
 # --- regulators, ESD, audio ICs, connectors -------------------------------------------
 x, dy = 50, 345
@@ -473,11 +499,23 @@ place('J4', 'fructus:PJ-3900-04', 'PJ-3900-04', x + 285, dy + 45,
 place('J5', 'Connector_Generic_MountingPin:Conn_01x02_MountingPin', 'B2B-PH-SM4-TB', x + 285, dy + 80,
       {'1': 'SPK_P', '2': 'SPK_N', 'MP': 'GND'},
       'Connector_JST:JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical', 'C160352')
+# Pmod numbering, 1-6 the upper row, 7-12 the lower, is odd and even pads here:
+# Pmod n is pad 2n - 1 for n <= 6, pad 2(n - 6) above.  Which row is upper
+# depends on the footprint: check it there.
+pmod = {1: 'HDR_CS0_N', 2: 'HDR_MOSI', 3: 'HDR_MISO', 4: 'HDR_SCK', 5: 'GND', 6: '+3V3',
+        9: 'HDR_CS1_N', 11: 'GND', 12: '+3V3'}
+place('J7', 'Connector_Generic:Conn_02x06_Odd_Even', 'Pmod SPI', x + 400, dy + 130,
+      {str(2 * n - 1 if n <= 6 else 2 * (n - 6)): v for n, v in pmod.items()},
+      'Connector_PinSocket_2.54mm:PinSocket_2x06_P2.54mm_Horizontal', 'C2936003')
 place('J6', 'Connector:HDMI_A', 'HDMI-019S', x + 400, dy + 60,
       {'1': 'HDMI_D2_P', '3': 'HDMI_D2_N', '4': 'HDMI_D1_P', '6': 'HDMI_D1_N',
        '7': 'HDMI_D0_P', '9': 'HDMI_D0_N', '10': 'HDMI_CLK_P', '12': 'HDMI_CLK_N',
-       '2': 'GND', '5': 'GND', '8': 'GND', '11': 'GND', '17': 'GND', 'SH': 'GND', '18': 'HDMI_5V'},
+       '2': 'GND', '5': 'GND', '8': 'GND', '11': 'GND', '17': 'GND', 'SH': 'GND', '18': 'HDMI_5V',
+       '19': 'HDMI_HPD_5V'},
       'fructus:HDMI_A_SOFNG_HDMI-019S', 'C111617')
+place('J8', 'Connector_Generic_MountingPin:Conn_01x04_MountingPin', 'Qwiic', x + 400, dy + 175,
+      {'1': 'GND', '2': '+3V3', '3': 'i2c_sda', '4': 'i2c_scl', 'MP': 'GND'},
+      'Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal', 'C160404')
 
 # --- write ---------------------------------------------------------------------------
 out = ['(kicad_sch (version 20250114) (generator "gen-schematic") (generator_version "9.0") '

@@ -34,3 +34,6 @@ set_io usb_dm 19
 # the SPI port's header, sharing the flash's clock and data pins
 set_io spi_cs0_n 38
 set_io spi_cs1_n 11
+# I2C on the Qwiic socket, i2c_sda 39 and i2c_scl 40, and HDMI's hot plug
+# detect through a divider, hdmi_hpd 41, for when the RTL has those ports: the
+# RGB pins, open-drain I/O (SB_IO_OD) when the LED drivers are unused.

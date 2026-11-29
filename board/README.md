@@ -16,6 +16,8 @@
 | `TYPE-C-31-M-12-C165948.pdf` | USB-C socket | <https://www.lcsc.com/product-detail/C165948.html> |
 | `HDMI-019S-C111617.pdf` | HDMI socket, SOFNG `HDMI-019S`, type A, SMD right angle; land pattern and pin list on page 2 | <https://www.lcsc.com/product-detail/C111617.html> |
 | `907-111A1012D10200-C2341.pdf` | dual USB-A socket | <https://www.lcsc.com/product-detail/C2341.html> |
+| `DW254W-C2936003.pdf` | SPI header, DEALON `DW254W-22-12-85`, 2x6 2.54 mm right-angle socket, used as a Pmod host | <https://www.lcsc.com/product-detail/C2936003.html> |
+| `SH-JST-C160404.pdf` | I2C socket, JST `SM04B-SRSS-TB`, 1 mm SMD side entry, Qwiic / STEMMA QT pinout; JST's SH catalogue | <https://www.lcsc.com/product-detail/C160404.html> |
 | `PH-JST-C160352.pdf` | speaker connector, JST `B2B-PH-SM4-TB`, 2 mm SMD vertical; JST's PH catalogue | <https://www.lcsc.com/product-detail/C160352.html> |
 | `RVT-series-C970684.pdf` | DMBJ's RVT sheet: 100 µF 16 V, audio output, `RVT1C101M0605`; 22 µF 16 V, USB-A port rails, `RVT1C220M0505` ([C970662](https://www.lcsc.com/product-detail/C970662.html)) | <https://www.lcsc.com/product-detail/C970684.html> |
 | `74LVC1G34-C52140426.pdf` | audio buffer, MDD `74LVC1G34GW`, SOT353 | <https://www.lcsc.com/product-detail/C52140426.html> |
