@@ -17,6 +17,7 @@
 # =============================================================================
 
 import copy
+import csv
 import os
 import re
 import uuid
@@ -125,8 +126,13 @@ def title(text, x, y):
                  f'(effects (font (size 2.54 2.54) (bold yes)) (justify left bottom)) (uuid "{uid()}"))')
 
 
+parts = []  # (ref, value, footprint, LCSC, dnp), for the JLC BOM
+
+
 def place(ref, lib_id, value, x, y, nets, fp='', lcsc='', rot=0, dnp=False, unit_dx=0):
     """nets: pin number -> net; a pin not named gets a no-connect mark."""
+    if not ref.startswith('#'):
+        parts.append((ref, value, fp, lcsc, dnp))
     _, pins = symbol(lib_id)
     x, y = round(x / 2.54) * 2.54, round(y / 2.54) * 2.54  # pins land on the connection grid
     assert all(n in pins for n in nets), (ref, [n for n in nets if n not in pins])
@@ -549,3 +555,25 @@ out += items + instances
 out.append('(sheet_instances (path "/" (page "1"))) (embedded_fonts no))')
 with open(f'{HERE}/fructus.kicad_sch', 'w', encoding='utf-8') as f:
     f.write('\n'.join(out) + '\n')
+
+# --- JLC's BOM: one row per part, fitted parts only ---------------------------------
+# JLC's assembly reads the columns by name and matches parts by "JLCPCB Part #".
+missing = [r for r, v, fp, lcsc, dnp in parts if not dnp and not lcsc]
+assert not missing, f'fitted parts with no LCSC number: {missing}'
+
+
+def natural(ref):
+    m = re.match(r'([A-Z]+)(\d+)', ref)
+    return m.group(1), int(m.group(2))
+
+
+groups = {}
+for r, v, fp, lcsc, dnp in parts:
+    if not dnp:
+        groups.setdefault((v, fp.split(':')[-1], lcsc), []).append(r)
+rows = sorted(groups.items(), key=lambda kv: natural(min(kv[1], key=natural)))
+with open(f'{HERE}/fructus-jlc-bom.csv', 'w', encoding='utf-8', newline='') as f:
+    w = csv.writer(f)
+    w.writerow(['Comment', 'Designator', 'Footprint', 'JLCPCB Part #'])
+    for (v, fp, lcsc), refs in rows:
+        w.writerow([v, ','.join(sorted(refs, key=natural)), fp, lcsc])

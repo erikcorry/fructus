@@ -1,5 +1,9 @@
 # The board
 
+`gen-schematic.py` writes `fructus.kicad_sch` and `fructus-jlc-bom.csv`, the BOM
+for JLC's assembly: fitted parts only, matched by LCSC number.  Edit the
+script, not those files.
+
 `datasheets/` is not in git: the PDFs are the vendors' copyright.  They come from:
 
 | file | what | source |
