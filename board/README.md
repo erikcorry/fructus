@@ -14,6 +14,7 @@
 | `W25Q32JV-DTR-C6000508.pdf` | flash | <https://www.lcsc.com/product-detail/C6000508.html> |
 | `AP2127-C156285.pdf` | 3.3 V and 1.2 V regulators, `AP2127K-3.3TRG1`, `AP2127K-1.2TRG1` | <https://www.lcsc.com/product-detail/C156285.html> |
 | `TYPE-C-31-M-12-C165948.pdf` | USB-C socket | <https://www.lcsc.com/product-detail/C165948.html> |
+| `HDMI-019S-C111617.pdf` | HDMI socket, SOFNG `HDMI-019S`, type A, SMD right angle; land pattern and pin list on page 2 | <https://www.lcsc.com/product-detail/C111617.html> |
 | `907-111A1012D10200-C2341.pdf` | dual USB-A socket | <https://www.lcsc.com/product-detail/C2341.html> |
 | `PH-JST-C160352.pdf` | speaker connector, JST `B2B-PH-SM4-TB`, 2 mm SMD vertical; JST's PH catalogue | <https://www.lcsc.com/product-detail/C160352.html> |
 | `RVT-series-C970684.pdf` | DMBJ's RVT sheet: 100 µF 16 V, audio output, `RVT1C101M0605`; 22 µF 16 V, USB-A port rails, `RVT1C220M0505` ([C970662](https://www.lcsc.com/product-detail/C970662.html)) | <https://www.lcsc.com/product-detail/C970684.html> |

@@ -191,7 +191,7 @@ RES = {
     '1k': (R0805, 'C17513'), '1.13k': (R0805, 'C17371'), '1.4k': (R0805, 'C17388'),
     '1.69k': (R0805, 'C48183'), '2.2k': (R0805, 'C17520'), '4.7k': (R0805, 'C17673'),
     '5.1k': (R0805, 'C26023'), '10k': (R0805, 'C17414'), '12k': (R0805, 'C101439'),
-    '15k': (R0805, 'C17475'), '0': (R0805, 'C17477'),
+    '15k': (R0805, 'C17475'), '270': (R0805, 'C17590'), '0': (R0805, 'C17477'),
     '1.8k': (R0603, 'C4177'), '18k': (R0603, 'C25810'), '100k': (R0603, 'C14675'),
     '2k': (R0805, ''),
 }
@@ -418,8 +418,16 @@ c.bead('AMP_OUTN', 'SPK_N', big=False)
 c.c('220p', 'SPK_P')
 c.c('220p', 'SPK_N')
 c = Column(x, 210, 'Power flags, for the rule check')
-for n in ('VBUS_IN', '+5V', '5V_A', 'GND', 'VPP', 'VPHY', 'VPLL', 'USB1_VBUS', 'USB2_VBUS', 'AMP_VDD'):
+for n in ('VBUS_IN', '+5V', '5V_A', 'GND', 'VPP', 'VPHY', 'VPLL', 'USB1_VBUS', 'USB2_VBUS', 'AMP_VDD', 'HDMI_5V'):
     c.flag(n)
+# HDMI, docs/vga.md: each TMDS line is an FPGA pin through 270 ohms, a
+# starting point, into the sink's 50 ohms to 3.3 V.  The resistors belong at
+# the FPGA.  +5V through a Schottky, so a monitor can't feed the board; DDC,
+# CEC and hot plug detect are not connected, as the RTL has no use for them.
+c = Column(x, c.y + 10, 'HDMI')
+for n in ('d0_p', 'd0_n', 'd1_p', 'd1_n', 'd2_p', 'd2_n', 'clk_p', 'clk_n'):
+    c.r('270', f'tmds_{n}', f'HDMI_{n.upper()}')
+c.row('D', 'Device:D_Schottky', 'B5819W', 'HDMI_5V', '+5V', 'Diode_SMD:D_SOD-123', 'C8598')
 
 # --- regulators, ESD, audio ICs, connectors -------------------------------------------
 x, dy = 50, 345
@@ -465,6 +473,11 @@ place('J4', 'fructus:PJ-3900-04', 'PJ-3900-04', x + 285, dy + 45,
 place('J5', 'Connector_Generic_MountingPin:Conn_01x02_MountingPin', 'B2B-PH-SM4-TB', x + 285, dy + 80,
       {'1': 'SPK_P', '2': 'SPK_N', 'MP': 'GND'},
       'Connector_JST:JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical', 'C160352')
+place('J6', 'Connector:HDMI_A', 'HDMI-019S', x + 400, dy + 60,
+      {'1': 'HDMI_D2_P', '3': 'HDMI_D2_N', '4': 'HDMI_D1_P', '6': 'HDMI_D1_N',
+       '7': 'HDMI_D0_P', '9': 'HDMI_D0_N', '10': 'HDMI_CLK_P', '12': 'HDMI_CLK_N',
+       '2': 'GND', '5': 'GND', '8': 'GND', '11': 'GND', '17': 'GND', 'SH': 'GND', '18': 'HDMI_5V'},
+      'fructus:HDMI_A_SOFNG_HDMI-019S', 'C111617')
 
 # --- write ---------------------------------------------------------------------------
 out = ['(kicad_sch (version 20250114) (generator "gen-schematic") (generator_version "9.0") '
