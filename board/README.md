@@ -1,0 +1,32 @@
+# The board
+
+`datasheets/` is not in git: the PDFs are the vendors' copyright.  They come from:
+
+| file | what | source |
+|---|---|---|
+| `DS_FT2232H.pdf` | FT2232H | <https://ftdichip.com/wp-content/uploads/2024/09/DS_FT2232H.pdf> |
+| `AN_184-FTDI-Device-Input-Output-Pin-States.pdf` | FT2232H pin states by mode | <https://ftdichip.com/wp-content/uploads/2020/07/AN_184-FTDI-Device-Input-Output-Pin-States.pdf> |
+| `DS_FT2232H_Mini_Module-C27882.pdf` | FTDI's module, whose schematic is a working FT2232HL circuit; LCSC links it for the bare chip | <https://ftdichip.com/wp-content/uploads/2020/07/DS_FT2232H_Mini_Module.pdf> |
+| `iCE40UP-C2678152.pdf` | FPGA, `ICE40UP5K-SG48I`; Lattice FPGA-DS-02008-1.9 | <https://www.lcsc.com/product-detail/C2678152.html> |
+| `DS1038-15FBNSiA74-0CC-C75754.pdf` | VGA socket | <https://lcsc.com/datasheet/lcsc_datasheet_2410141456_CONNFLY-Elec-DS1038-15FBNSiA74-0CC_C75754.pdf> |
+| `XL-C1988108.pdf` | 12 MHz oscillator, Renesas `XLH736012.000000I`, 7 x 5 mm; a family sheet, the part name gives the frequency | <https://www.lcsc.com/product-detail/C1988108.html> |
+| `SG-210STF-C17319711.pdf` | not on the board: the 12 MHz oscillator first chosen, sold by the 8, `SG-210STF 12.0000MS3`; a family sheet, the part name gives the frequency | <https://www.lcsc.com/product-detail/C17319711.html> |
+| `W25Q32JV-DTR-C6000508.pdf` | flash | <https://www.lcsc.com/product-detail/C6000508.html> |
+| `AP2127-C156285.pdf` | 3.3 V and 1.2 V regulators, `AP2127K-3.3TRG1`, `AP2127K-1.2TRG1` | <https://www.lcsc.com/product-detail/C156285.html> |
+| `TYPE-C-31-M-12-C165948.pdf` | USB-C socket | <https://www.lcsc.com/product-detail/C165948.html> |
+| `907-111A1012D10200-C2341.pdf` | dual USB-A socket | <https://www.lcsc.com/product-detail/C2341.html> |
+| `PH-JST-C160352.pdf` | speaker connector, JST `B2B-PH-SM4-TB`, 2 mm SMD vertical; JST's PH catalogue | <https://www.lcsc.com/product-detail/C160352.html> |
+| `RVT-series-C970684.pdf` | DMBJ's RVT sheet: 100 µF 16 V, audio output, `RVT1C101M0605`; 22 µF 16 V, USB-A port rails, `RVT1C220M0505` ([C970662](https://www.lcsc.com/product-detail/C970662.html)) | <https://www.lcsc.com/product-detail/C970684.html> |
+| `74LVC1G34-C52140426.pdf` | audio buffer, MDD `74LVC1G34GW`, SOT353 | <https://www.lcsc.com/product-detail/C52140426.html> |
+| `TLV9061.pdf` | audio op-amp; TI's Chinese-language sheet, Rev. N, English is SBOS839 | <https://www.ti.com/product/TLV9061> |
+| `CGA-series-C2178075.pdf` | 10 nF C0G, audio filter; TDK's CGA catalogue, the part is `CGA3E2NP01H103J080AA` | <https://www.lcsc.com/product-detail/C2178075.html> |
+| `CL-series-C1603.pdf` | 220 pF, speaker filter; Samsung's MLCC catalogue, the part is `CL10B221KB8NNNC` | <https://www.lcsc.com/product-detail/C1603.html> |
+| `PAM8302A-C113367.pdf` | speaker amp, `PAM8302AASCR`, MSOP-8 | <https://www.lcsc.com/product-detail/C113367.html> |
+| `PJ-3900-C151839.pdf` | 3.5 mm audio jack, `PJ-3900-04`, light green; the drawing is headed PJ-3900 and says black | <https://www.lcsc.com/product-detail/C151839.html> |
+| `KT-0603R-C2286.pdf` | red LED | <https://www.lcsc.com/product-detail/C2286.html> |
+| `KT-0603Y-C2287.pdf` | yellow LED | <https://www.lcsc.com/product-detail/C2287.html> |
+| `TS-1187A-C318884.pdf` | the soft and hard boot buttons, `TS-1187A-B-A-B` | <https://www.lcsc.com/product-detail/C318884.html> |
+| `USBLC6-2-C7519.pdf` | USB ESD protection, `USBLC6-2SC6` | <https://www.lcsc.com/product-detail/C7519.html> |
+| `SMD1812-Ruilon-C12558.pdf` | polyfuses: Ruilon's SMD1812 sheet, `SMD1812P050TF` (C12558) for the USB-A ports | <https://www.lcsc.com/product-detail/C12558.html> |
+| `SMD1812-C3102.pdf` | polyfuse for USB-C, `SMD1812P110TF` | <https://www.lcsc.com/product-detail/C3102.html> |
+| `GZ-series-C1017.pdf` | ferrite beads: `GZ2012D601TF` (C1017) for VPHY, VPLL and A3V3, `GZ1608D600TF` (C35327) for the amp; Sunlord's GZ family catalogue | <https://www.lcsc.com/product-detail/C1017.html> |

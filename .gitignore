@@ -4,3 +4,10 @@ ai-transcripts
 
 # Local Claude Code permission state, not project content.
 .claude/settings.local.json
+
+# Vendors' PDFs: copyright, so kept locally. board/README.md says where they came from.
+board/datasheets/
+
+# KiCad lock files and backups.
+board/~*.lck
+board/*-backups/

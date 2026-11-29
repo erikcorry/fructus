@@ -88,21 +88,21 @@ Op-amp output at full scale: 0.91 V p-p, centred on 1.65 V.
 | line in, 10k or more | about 0.9 V p-p, consumer line level | - |
 | 32 ohm headphones | 0.45 V p-p per ear | about 0.8 mW per ear |
 | 16 ohm headphones | 0.30 V p-p per ear | about 0.7 mW per ear |
-| 8 ohm speaker | 5.2 V p-p across it | about 0.42 W |
-| 4 ohm speaker | 5.2 V p-p across it | about 0.84 W |
+| 8 ohm speaker | 4.9 V p-p across it | about 0.37 W |
+| 4 ohm speaker | 4.9 V p-p across it | about 0.74 W |
 
 Worst-case op-amp current is about 27 mA peak: both channels shorted at the
 plug, 0.45 V across 33 ohm each.
 
-Amp gain, from the datasheet: `2 * 80k / (10k internal + external R)`.
+Amp gain, from the datasheet (DS41333 Rev. 6-2): `150k / (10k internal + external R)`.
 
 | external R | gain | across the speaker | into 8 ohm |
 |---|---|---|---|
-| 18k (default) | 5.7 | 5.2 V p-p | 0.42 W |
-| 10k | 8 | 7.3 V p-p | 0.83 W |
+| 18k (default) | 5.4 | 4.9 V p-p | 0.37 W |
+| 10k | 7.5 | 6.8 V p-p | 0.73 W |
 
 **Choose the 18k to suit the speaker's rating.**  The internal resistors have
-a tolerance (24 dB +/-1.5 dB with no external R), so leave some margin.  Don't
+a tolerance (23.5 dB typical with no external R), so leave some margin.  Don't
 go below 10k without checking clipping against the 5 V supply.
 
 ## Silencing the speaker
@@ -127,8 +127,11 @@ The amp stays powered with a plug in, 4 mA typical with no load.
 | A3V3 | own AP2127K-3.3, fed from 5 V through a ferrite bead | buffer, op-amp, VMID only |
 | 5 V | USB 5 V through a ferrite bead | amp, at most 5.5 V |
 
-At full scale, on a sine, the amp averages about 100 mA from 5 V at 0.42 W and
-about 200 mA at 0.83 W, with peaks of twice that.
+At full scale, on a sine, the amp averages about 90 mA from 5 V at 0.37 W and
+about 170 mA at 0.73 W, with peaks of twice that.  So the amp's ferrite needs a
+rating of at least 500 mA and low resistance, such as `GZ1608D600TF` (60 ohm,
+0.10 ohm, 500 mA).  The other rails use `GZ2012D601TF` (C1017: 600 ohm, 0.30 ohm,
+500 mA, 0805), which has the rating but three times the resistance.
 Decouple it as the datasheet asks: 1 uF ceramic at the VDD pin, 10 uF or more
 close by.
 
@@ -141,8 +144,10 @@ quiet region, with the return currents of the FPGA and amp routed away from it.
 which are the open-drain LED pins.  2 and 3 are free in `fructus.pcf` today;
 take whichever suits the layout, and update that file.
 
-`amp_sd_n` goes to the amp's `SD`, with a 100k pull-down so the amp is off until
-the FPGA has started.  SD needs 1.2 V or more for on, 0.4 V or less for off, so
+`amp_sd_n` goes to the amp's `SD`, with a 2.2k pull-down so the amp is off until
+the FPGA has started: the pin's own pull-up is on during configuration, up to
+128 uA at 3.3 V by Lattice's table.  That is at most 0.28 V across 2.2k; 10k
+could reach 1.28 V, past SD's 1.2 V.  SD needs 1.2 V or more for on, 0.4 V or less for off, so
 3.3 V logic drives it directly.  This is not for the jack, but for start-up:
 
 - the FPGA's I/O pull-ups hold `audio_out` high during configuration;
@@ -177,15 +182,17 @@ Each needs its datasheet in `board/datasheets/` and a line in `board/README.md`.
 
 | part | what | status |
 |---|---|---|
-| PAM8302AASCR, LCSC C113367, MSOP-8; or PAM8302AADCR, C112137, SOP-8 | amp | Datasheet read for the figures above, except pinout and Figure 1 values, which are drawings.  SOP-8 has much the better thermal resistance, 115 vs 180 C/W: take it |
-| TLV9061, SOT-23-5 | op-amp | Figures from TI's datasheet.  LCSC number to find |
-| 74LVC1G34, SOT-23-5 or SC70 | buffer | Not yet checked |
+| PAM8302AASCR, LCSC C113367, MSOP-8 | amp | SOP-8 (C112137) has the better thermal resistance, 115 vs 180 C/W, but a 17 day lead time.  MSOP-8 is enough: about 0.07 W lost at 0.37 W out, 12 C rise.  Pins: 1 SD, 2 NC, 3 IN+, 4 IN-, 5 VO+, 6 VDD, 7 GND, 8 VO-.  Figure 1: a ferrite bead in each speaker line, then 220 pF to GND on each side of the speaker |
+| TLV9061IDCKR, LCSC C398357, SC70 | op-amp | Figures from TI's datasheet.  Pins: 1 IN+, 2 V-, 3 IN-, 4 OUT, 5 V+; the SOT-23 version's differ |
+| 74LVC1G34GW, LCSC C52140426, SOT-353 | buffer | Pins: 1 NC, 2 A, 3 GND, 4 Y, 5 VCC |
 | AP2127K-3.3TRG1 | regulator | Already on the board |
-| 3.5 mm TRS jack with a normally-closed **tip** switch | jack | **Not chosen.**  Listings disagree: PJ-320D is variously sold with a detect switch and without, and with different pinouts under the same name.  Confirm from the datasheet of the exact LCSC part that the switch opens on insertion and is on the tip contact |
+| Korean Hroparts PJ-3900-04, LCSC C151839, light green, through-hole | 3.5 mm TRS jack with an isolated normally-closed switch | Pins: 1 sleeve; 2 and 3 the signal contacts; 4 and 5 the switch, not connected to either.  The drawing doesn't say which of 2 and 3 is the tip, which doesn't matter while TIP and RING carry the same signal: feed one channel to 3 and the other to 2, join 4 to 3, take SW from 5.  The drawing is headed PJ-3900 and says black, so the colour is from the listing |
 | speaker, 1 - 2 inch, 8 ohm, 0.5 W or more | speaker | Not chosen; sets the amp's input R |
 
 ## To check on the first board
 
+- With a meter, before fitting: that a stereo and a mono plug each open 4-5, and
+  that 4-5 is closed with no plug.
 - Noise floor at the jack with the output at mid-scale.
 - Whether one RC is enough for the amp: its 250 kHz switching can beat with
   what's left of the bitstream, mainly near 0 and full scale.  Leave footprints

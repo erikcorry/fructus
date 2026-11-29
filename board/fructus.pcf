@@ -1,0 +1,36 @@
+# VGA, apart from HDMI's pins so the board can carry both connectors; a
+# bitstream drives one or the other.  HDMI's eight, tools/fpga-hdmi.pcf, are
+# 31/32, 34/35, 36/37 and 42/43: they must all be on the die's top edge, and
+# VGA, at 25 MHz, need not be.
+set_io red[2] 25
+set_io red[1] 26
+set_io red[0] 27
+set_io hsync_n 28
+set_io blue[2] 44
+set_io blue[1] 45
+set_io blue[0] 46
+set_io green[2] 47
+set_io green[1] 48
+set_io green[0] 4
+set_io vsync_n 10
+# clock on the 12 MHz pin; flash as on the UPduino: pin 14 (SPI_SO) drives the
+# flash's DI, pin 17 (SPI_SI) reads its DO
+set_io clk 20
+set_io flash_mosi 14
+set_io flash_sck 15
+set_io flash_cs_n 16
+set_io flash_miso 17
+# din: the soft boot button, 10k to ground; the hard boot button is on
+# CRESET_N, not a user pin.  irq: no source on the board, 10k to ground.
+# uart: FT2232H channel B.  usb: the upper USB-A
+# port; the lower is usb2 on 21, 23, audio_out on 2 and amp_sd_n on 3, for when
+# the RTL has those ports.
+set_io din 6
+set_io irq 9
+set_io uart_rx 12
+set_io uart_tx 13
+set_io usb_dp 18
+set_io usb_dm 19
+# the SPI port's header, sharing the flash's clock and data pins
+set_io spi_cs0_n 38
+set_io spi_cs1_n 11
