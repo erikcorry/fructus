@@ -436,17 +436,19 @@ c.row('D', 'Device:D_Schottky', 'B5819W', 'HDMI_5V', '+5V', 'Diode_SMD:D_SOD-123
 c.r('10k', 'HDMI_HPD_5V', 'hdmi_hpd')
 c.r('15k', 'hdmi_hpd', 'GND')
 # The SPI header, rtl/spi.sv: a Pmod socket, Digilent's extended SPI pinout,
-# on the flash's clock and data.  33 ohms in each line out, at the junction,
-# so the header's wiring is a damped stub on the flash's clock; 270 ohms in
-# MISO, so a header device that drives it when it shouldn't loses to the
-# flash.  The selects are held high while the FPGA is unconfigured, so
+# on the flash's clock and data.  270 ohms in every line, near Digilent's
+# 200 for their own hosts (interface spec 1.3.1, section 2): it limits the
+# current into a short or a clash at the socket.  In the lines out it sits at
+# the junction, so the header's wiring is a well-damped stub on the flash's
+# clock; in MISO, a header device that drives it when it shouldn't loses to
+# the flash.  The selects are held high while the FPGA is unconfigured, so
 # nothing on the header answers while the flash is programmed or read.
 c = Column(x - 2 * W, 280, 'SPI header')
-c.r('33', 'FLASH_CLK', 'HDR_SCK')
-c.r('33', 'FLASH_DI', 'HDR_MOSI')
+c.r('270', 'FLASH_CLK', 'HDR_SCK')
+c.r('270', 'FLASH_DI', 'HDR_MOSI')
 c.r('270', 'HDR_MISO', 'FLASH_DO')
-c.r('33', 'spi_cs0_n', 'HDR_CS0_N')
-c.r('33', 'spi_cs1_n', 'HDR_CS1_N')
+c.r('270', 'spi_cs0_n', 'HDR_CS0_N')
+c.r('270', 'spi_cs1_n', 'HDR_CS1_N')
 c.r('10k', '+3V3', 'spi_cs0_n')
 c.r('10k', '+3V3', 'spi_cs1_n')
 c.c('0.1u', '+3V3')
@@ -499,13 +501,15 @@ place('J4', 'fructus:PJ-3900-04', 'PJ-3900-04', x + 285, dy + 45,
 place('J5', 'Connector_Generic_MountingPin:Conn_01x02_MountingPin', 'B2B-PH-SM4-TB', x + 285, dy + 80,
       {'1': 'SPK_P', '2': 'SPK_N', 'MP': 'GND'},
       'Connector_JST:JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical', 'C160352')
-# Pmod numbering, 1-6 the upper row, 7-12 the lower, is odd and even pads here:
-# Pmod n is pad 2n - 1 for n <= 6, pad 2(n - 6) above.  Which row is upper
-# depends on the footprint: check it there.
+# Pmod numbering, Digilent's interface spec 1.3.1, figure 5: 1-6 the upper row,
+# 7-12 the lower, and looking into the host's socket pin 1 is at the right.
+# In KiCad's horizontal socket the odd pads are the upper row (the lower row's
+# pads are next to the body), but pad 1 is at the left looking in: so pin n is
+# pad 13 - 2n for n <= 6, pad 26 - 2n above.
 pmod = {1: 'HDR_CS0_N', 2: 'HDR_MOSI', 3: 'HDR_MISO', 4: 'HDR_SCK', 5: 'GND', 6: '+3V3',
         9: 'HDR_CS1_N', 11: 'GND', 12: '+3V3'}
 place('J7', 'Connector_Generic:Conn_02x06_Odd_Even', 'Pmod SPI', x + 400, dy + 130,
-      {str(2 * n - 1 if n <= 6 else 2 * (n - 6)): v for n, v in pmod.items()},
+      {str(13 - 2 * n if n <= 6 else 26 - 2 * n): v for n, v in pmod.items()},
       'Connector_PinSocket_2.54mm:PinSocket_2x06_P2.54mm_Horizontal', 'C2936003')
 place('J6', 'Connector:HDMI_A', 'HDMI-019S', x + 400, dy + 60,
       {'1': 'HDMI_D2_P', '3': 'HDMI_D2_N', '4': 'HDMI_D1_P', '6': 'HDMI_D1_N',
