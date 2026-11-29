@@ -184,21 +184,23 @@ SOT235 = 'Package_TO_SOT_SMD:SOT-23-5'
 SOT236 = 'Package_TO_SOT_SMD:SOT-23-6'
 FUSE = 'fructus:Fuse_1812_Ruilon'
 
-# value -> (footprint, LCSC)
+# value -> (footprint, LCSC).  All JLC basic parts, which need no loading fee:
+# odd values are made from pairs of them.
 RES = {
     '22': (R0805, 'C17561'), '33': (R0805, 'C17634'), '100': (R0805, 'C17408'),
-    '562': (R0805, 'C17755'), '698': (R0805, 'C27535'), '845': (R0805, 'C17845'),
-    '1k': (R0805, 'C17513'), '1.13k': (R0805, 'C17371'), '1.4k': (R0805, 'C17388'),
-    '1.69k': (R0805, 'C48183'), '2.2k': (R0805, 'C17520'), '4.7k': (R0805, 'C17673'),
-    '5.1k': (R0805, 'C26023'), '10k': (R0805, 'C17414'), '12k': (R0805, 'C101439'),
-    '15k': (R0805, 'C17475'), '270': (R0805, 'C17590'), '0': (R0805, 'C17477'),
-    '1.8k': (R0603, 'C4177'), '18k': (R0603, 'C25810'), '100k': (R0603, 'C14675'),
+    '200': (R0805, 'C17540'), '560': (R0805, 'C28636'), '680': (R0805, 'C17798'),
+    '1k': (R0805, 'C17513'), '1.2k': (R0805, 'C17379'), '2.2k': (R0805, 'C17520'),
+    '5.1k': (R0805, 'C27834'), '5.6k': (R0805, 'C4382'), '10k': (R0805, 'C17414'),
+    '12k': (R0805, 'C17444'), '15k': (R0805, 'C17475'), '20k': (R0805, 'C4328'),
+    '0': (R0805, 'C17477'), '270': (R0603, 'C22966'),
+    '8.2k': (R0603, 'C25981'), '18k': (R0603, 'C25810'), '22k': (R0603, 'C31850'),
+    '100k': (R0603, 'C25803'),
     '2k': (R0805, ''),
 }
 CAP = {
-    '0.1u': (C0603, 'C14663'), '4.7u': (C0603, 'C19666'), '1u': (C0603, 'C1592'),
-    '10u': (C0603, 'C1691'), '10u 25V': (C0805, 'C15850'), '0.22u': (C0805, 'C5153'),
-    '10n C0G': (C0603, 'C2178075'), '220p': (C0603, 'C1603'), '1n': (C0603, ''),
+    '0.1u': (C0603, 'C14663'), '4.7u': (C0603, 'C19666'), '1u': (C0603, 'C15849'),
+    '10u': (C0603, 'C19702'), '10u 25V': (C0805, 'C15850'), '0.22u': (C0805, 'C5378'),
+    '2.2n C0G': (C0805, 'C28260'), '220p': (C0603, 'C1603'), '1n': (C0603, ''),
 }
 
 counters = {}
@@ -227,8 +229,8 @@ class Column:
         self.row('C', 'Device:C', value, a, b, *CAP[value], dnp)
 
     def bead(self, a, b, big=True):
-        self.row('FB', 'Device:FerriteBead', 'GZ2012D601TF' if big else 'GZ1608D600TF', a, b,
-                 BEAD0805 if big else BEAD0603, 'C1017' if big else 'C35327')
+        self.row('FB', 'Device:FerriteBead', 'GZ2012D601TF' if big else 'BLM18PG121SN1D', a, b,
+                 BEAD0805 if big else BEAD0603, 'C1017' if big else 'C14709')
 
     def fuse(self, value, a, b, lcsc):
         self.row('F', 'Device:Polyfuse', value, a, b, FUSE, lcsc)
@@ -347,7 +349,7 @@ c.r('2.2k', '+3V3', 'CDONE')
 c.r('1k', 'CDONE', 'LED_DONE')
 c.row('D', 'Device:LED', 'KT-0603R', 'GND', 'LED_DONE', LED0603, 'C2286')
 c.r('1k', '+3V3', 'LED_PWR')
-c.row('D', 'Device:LED', 'KT-0603Y', 'GND', 'LED_PWR', LED0603, 'C2287')
+c.row('D', 'Device:LED', 'KT-0805Y', 'GND', 'LED_PWR', 'LED_SMD:LED_0805_2012Metric', 'C2296')
 # Soft boot, din: the system reloads its memory from the flash and restarts,
 # in whichever bitstream is running.  Hard boot, CRESET_N: the FPGA
 # reconfigures from the flash's power-on image, the chooser.  The 1k is for
@@ -366,15 +368,32 @@ c.r('10k', '+3V3', 'EEDATA', dnp=True)
 
 x += W
 c = Column(x, 20, 'VGA')
+# The DAC's odd values, each as two basic parts: 698 is 680 + 22, 1.4k is
+# 1.2k + 200, 1.69k is 1k + 680 (series); 845 is 1k || 5.6k, 1.13k is
+# 1.2k || 20k (parallel); 562 is a single 560.  All within 0.6%.
+def dac(pin, net, v):
+    series = {'698': ('680', '22'), '1.4k': ('1.2k', '200'), '1.69k': ('1k', '680')}
+    parallel = {'845': ('1k', '5.6k'), '1.13k': ('1.2k', '20k')}
+    if v in series:
+        a, b = series[v]
+        c.r(a, pin, f'{pin.upper()}_M')
+        c.r(b, f'{pin.upper()}_M', net)
+    elif v in parallel:
+        for r in parallel[v]:
+            c.r(r, pin, net)
+    else:
+        c.r(v, pin, net)
+
+
 for n, v in [('red2', '698'), ('red1', '698'), ('red0', '1.4k')]:
-    c.r(v, n, 'VGA_R')
-for n, v in [('green2', '562'), ('green1', '845'), ('green0', '1.69k')]:
-    c.r(v, n, 'VGA_G')
-for n, v in [('blue2', '562'), ('blue1', '1.13k'), ('blue0', '1.13k')]:
-    c.r(v, n, 'VGA_B')
+    dac(n, 'VGA_R', v)
+for n, v in [('green2', '560'), ('green1', '845'), ('green0', '1.69k')]:
+    dac(n, 'VGA_G', v)
+for n, v in [('blue2', '560'), ('blue1', '1.13k'), ('blue0', '1.13k')]:
+    dac(n, 'VGA_B', v)
 c.r('100', 'hsync_n', 'VGA_HS')
 c.r('100', 'vsync_n', 'VGA_VS')
-c = Column(x, 125, 'USB-A ports')
+c = Column(x, 170, 'USB-A ports')
 for p, pre in [(1, 'USB1'), (2, 'USB2')]:
     c.fuse('SMD1812P050TF', '+5V', f'{pre}_VBUS', 'C12558')
     c.row('C', 'Device:C_Polarized', '22u 16V', f'{pre}_VBUS', 'GND', CP5, 'C970662')
@@ -383,11 +402,11 @@ for p, pre in [(1, 'USB1'), (2, 'USB2')]:
     c.r('22', f'{pre}_CONN_DM', f'usb{p}_dm')
     c.r('15k', f'{pre}_CONN_DP', 'GND')
     c.r('15k', f'{pre}_CONN_DM', 'GND')
-c = Column(x, 240, 'Audio: filter')
+c = Column(x, 290, 'Audio: filter')
 c.r('33', 'AUD_BUF', 'AUD_A')
-c.r('4.7k', 'AUD_A', 'AUD_FILT')
-c.r('1.8k', 'AUD_FILT', 'GND')
-c.c('10n C0G', 'AUD_FILT')
+c.r('22k', 'AUD_A', 'AUD_FILT')
+c.r('8.2k', 'AUD_FILT', 'GND')
+c.c('2.2n C0G', 'AUD_FILT')
 c.c('1u', 'AUD_FILT', 'AUD_BIAS')
 c.r('100k', 'AUD_BIAS', 'VMID')
 c.r('100k', 'A3V3', 'VMID')

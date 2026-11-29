@@ -22,9 +22,9 @@ Silence is mid-scale: toggling, with an average of half the supply.
               A3V3
                |
 FPGA     +-----------+                 filter node
-audio_out|74LVC1G34  |--33R--4.7k--+-----+---- 1uF ---+----> op-amp IN+
+audio_out|74LVC1G34  |--33R--22k---+-----+---- 1uF ---+----> op-amp IN+
     ---->|  buffer   |             |     |            |
-         +-----------+           1.8k   10nF         100k
+         +-----------+           8.2k   2.2nF        100k
                                    |     |            |
                                   AGND  AGND         VMID
 
@@ -65,8 +65,8 @@ PAM8302 OUT- --[ferrite + cap]--> speaker -
 |---|---|---|
 | buffer | 74LVC1G34 on A3V3 | Its output levels come from the quiet rail, not the FPGA's noisy I/O supply.  Noise on that rail goes straight into the audio |
 | damping R | 33 ohm, at the buffer | Tames the edges.  Part of the filter's source resistance, but small |
-| divider | 4.7k over 1.8k | 3.3 V down to 0.91 V p-p |
-| filter C | 10 nF, C0G or film | With the divider's 1.30k, cutoff 12.2 kHz.  X7R changes value with voltage |
+| divider | 22k over 8.2k | 3.3 V down to 0.90 V p-p.  High for a divider, to suit the 2.2 nF below; the 100k bias loads its 5.97k, so about 0.85 V p-p reaches the op-amp |
+| filter C | 2.2 nF C0G | With the divider's 5.97k, cutoff 12.1 kHz.  X7R changes value with voltage.  2.2 nF is the largest C0G among JLC's basic parts, hence 22k / 8.2k and not 4.7k / 1.8k with 10 nF |
 | input C | 1 uF | With the 100k, a 1.6 Hz corner.  Removes the divider's DC |
 | VMID | 100k, 100k, 10 uF | Biases the op-amp to 1.65 V.  Time constant 0.5 s, so it rises slowly and the output caps charge without a thump |
 | op-amp | TLV9061 or equivalent | Needs at least 30 mA of output, 10 nV/rtHz or so.  TLV9061: 1.8 - 5.5 V, typically +/-50 mA short-circuit, 10 nV/rtHz at 10 kHz |
@@ -81,7 +81,9 @@ TIP and RING carry the same signal, each through its own resistor and cap.
 
 ## Levels
 
-Op-amp output at full scale: 0.91 V p-p, centred on 1.65 V.
+Op-amp output at full scale: 0.85 V p-p, centred on 1.65 V.  The figures below
+were worked out for 0.91 V, about 7% more, before the divider grew to suit
+JLC's basic parts; scale them down to match.
 
 | load | level | power |
 |---|---|---|
@@ -129,8 +131,8 @@ The amp stays powered with a plug in, 4 mA typical with no load.
 
 At full scale, on a sine, the amp averages about 90 mA from 5 V at 0.37 W and
 about 170 mA at 0.73 W, with peaks of twice that.  So the amp's ferrite needs a
-rating of at least 500 mA and low resistance, such as `GZ1608D600TF` (60 ohm,
-0.10 ohm, 500 mA).  The other rails use `GZ2012D601TF` (C1017: 600 ohm, 0.30 ohm,
+rating of at least 500 mA and low resistance, such as `BLM18PG121SN1D` (C14709:
+120 ohm, 0.05 ohm, 2 A, 0603, a JLC basic part).  The other rails use `GZ2012D601TF` (C1017: 600 ohm, 0.30 ohm,
 500 mA, 0805), which has the rating but three times the resistance.
 Decouple it as the datasheet asks: 1 uF ceramic at the VDD pin, 10 uF or more
 close by.
@@ -151,7 +153,7 @@ could reach 1.28 V, past SD's 1.2 V.  SD needs 1.2 V or more for on, 0.4 V or le
 3.3 V logic drives it directly.  This is not for the jack, but for start-up:
 
 - the FPGA's I/O pull-ups hold `audio_out` high during configuration;
-- so the filter node sits at 0.91 V, and moving to mid-scale would thump;
+- so the filter node sits at 0.90 V, and moving to mid-scale would thump;
 - the RTL or software keeps SD low, ramps from full to mid-scale over about
   100 ms, waits for VMID (2 s from power-up), then raises SD.
 
