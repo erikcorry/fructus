@@ -1,8 +1,12 @@
 # The board
 
 `gen-schematic.py` writes `fructus.kicad_sch` and `fructus-jlc-bom.csv`, the BOM
-for JLC's assembly: fitted parts only, matched by LCSC number.  Edit the
-script, not those files.
+for JLC's assembly: fitted parts only, matched by LCSC number.
+`gen-footprints.py` writes `lib/fructus.pretty`, the footprints KiCad's library
+doesn't have as the makers draw them.  Edit the scripts, not those files.
+
+Parts are chosen partly for their documentation: a full drawing from the
+maker, ideally with a footprint in KiCad's library made from it.
 
 `datasheets/` is not in git: the PDFs are the vendors' copyright.  They come from:
 
@@ -12,14 +16,14 @@ script, not those files.
 | `AN_184-FTDI-Device-Input-Output-Pin-States.pdf` | FT2232H pin states by mode | <https://ftdichip.com/wp-content/uploads/2020/07/AN_184-FTDI-Device-Input-Output-Pin-States.pdf> |
 | `DS_FT2232H_Mini_Module-C27882.pdf` | FTDI's module, whose schematic is a working FT2232HL circuit; LCSC links it for the bare chip | <https://ftdichip.com/wp-content/uploads/2020/07/DS_FT2232H_Mini_Module.pdf> |
 | `iCE40UP-C2678152.pdf` | FPGA, `ICE40UP5K-SG48I`; Lattice FPGA-DS-02008-1.9 | <https://www.lcsc.com/product-detail/C2678152.html> |
-| `DS1038-15FBNSiA74-0CC-C75754.pdf` | VGA socket | <https://lcsc.com/datasheet/lcsc_datasheet_2410141456_CONNFLY-Elec-DS1038-15FBNSiA74-0CC_C75754.pdf> |
+| `DS1038-15FBNSiA74-0CC-C75754.pdf` | VGA socket; our footprint is from its PCB hole pattern and side view | <https://lcsc.com/datasheet/lcsc_datasheet_2410141456_CONNFLY-Elec-DS1038-15FBNSiA74-0CC_C75754.pdf> |
 | `XL-C1988108.pdf` | 12 MHz oscillator, Renesas `XLH736012.000000I`, 7 x 5 mm; a family sheet, the part name gives the frequency | <https://www.lcsc.com/product-detail/C1988108.html> |
 | `SG-210STF-C17319711.pdf` | not on the board: the 12 MHz oscillator first chosen, sold by the 8, `SG-210STF 12.0000MS3`; a family sheet, the part name gives the frequency | <https://www.lcsc.com/product-detail/C17319711.html> |
 | `W25Q32JV-DTR-C6000508.pdf` | flash | <https://www.lcsc.com/product-detail/C6000508.html> |
 | `AP2127-C156285.pdf` | 3.3 V and 1.2 V regulators, `AP2127K-3.3TRG1`, `AP2127K-1.2TRG1` | <https://www.lcsc.com/product-detail/C156285.html> |
 | `TYPE-C-31-M-12-C165948.pdf` | USB-C socket | <https://www.lcsc.com/product-detail/C165948.html> |
-| `HDMI-019S-C111617.pdf` | HDMI socket, SOFNG `HDMI-019S`, type A, SMD right angle; land pattern and pin list on page 2 | <https://www.lcsc.com/product-detail/C111617.html> |
-| `907-111A1012D10200-C2341.pdf` | dual USB-A socket | <https://www.lcsc.com/product-detail/C2341.html> |
+| `C428493.pdf` | HDMI socket, Amphenol `10029449-001RLF`, type A, SMD right angle; page 1 the part, page 3 the PCB layout.  KiCad's `HDMI_A_Amphenol_10029449-x01xLF_Horizontal` matches it | <https://www.lcsc.com/product-detail/C428493.html> |
+| `C3197848.pdf` | dual USB-A socket, CUI `UJ2-ADH-1-TH`.  KiCad's `USB_A_CUI_UJ2-ADH-TH_Horizontal_Stacked` matches it | <https://www.lcsc.com/product-detail/C3197848.html> |
 | `DW254W-C2936003.pdf` | SPI header, DEALON `DW254W-22-12-85`, 2x6 2.54 mm right-angle socket, used as a Pmod host | <https://www.lcsc.com/product-detail/C2936003.html> |
 | `pmod-interface-specification-1_3_1.pdf` | Digilent's Pmod interface spec, revised 28 October 2020; figure 5 has the host socket's pin numbering | <https://digilent.com/reference/pmod/start> |
 | `pmodamp3_sch.pdf` | not on the board: Digilent's PmodAMP3 schematic, an I2S module, as an example of what fits the SPI header | <https://digilent.com/reference/pmod/pmodamp3/start> |
@@ -31,7 +35,8 @@ script, not those files.
 | `CGA-series-C2178075.pdf` | 10 nF C0G, audio filter; TDK's CGA catalogue, the part is `CGA3E2NP01H103J080AA` | <https://www.lcsc.com/product-detail/C2178075.html> |
 | `CL-series-C1603.pdf` | 220 pF, speaker filter; Samsung's MLCC catalogue, the part is `CL10B221KB8NNNC` | <https://www.lcsc.com/product-detail/C1603.html> |
 | `PAM8302A-C113367.pdf` | speaker amp, `PAM8302AASCR`, MSOP-8 | <https://www.lcsc.com/product-detail/C113367.html> |
-| `PJ-3900-C151839.pdf` | 3.5 mm audio jack, `PJ-3900-04`, light green; the drawing is headed PJ-3900 and says black | <https://www.lcsc.com/product-detail/C151839.html> |
+| `C20182915.pdf` | 3.5 mm audio jack, CUI `SJ1-3525N`, tip and ring switches.  Our footprint keeps CUI's 0.8 mm slots where KiCad's has 0.4 | <https://www.lcsc.com/product-detail/C20182915.html> |
+| `C4991936.pdf` | not on the board: the `SJ1-3525NG`, the same jack with its switches numbered 4 and 5 for 10 and 11, and a higher contact resistance | <https://www.lcsc.com/product-detail/C4991936.html> |
 | `KT-0603R-C2286.pdf` | red LED | <https://www.lcsc.com/product-detail/C2286.html> |
 | `KT-0603Y-C2287.pdf` | yellow LED | <https://www.lcsc.com/product-detail/C2287.html> |
 | `TS-1187A-C318884.pdf` | the soft and hard boot buttons, `TS-1187A-B-A-B` | <https://www.lcsc.com/product-detail/C318884.html> |

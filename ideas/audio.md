@@ -46,7 +46,7 @@ OUT --+--33R--[+ 100uF -]--+-------------> jack TIP
                                             jack SLEEVE --> AGND
 
 
-jack's switch (closed to TIP when no plug is in, open when one is)
+jack's tip switch, TN (the tip contact rests on it when no plug is in; a plug lifts it off)
 
 SW --+-- 0.22uF -- 18k --> PAM8302 IN+
      |
@@ -188,13 +188,13 @@ Each needs its datasheet in `board/datasheets/` and a line in `board/README.md`.
 | TLV9061IDCKR, LCSC C398357, SC70 | op-amp | Figures from TI's datasheet.  Pins: 1 IN+, 2 V-, 3 IN-, 4 OUT, 5 V+; the SOT-23 version's differ |
 | 74LVC1G34GW, LCSC C52140426, SOT-353 | buffer | Pins: 1 NC, 2 A, 3 GND, 4 Y, 5 VCC |
 | AP2127K-3.3TRG1 | regulator | Already on the board |
-| Korean Hroparts PJ-3900-04, LCSC C151839, light green, through-hole | 3.5 mm TRS jack with an isolated normally-closed switch | Pins: 1 sleeve; 2 and 3 the signal contacts; 4 and 5 the switch, not connected to either.  The drawing doesn't say which of 2 and 3 is the tip, which doesn't matter while TIP and RING carry the same signal: feed one channel to 3 and the other to 2, join 4 to 3, take SW from 5.  The drawing is headed PJ-3900 and says black, so the colour is from the listing |
+| CUI SJ1-3525N, LCSC C20182915, through-hole | 3.5 mm TRS jack with tip and ring switches | Pins: 1 sleeve, 2 tip, 3 ring, 10 tip switch, 11 ring switch (KiCad's names S, T, R, TN, RN).  The tip rests on 10 with no plug in, so TIP goes to 2 and SW comes from 10; RING to 3; 11 unused.  Replaces the Hroparts PJ-3900-04, whose drawing left too much to guess |
 | speaker, 1 - 2 inch, 8 ohm, 0.5 W or more | speaker | Not chosen; sets the amp's input R |
 
 ## To check on the first board
 
-- With a meter, before fitting: that a stereo and a mono plug each open 4-5, and
-  that 4-5 is closed with no plug.
+- With a meter, power off: TIP to JACK_SW closed with no plug, and open with a
+  stereo and with a mono plug in.
 - Noise floor at the jack with the output at mid-scale.
 - Whether one RC is enough for the amp: its 250 kHz switching can beat with
   what's left of the bitstream, mainly near 0 and full scale.  Leave footprints

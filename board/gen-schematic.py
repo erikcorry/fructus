@@ -188,7 +188,7 @@ LED0603 = 'LED_SMD:LED_0603_1608Metric'
 SC70 = 'Package_TO_SOT_SMD:SOT-353_SC-70-5'
 SOT235 = 'Package_TO_SOT_SMD:SOT-23-5'
 SOT236 = 'Package_TO_SOT_SMD:SOT-23-6'
-FUSE = 'fructus:Fuse_1812_Ruilon'
+FUSE = 'Fuse:Fuse_1812_4532Metric'
 
 # value -> (footprint, LCSC).  All JLC basic parts, which need no loading fee:
 # odd values are made from pairs of them.
@@ -512,17 +512,19 @@ place('J1', 'Connector:USB_C_Receptacle_USB2.0_16P', 'TYPE-C-31-M-12', x, dy + 5
        'A4': 'VBUS_IN', 'A9': 'VBUS_IN', 'B4': 'VBUS_IN', 'B9': 'VBUS_IN',
        'A5': 'USBC_CC1', 'B5': 'USBC_CC2', 'A6': 'USBC_DP', 'B6': 'USBC_DP', 'A7': 'USBC_DM', 'B7': 'USBC_DM'},
       'Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12', 'C165948')
-place('J2', 'Connector:USB_A_Stacked', '907-111A1012D10200', x + 95, dy + 55,
+place('J2', 'Connector:USB_A_Stacked', 'UJ2-ADH-1-TH', x + 95, dy + 55,
       {'1': 'USB1_VBUS', '2': 'USB1_CONN_DM', '3': 'USB1_CONN_DP', '4': 'GND',
        '5': 'USB2_VBUS', '6': 'USB2_CONN_DM', '7': 'USB2_CONN_DP', '8': 'GND', '9': 'GND'},
-      'fructus:USB_A_Stacked_C2341', 'C2341')
+      'Connector_USB:USB_A_CUI_UJ2-ADH-TH_Horizontal_Stacked', 'C3197848')
 place('J3', 'Connector:DE15_Socket_HighDensity_MountingHoles', 'DS1038-15FBNSiA74-0CC', x + 190, dy + 55,
       {'1': 'VGA_R', '2': 'VGA_G', '3': 'VGA_B', '13': 'VGA_HS', '14': 'VGA_VS',
        '5': 'GND', '6': 'GND', '7': 'GND', '8': 'GND', '10': 'GND', '0': 'GND'},
-      'fructus:VGA_C75754', 'C75754')
-place('J4', 'fructus:PJ-3900-04', 'PJ-3900-04', x + 285, dy + 45,
-      {'1': 'GND', '2': 'RING', '3': 'TIP', '4': 'TIP', '5': 'JACK_SW'},
-      'fructus:PJ-3900-04', 'C151839')
+      'fructus:DSUB-15-HD_Socket_Horizontal_CONNFLY_DS1038-15FBNSiA74', 'C75754')
+# The jack's tip rests on its tip switch, TN, while nothing is plugged in: so
+# the amp's feed, JACK_SW, comes from TIP through it, and a plug breaks it.
+place('J4', 'Connector_Audio:AudioJack3_SwitchTR', 'SJ1-3525N', x + 285, dy + 45,
+      {'S': 'GND', 'T': 'TIP', 'R': 'RING', 'TN': 'JACK_SW'},
+      'fructus:Jack_3.5mm_CUI_SJ1-3525N_Horizontal', 'C20182915')
 place('J5', 'Connector_Generic_MountingPin:Conn_01x02_MountingPin', 'B2B-PH-SM4-TB', x + 285, dy + 80,
       {'1': 'SPK_P', '2': 'SPK_N', 'MP': 'GND'},
       'Connector_JST:JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical', 'C160352')
@@ -536,12 +538,12 @@ pmod = {1: 'HDR_CS0_N', 2: 'HDR_MOSI', 3: 'HDR_MISO', 4: 'HDR_SCK', 5: 'GND', 6:
 place('J7', 'Connector_Generic:Conn_02x06_Odd_Even', 'Pmod SPI', x + 400, dy + 130,
       {str(13 - 2 * n if n <= 6 else 26 - 2 * n): v for n, v in pmod.items()},
       'Connector_PinSocket_2.54mm:PinSocket_2x06_P2.54mm_Horizontal', 'C2936003')
-place('J6', 'Connector:HDMI_A', 'HDMI-019S', x + 400, dy + 60,
+place('J6', 'Connector:HDMI_A', '10029449-001RLF', x + 400, dy + 60,
       {'1': 'HDMI_D2_P', '3': 'HDMI_D2_N', '4': 'HDMI_D1_P', '6': 'HDMI_D1_N',
        '7': 'HDMI_D0_P', '9': 'HDMI_D0_N', '10': 'HDMI_CLK_P', '12': 'HDMI_CLK_N',
        '2': 'GND', '5': 'GND', '8': 'GND', '11': 'GND', '17': 'GND', 'SH': 'GND', '18': 'HDMI_5V',
        '19': 'HDMI_HPD_5V'},
-      'fructus:HDMI_A_SOFNG_HDMI-019S', 'C111617')
+      'Connector_Video:HDMI_A_Amphenol_10029449-x01xLF_Horizontal', 'C428493')
 place('J8', 'Connector_Generic_MountingPin:Conn_01x04_MountingPin', 'Qwiic', x + 400, dy + 175,
       {'1': 'GND', '2': '+3V3', '3': 'i2c_sda', '4': 'i2c_scl', 'MP': 'GND'},
       'Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal', 'C160404')
