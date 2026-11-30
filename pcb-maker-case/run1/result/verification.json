@@ -1,0 +1,15 @@
+{
+  "board_id": "fructus",
+  "complete": false,
+  "erc_violations": 0,
+  "drc_design_violations": 32,
+  "schematic_parity_checked": true,
+  "schematic_parity_issues": 0,
+  "selected_net_unconnected_items": 1,
+  "intentional_no_connect_groups": 0,
+  "library_metadata_warnings": 176,
+  "erc_library_warnings": {
+    "footprint_link_issues": 175,
+    "lib_symbol_issues": 187
+  }
+}

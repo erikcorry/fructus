@@ -1,0 +1,321 @@
+{
+  "back": [],
+  "comment": [
+    "near: each decoupling capacitor (two pins, a supply rail and ground, the rail on an IC's supply pin) at that pin, body to pin: 1.5 mm (3 mm for 4.7 uF and more), or what the footprints can keep where that is more (a ball inside a grid array, a second capacitor at one pin). Without these entries the placer pulls each to within 2.5 mm of its IC's first pin on the rail, whichever IC suits (1 mm of the nearest supply pin with the placer's decoupling_near), softer; the verdict's decoupling_at_pins says per IC how far they ended and which IC got none; written down, place-kicad-board checks them and the verdict reports a miss. More capacitors than fit around a fine-pitch IC: give them other pins of the rail or loosen max_mm."
+  ],
+  "front": [
+    "J2",
+    "J9",
+    "SW2",
+    "J6",
+    "J1",
+    "U1",
+    "J3",
+    "J8",
+    "D2",
+    "D3",
+    "J4",
+    "J5",
+    "J7",
+    "SW1"
+  ],
+  "move_all": true,
+  "near": [
+    {
+      "max_mm": 3.0,
+      "part": "C1",
+      "pin_of": "U7:1"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C2",
+      "pin_of": "U4:6"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C3",
+      "pin_of": "U6:1"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C4",
+      "pin_of": "U7:5"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C5",
+      "pin_of": "U8:1"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C6",
+      "pin_of": "U12:5"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C7",
+      "pin_of": "U12:5"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C8",
+      "pin_of": "U1:24"
+    },
+    {
+      "max_mm": 2.0,
+      "part": "C9",
+      "pin_of": "U1:29"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C10",
+      "pin_of": "U1:29"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C11",
+      "pin_of": "U7:5"
+    },
+    {
+      "max_mm": 5.0,
+      "part": "C12",
+      "pin_of": "U7:5"
+    },
+    {
+      "max_mm": 2.0,
+      "part": "C13",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C14",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 5.0,
+      "part": "C15",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 7.0,
+      "part": "C16",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C17",
+      "pin_of": "U2:4"
+    },
+    {
+      "max_mm": 3.5,
+      "part": "C18",
+      "pin_of": "U2:4"
+    },
+    {
+      "max_mm": 9.0,
+      "part": "C21",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 11.0,
+      "part": "C22",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 12.5,
+      "part": "C23",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 14.5,
+      "part": "C24",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 2.5,
+      "part": "C25",
+      "pin_of": "U2:12"
+    },
+    {
+      "max_mm": 2.5,
+      "part": "C26",
+      "pin_of": "U2:37"
+    },
+    {
+      "max_mm": 2.5,
+      "part": "C27",
+      "pin_of": "U2:49"
+    },
+    {
+      "max_mm": 2.0,
+      "part": "C28",
+      "pin_of": "U6:5"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C29",
+      "pin_of": "U2:64"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C30",
+      "pin_of": "U2:20"
+    },
+    {
+      "max_mm": 3.5,
+      "part": "C31",
+      "pin_of": "U4:6"
+    },
+    {
+      "max_mm": 16.5,
+      "part": "C32",
+      "pin_of": "U5:8"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C33",
+      "pin_of": "U10:5"
+    },
+    {
+      "max_mm": 3.5,
+      "part": "C34",
+      "pin_of": "U10:5"
+    },
+    {
+      "max_mm": 3.0,
+      "part": "C35",
+      "pin_of": "U11:5"
+    },
+    {
+      "max_mm": 3.5,
+      "part": "C36",
+      "pin_of": "U11:5"
+    },
+    {
+      "max_mm": 2.0,
+      "part": "C41",
+      "pin_of": "U13:5"
+    },
+    {
+      "max_mm": 2.0,
+      "part": "C42",
+      "pin_of": "U8:5"
+    },
+    {
+      "max_mm": 2.5,
+      "part": "C47",
+      "pin_of": "U14:6"
+    },
+    {
+      "max_mm": 4.0,
+      "part": "C48",
+      "pin_of": "U14:6"
+    },
+    {
+      "max_mm": 2.5,
+      "part": "C51",
+      "pin_of": "U3:8"
+    }
+  ],
+  "place": [
+    {
+      "angle": 90.0,
+      "origin": "absolute",
+      "part": "J2",
+      "x": 116.055555,
+      "y": 142.99
+    },
+    {
+      "angle": 0.0,
+      "origin": "absolute",
+      "part": "J9",
+      "x": 182.5,
+      "y": 109.0
+    },
+    {
+      "angle": 0.0,
+      "origin": "absolute",
+      "part": "SW2",
+      "x": 145.333333,
+      "y": 152.553846
+    },
+    {
+      "angle": 180.0,
+      "origin": "absolute",
+      "part": "J6",
+      "x": 131.166666,
+      "y": 103.5
+    },
+    {
+      "angle": 180.0,
+      "origin": "absolute",
+      "part": "J1",
+      "x": 113.222222,
+      "y": 104.2
+    },
+    {
+      "angle": 0.0,
+      "origin": "absolute",
+      "part": "U1",
+      "x": 131.166666,
+      "y": 118.092307
+    },
+    {
+      "angle": 180.0,
+      "origin": "absolute",
+      "part": "J3",
+      "x": 157.6,
+      "y": 113.71
+    },
+    {
+      "angle": -90.0,
+      "origin": "absolute",
+      "part": "J8",
+      "x": 103.275,
+      "y": 144.8
+    },
+    {
+      "angle": 0.0,
+      "origin": "absolute",
+      "part": "D2",
+      "x": 151.944444,
+      "y": 153.415384
+    },
+    {
+      "angle": 0.0,
+      "origin": "absolute",
+      "part": "D3",
+      "x": 155.722222,
+      "y": 153.415384
+    },
+    {
+      "angle": 0.0,
+      "origin": "absolute",
+      "part": "J4",
+      "x": 169.888888,
+      "y": 152.5
+    },
+    {
+      "angle": 0.0,
+      "origin": "absolute",
+      "part": "J5",
+      "x": 180.2,
+      "y": 139.9
+    },
+    {
+      "angle": 180.0,
+      "origin": "absolute",
+      "part": "J7",
+      "x": 172.43,
+      "y": 133.1
+    },
+    {
+      "angle": 0.0,
+      "origin": "absolute",
+      "part": "SW1",
+      "x": 136.833333,
+      "y": 152.553846
+    }
+  ],
+  "version": 1
+}

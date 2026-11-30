@@ -1,0 +1,19 @@
+{
+  "add_pours": [
+    {
+      "net": "GND",
+      "layers": [
+        "In1.Cu"
+      ],
+      "plane": true
+    },
+    {
+      "net": "+3V3",
+      "layers": [
+        "In2.Cu"
+      ]
+    }
+  ],
+  "diff_pairs": true,
+  "diff_pair_give_up": true
+}

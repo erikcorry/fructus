@@ -1,0 +1,2 @@
+{"add_pours": [{"net": "GND", "layers": ["In1.Cu"], "plane": true},
+               {"net": "+3V3", "layers": ["In2.Cu"]}]}

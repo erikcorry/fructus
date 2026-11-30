@@ -1,0 +1,289 @@
+{
+  "board": "build/pm/import/fructus.kicad_pcb",
+  "footprints": 174,
+  "nets": 175,
+  "missing": [],
+  "missing_parts": 0,
+  "substituted": [],
+  "schematic_parity": {
+    "checked": true,
+    "findings": 0
+  },
+  "copper_layers": 4,
+  "copper_layers_from": "--layers",
+  "mechanical_from": {
+    "source": "board/fructus.kicad_pcb",
+    "source_sha256": "857c0ce0571818823c5fb8665d77c91e225c10a77fa664ca8db10ab627ecb292",
+    "geometry_source": "board/fructus.kicad_pcb",
+    "geometry_source_sha256": "857c0ce0571818823c5fb8665d77c91e225c10a77fa664ca8db10ab627ecb292",
+    "preserved_existing_geometry": false,
+    "edge_cuts_items": 1,
+    "rule_areas": 0,
+    "constraints_kept": false,
+    "locks": [
+      {
+        "reference": "J2",
+        "at": [
+          116.055555,
+          142.99,
+          90.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "it reaches 0.50 mm over the board edge"
+      },
+      {
+        "reference": "J9",
+        "at": [
+          182.5,
+          109.0,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "a connector by its footprint or symbol library"
+      },
+      {
+        "reference": "SW2",
+        "at": [
+          145.333333,
+          152.553846,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "a switch or control by its footprint or symbol library"
+      },
+      {
+        "reference": "J6",
+        "at": [
+          131.166666,
+          103.5,
+          180.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "it reaches 1.50 mm over the board edge"
+      },
+      {
+        "reference": "J1",
+        "at": [
+          113.222222,
+          104.2,
+          180.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "a connector by its footprint or symbol library"
+      },
+      {
+        "reference": "J3",
+        "at": [
+          157.6,
+          113.71,
+          180.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "it reaches 6.40 mm over the board edge"
+      },
+      {
+        "reference": "J8",
+        "at": [
+          103.275,
+          144.8,
+          -90.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "a connector by its footprint or symbol library"
+      },
+      {
+        "reference": "D2",
+        "at": [
+          151.944444,
+          153.415384,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "an indicator by its footprint or symbol library"
+      },
+      {
+        "reference": "D3",
+        "at": [
+          155.722222,
+          153.415384,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "an indicator by its footprint or symbol library"
+      },
+      {
+        "reference": "J4",
+        "at": [
+          169.888888,
+          152.5,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "it reaches 3.80 mm over the board edge"
+      },
+      {
+        "reference": "J5",
+        "at": [
+          180.2,
+          139.9,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "a connector by its footprint or symbol library"
+      },
+      {
+        "reference": "J7",
+        "at": [
+          172.43,
+          133.1,
+          180.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "it reaches 0.48 mm over the board edge"
+      },
+      {
+        "reference": "SW1",
+        "at": [
+          136.833333,
+          152.553846,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "applied": true,
+        "reason": "a switch or control by its footprint or symbol library"
+      }
+    ],
+    "retained_board_objects": [
+      {
+        "reference": "H2",
+        "uuid": "015d03b5-497a-42f1-abbd-90c4d23eead5",
+        "at": [
+          181.5,
+          103.5,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "npth_drills": 1,
+        "edge_cuts_items": 0,
+        "kept_local": false
+      },
+      {
+        "reference": "H4",
+        "uuid": "867fddc0-a8fe-4de9-8e60-50fb76c78ac1",
+        "at": [
+          181.5,
+          152.5,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "npth_drills": 1,
+        "edge_cuts_items": 0,
+        "kept_local": false
+      },
+      {
+        "reference": "H3",
+        "uuid": "af53d332-d158-4dfc-bdaf-3eaaac0f10f3",
+        "at": [
+          103.5,
+          152.5,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "npth_drills": 1,
+        "edge_cuts_items": 0,
+        "kept_local": false
+      },
+      {
+        "reference": "H1",
+        "uuid": "be6d2985-c054-4321-a280-7d7f9726ce62",
+        "at": [
+          103.5,
+          103.5,
+          0.0
+        ],
+        "layer": "F.Cu",
+        "npth_drills": 1,
+        "edge_cuts_items": 0,
+        "kept_local": false
+      }
+    ],
+    "brief": [
+      "J2 held at 116.055555 142.99 90 on F.Cu: it reaches 0.50 mm over the board edge",
+      "J9 held at 182.5 109 0 on F.Cu: a connector by its footprint or symbol library",
+      "SW2 held at 145.333333 152.553846 0 on F.Cu: a switch or control by its footprint or symbol library",
+      "J6 held at 131.166666 103.5 180 on F.Cu: it reaches 1.50 mm over the board edge",
+      "J1 held at 113.222222 104.2 180 on F.Cu: a connector by its footprint or symbol library",
+      "J3 held at 157.6 113.71 180 on F.Cu: it reaches 6.40 mm over the board edge",
+      "J8 held at 103.275 144.8 -90 on F.Cu: a connector by its footprint or symbol library",
+      "D2 held at 151.944444 153.415384 0 on F.Cu: an indicator by its footprint or symbol library",
+      "D3 held at 155.722222 153.415384 0 on F.Cu: an indicator by its footprint or symbol library",
+      "J4 held at 169.888888 152.5 0 on F.Cu: it reaches 3.80 mm over the board edge",
+      "J5 held at 180.2 139.9 0 on F.Cu: a connector by its footprint or symbol library",
+      "J7 held at 172.43 133.1 180 on F.Cu: it reaches 0.48 mm over the board edge",
+      "SW1 held at 136.833333 152.553846 0 on F.Cu: a switch or control by its footprint or symbol library",
+      "to release a part, delete its place entry in constraints.json and import again (or, without a new import, also list it in placer.free in layout.json: the board holds it with a native lock)"
+    ]
+  },
+  "unmatched_pins": [],
+  "clearances": [],
+  "footprint_clearance_policy": "adapt_to_pad_gap",
+  "edge_connectors": [
+    "J1 (Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12)",
+    "J2 (Connector_USB:USB_A_CUI_UJ2-ADH-TH_Horizontal_Stacked)",
+    "J3 (fructus:DSUB-15-HD_Socket_Horizontal_CONNFLY_DS1038-15FBNSiA74)",
+    "J4 (fructus:Jack_3.5mm_CUI_SJ1-3525N_Horizontal)",
+    "J6 (Connector_Video:HDMI_A_Amphenol_10029449-x01xLF_Horizontal)"
+  ],
+  "footprints_from_board": [],
+  "board_versions": 174,
+  "drifted_footprints": [],
+  "donor_connectivity": {
+    "status": "matches",
+    "compared_terminals": 579,
+    "donor_only_terminals": 0,
+    "schematic_only_terminals": 0,
+    "ambiguous_terminals_excluded": 0,
+    "repeated_references_excluded": 0,
+    "repeated_reference_examples": [],
+    "donor_multi_pad_groups": 124,
+    "schematic_multi_pad_groups": 124,
+    "unchanged_groups": 124,
+    "split_donor_groups": 0,
+    "merged_schematic_groups": 0,
+    "split_examples": [],
+    "merge_examples": [],
+    "donor_connected_schematic_isolated": 0,
+    "isolated_examples": []
+  },
+  "starter": {
+    "file": null,
+    "matrix": [
+      0,
+      0
+    ],
+    "switches": 0,
+    "diodes": 0,
+    "halves": [],
+    "rows_by": "names",
+    "unassigned": [
+      "SW1",
+      "SW2"
+    ],
+    "why": "2 switch-like parts, but no two share a row and a column net: no key matrix (keys wired directly to pins, or no keyboard)"
+  },
+  "constraints": "build/pm/import/constraints.json",
+  "layout": "build/pm/import/layout.json",
+  "near_entries": 39
+}

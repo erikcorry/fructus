@@ -1,0 +1,5 @@
+{
+  "placer": {
+    "constraints": "constraints.json"
+  }
+}

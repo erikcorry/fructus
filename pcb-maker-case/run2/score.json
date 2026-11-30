@@ -1,0 +1,252 @@
+{
+  "aesthetics": {
+    "bends": 908,
+    "bends_per_connection": 2.162,
+    "connections": 420,
+    "paths": 1357,
+    "pin_row_crossings": 6,
+    "stair_steps": 118
+  },
+  "assembly": {
+    "near_edge": [
+      "D2",
+      "D3",
+      "F2",
+      "R68",
+      "R70",
+      "R72",
+      "SW1",
+      "SW2"
+    ],
+    "orientation_consistency": 0.542,
+    "polarised": 24
+  },
+  "board_id": "fructus",
+  "connectors": {
+    "facing_out": 6,
+    "not_facing_out": [
+      "J5"
+    ],
+    "with_mouth": 7
+  },
+  "cost": {
+    "fabs": [
+      {
+        "assembly": 29.25,
+        "board": 8.0,
+        "currency": "USD",
+        "fab": "JLCPCB",
+        "surcharges": [],
+        "total": 37.25
+      },
+      {
+        "board": 51.0,
+        "currency": "USD",
+        "fab": "PCBWay",
+        "surcharges": [],
+        "total": 51.0
+      },
+      {
+        "board": 88.26,
+        "currency": "EUR",
+        "fab": "Aisler",
+        "surcharges": [],
+        "total": 88.26
+      },
+      {
+        "board": 176.22,
+        "currency": "EUR",
+        "fab": "Eurocircuits",
+        "surcharges": [],
+        "total": 176.22
+      },
+      {
+        "board": 62.08,
+        "currency": "EUR",
+        "fab": "Multi-CB (Saving)",
+        "surcharges": [],
+        "total": 62.08
+      },
+      {
+        "board": 295.12,
+        "currency": "USD",
+        "fab": "OSH Park",
+        "surcharges": [],
+        "total": 295.12
+      }
+    ],
+    "hints": [],
+    "quantity": 10
+  },
+  "crystals": [
+    {
+      "longest_mm": 0.0,
+      "reference": "U4"
+    }
+  ],
+  "decoupling": {
+    "capacitor_median_mm": 4.6,
+    "capacitors": 32,
+    "capacitors_within_3mm": 0.233,
+    "median_mm": 4.34,
+    "supply_pins": 33,
+    "within_3mm": 0.242,
+    "within_5mm": 0.515,
+    "worst": [
+      [
+        "U1:24",
+        null
+      ],
+      [
+        "U9:5",
+        null
+      ],
+      [
+        "U2:20",
+        13.14
+      ],
+      [
+        "U2:14",
+        12.44
+      ],
+      [
+        "U2:56",
+        12.25
+      ]
+    ]
+  },
+  "economy": {
+    "copper_layers": 4,
+    "height_mm": 56.0,
+    "narrowest_track_mm": 0.127,
+    "parts": 178,
+    "smallest_via_drill_mm": 0.3,
+    "smd_sides": 1,
+    "through_hole_parts": 7,
+    "track_length_mm": 3581.72,
+    "unique_parts": 64,
+    "vias": 230,
+    "width_mm": 85.0
+  },
+  "esd": [
+    [
+      "D4",
+      2.27
+    ],
+    [
+      "D5",
+      3.15
+    ],
+    [
+      "U9",
+      3.12
+    ],
+    [
+      "U10",
+      9.02
+    ],
+    [
+      "U11",
+      5.95
+    ]
+  ],
+  "hot_parts": [
+    {
+      "net": "GND",
+      "pad_mm2": 31.36,
+      "planes": [
+        "In1.Cu"
+      ],
+      "reference": "U1",
+      "track_mm2": 6.04,
+      "vias_in_pad": 1
+    }
+  ],
+  "manufacturing": {
+    "drc": {
+      "lib_footprint_issues": 176,
+      "silk_edge_clearance": 30,
+      "silk_over_copper": 9,
+      "silk_overlap": 5,
+      "unconnected_items": 2
+    },
+    "filled_vias_in_pads": 0,
+    "tombstone_risk": [
+      "C3",
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "C10",
+      "C11",
+      "C12",
+      "C13",
+      "C14",
+      "C16",
+      "C17",
+      "C19",
+      "C21",
+      "C22",
+      "C23",
+      "C24",
+      "C25",
+      "C26",
+      "C28",
+      "C30",
+      "C31",
+      "C32",
+      "C34",
+      "C36",
+      "C41",
+      "C42",
+      "C47",
+      "C51",
+      "FB4",
+      "FB5",
+      "R54"
+    ],
+    "vias_in_large_pads": 0,
+    "vias_in_pads": 0
+  },
+  "planes": [
+    {
+      "cut_by_mm": -0.0,
+      "layer": "In1.Cu",
+      "longest_cut_mm": 0.0,
+      "net": "GND"
+    }
+  ],
+  "pours": [
+    {
+      "area_mm2": 4760.0,
+      "copper_mm2": 4108.4,
+      "coverage": 0.863,
+      "cut_mm": 0.0,
+      "islands_removed": 6,
+      "largest_mm2": 4108.4,
+      "largest_share": 0.863,
+      "layer": "In1.Cu",
+      "net": "GND",
+      "pieces": 1
+    },
+    {
+      "area_mm2": 4760.0,
+      "copper_mm2": 4118.3,
+      "coverage": 0.865,
+      "cut_mm": 0.0,
+      "islands_removed": 7,
+      "largest_mm2": 4118.3,
+      "largest_share": 0.865,
+      "layer": "In2.Cu",
+      "net": "+3V3",
+      "pieces": 1
+    }
+  ],
+  "separation": {
+    "closest_mm": null,
+    "inductors": 0,
+    "sensitive": 2,
+    "too_close": []
+  },
+  "switch_inductors": []
+}

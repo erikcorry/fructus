@@ -1,0 +1,716 @@
+work rate: 3.2806e6 expansions/s, 1.0698e8 placer units/s (measured); measured 3.2806e6 expansions/s, 1.0698e8 placer units/s in 0.89 s (canned search 7.1860e6/s on one thread, canned placement 1.1054e8/s with 3 copies on 8 threads; 1.041 and 0.713 of the reference)
+layout: a KiCad check counts 3.5 s of work (0 hatched zones, 0 hatch holes, 1 Edge.Cuts items)
+layout: sizing the outline
+layout: placing (0 s, work 0 s)
+placer: escape demand: 0 measurements, 62 kept moves
+placer: escape demand: 0 measurements, 63 kept moves
+placer: escape demand: 0 measurements, 66 kept moves
+placer: escape demand: 11 measurements, 219 kept moves
+placer: escape demand: 7 measurements, 126 kept moves
+placer: escape demand: 8 measurements, 153 kept moves
+placer: escape demand: 20 measurements, 396 kept moves
+placer: escape demand: 22 measurements, 430 kept moves
+placer: escape demand: 10 measurements, 182 kept moves
+placer: skeleton race: ran: the kept seed's skeleton (57 parts, level 0) or its passives left parts without a place, so it was placed plain (fallback_kept); 3 of 3 seeds placed by skeleton (3 fell back to a plain placement); levels: 0 is full halos, each further level shrinks halos and spacing, the last ones the bodies (tight)
+layout: placed (121 s, work 748 s, 3 seeds kept of 3 run, seed 2 kept; 0 s more of it in the pool of seeds, 1335 s of seeds in all)
+layout: placement digest 6d3f5b27be29b31c101b1ecb0691a6e6f42494aea1939016e364a3b2be06710c
+lattice: pitch 0.125 mm, origin [99.97, 99.93], 682 x 450 nodes
+memory: 169 MB in maps (576 bytes a node; 682 x 450 nodes, 4 layers, 9 classes, 5 searched, 4 track geometries): statics 93, occupancy 17, stamp marks 4, hot 28, history/guard/cover 10, pour masks 1, scratch 15 (+15 per worker thread), tiles 1 (built in 0.7s)
+iteration 0: rerouted 124, conflicted 120, present 0.50, 0.84s (search 0.69s, stamp 0.15s, 419 searches, 2M expansions; 177 open searches with 1M, 1 failed)
+iteration 1: rerouted 120, conflicted 118, present 1.00, 1.86s (search 1.60s, stamp 0.26s, 754 searches, 5M expansions; 303 open searches with 4M, 2 failed)
+iteration 2: rerouted 118, conflicted 115, present 2.00, 3.16s (search 2.77s, stamp 0.38s, 1061 searches, 9M expansions; 405 open searches with 6M, 3 failed)
+iteration 3: rerouted 115, conflicted 117, present 4.00, 4.63s (search 4.11s, stamp 0.50s, 1355 searches, 14M expansions; 498 open searches with 9M, 3 failed)
+iteration 4: rerouted 117, conflicted 112, present 8.00, 6.54s (search 5.85s, stamp 0.66s, 1632 searches, 19M expansions; 573 open searches with 13M, 4 failed)
+iteration 5: rerouted 112, conflicted 111, present 16.00, 7.80s (search 6.96s, stamp 0.79s, 1880 searches, 23M expansions; 638 open searches with 14M, 6 failed)
+iteration 6: rerouted 111, conflicted 98, present 32.00, 9.39s (search 8.40s, stamp 0.94s, 2086 searches, 28M expansions; 676 open searches with 15M, 6 failed)
+iteration 7: rerouted 98, conflicted 85, present 64.00, 10.63s (search 9.49s, stamp 1.07s, 2254 searches, 32M expansions; 697 open searches with 16M, 6 failed)
+iteration 8: rerouted 85, conflicted 62, present 128.00, 11.89s (search 10.64s, stamp 1.18s, 2614 searches, 38M expansions; 874 open searches with 18M, 6 failed)
+iteration 9: rerouted 62, conflicted 53, present 256.00, 12.51s (search 11.17s, stamp 1.25s, 2706 searches, 40M expansions; 896 open searches with 18M, 6 failed)
+iteration 10: rerouted 53, conflicted 48, present 512.00, 13.08s (search 11.67s, stamp 1.32s, 2777 searches, 42M expansions; 907 open searches with 18M, 6 failed)
+iteration 11: rerouted 48, conflicted 51, present 1024.00, 13.62s (search 12.13s, stamp 1.38s, 2846 searches, 44M expansions; 919 open searches with 18M, 6 failed)
+iteration 12: rerouted 51, conflicted 51, present 2048.00, 14.40s (search 12.82s, stamp 1.45s, 2921 searches, 48M expansions; 937 open searches with 18M, 6 failed)
+iteration 13: rerouted 51, conflicted 39, present 4096.00, 15.12s (search 13.46s, stamp 1.53s, 2992 searches, 50M expansions; 954 open searches with 18M, 6 failed)
+iteration 14: rerouted 39, conflicted 38, present 8192.00, 15.69s (search 13.95s, stamp 1.59s, 3047 searches, 53M expansions; 964 open searches with 18M, 6 failed)
+iteration 15: rerouted 38, conflicted 32, present 10000.00, 16.29s (search 14.48s, stamp 1.65s, 3098 searches, 55M expansions; 971 open searches with 18M, 6 failed)
+iteration 16: rerouted 32, conflicted 34, present 10000.00, 17.26s (search 15.39s, stamp 1.71s, 3330 searches, 59M expansions; 1148 open searches with 20M, 6 failed)
+iteration 17: rerouted 34, conflicted 31, present 10000.00, 17.80s (search 15.86s, stamp 1.76s, 3380 searches, 61M expansions; 1160 open searches with 20M, 6 failed)
+iteration 18: rerouted 31, conflicted 31, present 10000.00, 18.40s (search 16.41s, stamp 1.80s, 3416 searches, 64M expansions; 1161 open searches with 20M, 6 failed)
+iteration 19: rerouted 31, conflicted 34, present 10000.00, 19.12s (search 17.06s, stamp 1.86s, 3458 searches, 67M expansions; 1165 open searches with 20M, 6 failed)
+iteration 20: rerouted 34, conflicted 33, present 10000.00, 19.85s (search 17.72s, stamp 1.93s, 3503 searches, 70M expansions; 1171 open searches with 20M, 6 failed)
+iteration 21: rerouted 33, conflicted 33, present 10000.00, 20.52s (search 18.33s, stamp 1.97s, 3547 searches, 73M expansions; 1178 open searches with 20M, 6 failed)
+iteration 22: rerouted 33, conflicted 27, present 10000.00, 21.12s (search 18.86s, stamp 2.03s, 3590 searches, 75M expansions; 1186 open searches with 21M, 6 failed)
+iteration 23: rerouted 27, conflicted 25, present 10000.00, 21.65s (search 19.33s, stamp 2.08s, 3623 searches, 77M expansions; 1194 open searches with 21M, 6 failed)
+iteration 24: rerouted 25, conflicted 22, present 10000.00, 22.26s (search 19.89s, stamp 2.13s, 3708 searches, 80M expansions; 1241 open searches with 21M, 6 failed)
+iteration 25: rerouted 22, conflicted 22, present 10000.00, 22.75s (search 20.32s, stamp 2.17s, 3741 searches, 82M expansions; 1254 open searches with 21M, 6 failed)
+iteration 26: rerouted 22, conflicted 26, present 10000.00, 23.26s (search 20.78s, stamp 2.22s, 3768 searches, 83M expansions; 1260 open searches with 21M, 6 failed)
+iteration 27: rerouted 26, conflicted 17, present 10000.00, 23.73s (search 21.20s, stamp 2.25s, 3798 searches, 85M expansions; 1264 open searches with 21M, 6 failed)
+iteration 28: rerouted 17, conflicted 19, present 10000.00, 24.16s (search 21.59s, stamp 2.28s, 3820 searches, 87M expansions; 1268 open searches with 21M, 6 failed)
+iteration 29: rerouted 19, conflicted 19, present 10000.00, 24.56s (search 21.94s, stamp 2.32s, 3843 searches, 89M expansions; 1272 open searches with 21M, 6 failed)
+iteration 30: rerouted 19, conflicted 12, present 10000.00, 24.94s (search 22.28s, stamp 2.35s, 3862 searches, 90M expansions; 1273 open searches with 21M, 6 failed)
+iteration 31: rerouted 12, conflicted 10, present 10000.00, 25.23s (search 22.54s, stamp 2.37s, 3874 searches, 91M expansions; 1274 open searches with 21M, 6 failed)
+iteration 32: rerouted 10, conflicted 12, present 10000.00, 25.59s (search 22.87s, stamp 2.39s, 3897 searches, 93M expansions; 1275 open searches with 21M, 6 failed)
+iteration 33: rerouted 12, conflicted 10, present 10000.00, 25.90s (search 23.14s, stamp 2.41s, 3908 searches, 94M expansions; 1276 open searches with 21M, 6 failed)
+iteration 34: rerouted 10, conflicted 9, present 10000.00, 26.15s (search 23.37s, stamp 2.42s, 3920 searches, 95M expansions; 1276 open searches with 21M, 6 failed)
+iteration 35: rerouted 9, conflicted 10, present 10000.00, 26.37s (search 23.57s, stamp 2.43s, 3931 searches, 96M expansions; 1276 open searches with 21M, 6 failed)
+iteration 36: rerouted 10, conflicted 12, present 10000.00, 26.72s (search 23.91s, stamp 2.44s, 3944 searches, 98M expansions; 1276 open searches with 21M, 6 failed)
+iteration 37: rerouted 12, conflicted 7, present 10000.00, 27.00s (search 24.16s, stamp 2.46s, 3956 searches, 99M expansions; 1277 open searches with 21M, 6 failed)
+iteration 38: rerouted 7, conflicted 9, present 10000.00, 27.25s (search 24.39s, stamp 2.46s, 3964 searches, 100M expansions; 1277 open searches with 21M, 6 failed)
+iteration 39: rerouted 9, conflicted 10, present 10000.00, 27.52s (search 24.64s, stamp 2.47s, 3974 searches, 101M expansions; 1277 open searches with 21M, 6 failed)
+iteration 40: rerouted 10, conflicted 9, present 10000.00, 27.85s (search 24.96s, stamp 2.47s, 3992 searches, 103M expansions; 1277 open searches with 21M, 6 failed)
+iteration 41: rerouted 9, conflicted 10, present 10000.00, 28.16s (search 25.25s, stamp 2.48s, 4001 searches, 104M expansions; 1277 open searches with 21M, 6 failed)
+iteration 42: rerouted 10, conflicted 9, present 10000.00, 28.54s (search 25.62s, stamp 2.48s, 4012 searches, 106M expansions; 1277 open searches with 21M, 6 failed)
+iteration 43: rerouted 9, conflicted 10, present 10000.00, 28.91s (search 25.98s, stamp 2.49s, 4022 searches, 108M expansions; 1277 open searches with 21M, 6 failed)
+iteration 44: rerouted 10, conflicted 10, present 10000.00, 29.30s (search 26.35s, stamp 2.49s, 4032 searches, 109M expansions; 1277 open searches with 21M, 6 failed)
+iteration 45: rerouted 10, conflicted 11, present 10000.00, 29.71s (search 26.75s, stamp 2.50s, 4043 searches, 111M expansions; 1277 open searches with 21M, 6 failed)
+iteration 46: rerouted 11, conflicted 11, present 10000.00, 30.11s (search 27.12s, stamp 2.50s, 4053 searches, 113M expansions; 1277 open searches with 21M, 6 failed)
+iteration 47: rerouted 11, conflicted 8, present 10000.00, 30.55s (search 27.55s, stamp 2.51s, 4064 searches, 115M expansions; 1277 open searches with 21M, 6 failed)
+iteration 48: rerouted 8, conflicted 10, present 10000.00, 30.91s (search 27.88s, stamp 2.52s, 4079 searches, 117M expansions; 1279 open searches with 21M, 6 failed)
+resolve: 4 nets rerouted hard in 0.4 s (0 left open by the budget), 3 forced in 0.6 s
+trouble round 0: 0 open terminals closed (3 tried, 0 kept, 0 of them ties, 0 nets displaced so far)
+trouble: 0 open terminals closed in 3 exchanges tried, 0 kept (0 ties), 0.7 s of work; priced searches 0.2 s, victims 0.5 s (7 routed; again 5, 0.1 s, 0 of them closing terminals, 0.0 s), kept exchanges 0.0 s, 0 undone early
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.04s
+profile: prepare 0.0s, negotiation 30.9s (search 27.9s, stamp 2.5s, conflicts and history 0.0s, pour refresh 0.5s), resolve 1.5s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.0s, emit 0.0s; pour analysis 0.5s in 100 calls; batches: 1639 single (25.8s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 30.9s wall, 35.7s search work, pour 0.4s wall, 1.0s work; resolve 1.5s wall, 1.9s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 123385915 expansions in 32.029s without pour analyses (3852317/s, rate 3280562); pour 1.088s work in 0.473s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 7, conflicted 16, present 10000.00, 0.90s (search 28.76s, stamp 2.54s, 4323 searches, 127M expansions; 1426 open searches with 25M, 32 failed)
+iteration 1: rerouted 16, conflicted 11, present 10000.00, 1.43s (search 29.27s, stamp 2.58s, 4347 searches, 129M expansions; 1433 open searches with 26M, 32 failed)
+iteration 2: rerouted 11, conflicted 10, present 10000.00, 1.80s (search 29.61s, stamp 2.60s, 4358 searches, 131M expansions; 1434 open searches with 26M, 32 failed)
+iteration 3: rerouted 10, conflicted 13, present 10000.00, 2.20s (search 29.99s, stamp 2.60s, 4369 searches, 132M expansions; 1434 open searches with 26M, 32 failed)
+iteration 4: rerouted 13, conflicted 10, present 10000.00, 2.61s (search 30.37s, stamp 2.62s, 4383 searches, 134M expansions; 1436 open searches with 26M, 32 failed)
+iteration 5: rerouted 10, conflicted 15, present 10000.00, 2.98s (search 30.73s, stamp 2.63s, 4392 searches, 136M expansions; 1436 open searches with 26M, 32 failed)
+iteration 6: rerouted 15, conflicted 8, present 10000.00, 3.48s (search 31.20s, stamp 2.64s, 4404 searches, 138M expansions; 1436 open searches with 26M, 32 failed)
+iteration 7: rerouted 8, conflicted 9, present 10000.00, 3.89s (search 31.60s, stamp 2.65s, 4414 searches, 139M expansions; 1436 open searches with 26M, 32 failed)
+iteration 8: rerouted 9, conflicted 9, present 10000.00, 4.30s (search 31.99s, stamp 2.65s, 4430 searches, 141M expansions; 1436 open searches with 26M, 32 failed)
+iteration 9: rerouted 9, conflicted 9, present 10000.00, 4.75s (search 32.42s, stamp 2.65s, 4440 searches, 143M expansions; 1436 open searches with 26M, 32 failed)
+iteration 10: rerouted 9, conflicted 8, present 10000.00, 5.13s (search 32.79s, stamp 2.66s, 4449 searches, 145M expansions; 1436 open searches with 26M, 32 failed)
+iteration 11: rerouted 8, conflicted 11, present 10000.00, 5.55s (search 33.20s, stamp 2.66s, 4458 searches, 147M expansions; 1436 open searches with 26M, 32 failed)
+iteration 12: rerouted 11, conflicted 9, present 10000.00, 5.96s (search 33.59s, stamp 2.67s, 4468 searches, 149M expansions; 1436 open searches with 26M, 32 failed)
+iteration 13: rerouted 9, conflicted 8, present 10000.00, 6.33s (search 33.95s, stamp 2.67s, 4476 searches, 150M expansions; 1436 open searches with 26M, 32 failed)
+iteration 14: rerouted 8, conflicted 8, present 10000.00, 6.72s (search 34.32s, stamp 2.68s, 4485 searches, 152M expansions; 1436 open searches with 26M, 32 failed)
+iteration 15: rerouted 8, conflicted 8, present 10000.00, 7.02s (search 34.60s, stamp 2.68s, 4492 searches, 153M expansions; 1436 open searches with 26M, 32 failed)
+iteration 16: rerouted 8, conflicted 8, present 10000.00, 7.40s (search 34.97s, stamp 2.68s, 4508 searches, 155M expansions; 1436 open searches with 26M, 32 failed)
+iteration 17: rerouted 8, conflicted 9, present 10000.00, 7.77s (search 35.32s, stamp 2.69s, 4516 searches, 157M expansions; 1436 open searches with 26M, 32 failed)
+resolve: 4 nets rerouted hard in 1.1 s (0 left open by the budget), 4 forced in 1.3 s
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.04s
+profile: prepare 0.0s, negotiation 38.7s (search 35.3s, stamp 2.7s, conflicts and history 0.0s, pour refresh 0.7s), resolve 4.0s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.0s; pour analysis 0.7s in 140 calls; batches: 1816 single (33.1s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 38.7s wall, 46.0s search work, pour 0.6s wall, 1.3s work; resolve 4.0s wall, 5.1s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.1s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 167733366 expansions in 42.081s without pour analyses (3985926/s, rate 3280562); pour 1.517s work in 0.665s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 11, conflicted 23, present 10000.00, 0.76s (search 36.06s, stamp 2.71s, 4767 searches, 171M expansions; 1582 open searches with 33M, 48 failed)
+iteration 1: rerouted 23, conflicted 25, present 10000.00, 1.35s (search 36.61s, stamp 2.75s, 4800 searches, 173M expansions; 1592 open searches with 34M, 48 failed)
+iteration 2: rerouted 25, conflicted 23, present 10000.00, 1.84s (search 37.05s, stamp 2.80s, 4829 searches, 175M expansions; 1600 open searches with 34M, 48 failed)
+iteration 3: rerouted 23, conflicted 24, present 10000.00, 2.34s (search 37.50s, stamp 2.85s, 4856 searches, 177M expansions; 1604 open searches with 34M, 48 failed)
+iteration 4: rerouted 24, conflicted 25, present 10000.00, 2.94s (search 38.04s, stamp 2.89s, 4883 searches, 179M expansions; 1607 open searches with 34M, 48 failed)
+iteration 5: rerouted 25, conflicted 25, present 10000.00, 3.54s (search 38.58s, stamp 2.94s, 4915 searches, 181M expansions; 1614 open searches with 34M, 48 failed)
+iteration 6: rerouted 25, conflicted 22, present 10000.00, 4.22s (search 39.20s, stamp 2.99s, 4944 searches, 184M expansions; 1617 open searches with 34M, 48 failed)
+iteration 7: rerouted 22, conflicted 28, present 10000.00, 4.89s (search 39.82s, stamp 3.03s, 4971 searches, 187M expansions; 1620 open searches with 34M, 48 failed)
+iteration 8: rerouted 28, conflicted 31, present 10000.00, 6.35s (search 41.21s, stamp 3.08s, 5191 searches, 193M expansions; 1797 open searches with 37M, 48 failed)
+iteration 9: rerouted 31, conflicted 37, present 10000.00, 7.26s (search 42.06s, stamp 3.13s, 5237 searches, 197M expansions; 1809 open searches with 37M, 48 failed)
+iteration 10: rerouted 37, conflicted 38, present 10000.00, 8.28s (search 43.01s, stamp 3.19s, 5285 searches, 201M expansions; 1817 open searches with 37M, 48 failed)
+iteration 11: rerouted 38, conflicted 30, present 10000.00, 9.33s (search 43.99s, stamp 3.25s, 5335 searches, 205M expansions; 1827 open searches with 37M, 48 failed)
+resolve: 13 nets rerouted hard in 2.4 s (0 left open by the budget), 11 forced in 3.7 s
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.04s
+profile: prepare 0.0s, negotiation 48.0s (search 44.0s, stamp 3.3s, conflicts and history 0.0s, pour refresh 0.8s), resolve 10.1s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.1s; pour analysis 0.8s in 168 calls; batches: 2128 single (41.3s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 48.0s wall, 57.7s search work, pour 0.7s wall, 1.6s work; resolve 10.1s wall, 11.5s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 226761395 expansions in 57.468s without pour analyses (3945902/s, rate 3280562); pour 1.818s work in 0.791s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 11, conflicted 24, present 10000.00, 0.77s (search 36.08s, stamp 2.71s, 4767 searches, 171M expansions; 1582 open searches with 33M, 48 failed)
+iteration 1: rerouted 24, conflicted 23, present 10000.00, 1.34s (search 36.60s, stamp 2.75s, 4794 searches, 173M expansions; 1587 open searches with 34M, 48 failed)
+iteration 2: rerouted 23, conflicted 24, present 10000.00, 1.85s (search 37.08s, stamp 2.78s, 4821 searches, 175M expansions; 1588 open searches with 34M, 48 failed)
+iteration 3: rerouted 24, conflicted 20, present 10000.00, 2.33s (search 37.51s, stamp 2.82s, 4845 searches, 177M expansions; 1591 open searches with 34M, 48 failed)
+iteration 4: rerouted 20, conflicted 21, present 10000.00, 2.76s (search 37.89s, stamp 2.86s, 4864 searches, 178M expansions; 1594 open searches with 34M, 48 failed)
+iteration 5: rerouted 21, conflicted 21, present 10000.00, 3.16s (search 38.24s, stamp 2.90s, 4888 searches, 180M expansions; 1599 open searches with 34M, 48 failed)
+iteration 6: rerouted 21, conflicted 27, present 10000.00, 3.76s (search 38.79s, stamp 2.93s, 4914 searches, 182M expansions; 1601 open searches with 34M, 48 failed)
+iteration 7: rerouted 27, conflicted 22, present 10000.00, 4.28s (search 39.25s, stamp 2.98s, 4945 searches, 184M expansions; 1609 open searches with 34M, 48 failed)
+iteration 8: rerouted 22, conflicted 21, present 10000.00, 4.84s (search 39.76s, stamp 3.03s, 4980 searches, 186M expansions; 1612 open searches with 34M, 48 failed)
+iteration 9: rerouted 21, conflicted 25, present 10000.00, 5.40s (search 40.26s, stamp 3.07s, 5004 searches, 188M expansions; 1615 open searches with 34M, 48 failed)
+iteration 10: rerouted 25, conflicted 22, present 10000.00, 6.05s (search 40.85s, stamp 3.12s, 5032 searches, 191M expansions; 1617 open searches with 34M, 48 failed)
+iteration 11: rerouted 22, conflicted 30, present 10000.00, 7.28s (search 42.03s, stamp 3.16s, 5190 searches, 196M expansions; 1748 open searches with 36M, 48 failed)
+iteration 12: rerouted 30, conflicted 21, present 10000.00, 8.10s (search 42.79s, stamp 3.21s, 5224 searches, 199M expansions; 1752 open searches with 37M, 48 failed)
+iteration 13: rerouted 21, conflicted 22, present 10000.00, 8.75s (search 43.39s, stamp 3.26s, 5250 searches, 202M expansions; 1756 open searches with 37M, 48 failed)
+iteration 14: rerouted 22, conflicted 18, present 10000.00, 9.25s (search 43.83s, stamp 3.30s, 5269 searches, 204M expansions; 1759 open searches with 37M, 48 failed)
+iteration 15: rerouted 18, conflicted 20, present 10000.00, 9.80s (search 44.34s, stamp 3.34s, 5291 searches, 206M expansions; 1764 open searches with 37M, 48 failed)
+iteration 16: rerouted 20, conflicted 21, present 10000.00, 10.42s (search 44.90s, stamp 3.38s, 5323 searches, 209M expansions; 1769 open searches with 37M, 48 failed)
+iteration 17: rerouted 21, conflicted 18, present 10000.00, 11.11s (search 45.54s, stamp 3.42s, 5347 searches, 211M expansions; 1772 open searches with 37M, 48 failed)
+iteration 18: rerouted 18, conflicted 18, present 10000.00, 11.77s (search 46.15s, stamp 3.46s, 5369 searches, 214M expansions; 1776 open searches with 37M, 48 failed)
+iteration 19: rerouted 18, conflicted 16, present 10000.00, 12.82s (search 47.15s, stamp 3.50s, 5564 searches, 218M expansions; 1953 open searches with 39M, 48 failed)
+iteration 20: rerouted 16, conflicted 16, present 10000.00, 13.34s (search 47.63s, stamp 3.53s, 5586 searches, 220M expansions; 1957 open searches with 39M, 48 failed)
+iteration 21: rerouted 16, conflicted 18, present 10000.00, 14.00s (search 48.23s, stamp 3.57s, 5619 searches, 223M expansions; 1973 open searches with 39M, 48 failed)
+iteration 22: rerouted 18, conflicted 16, present 10000.00, 14.63s (search 48.83s, stamp 3.60s, 5641 searches, 226M expansions; 1974 open searches with 39M, 48 failed)
+iteration 23: rerouted 16, conflicted 17, present 10000.00, 15.38s (search 49.54s, stamp 3.63s, 5663 searches, 228M expansions; 1975 open searches with 39M, 48 failed)
+iteration 24: rerouted 17, conflicted 16, present 10000.00, 16.14s (search 50.26s, stamp 3.66s, 5692 searches, 232M expansions; 1976 open searches with 39M, 48 failed)
+iteration 25: rerouted 16, conflicted 16, present 10000.00, 16.86s (search 50.94s, stamp 3.68s, 5713 searches, 234M expansions; 1977 open searches with 39M, 48 failed)
+iteration 26: rerouted 16, conflicted 19, present 10000.00, 17.62s (search 51.66s, stamp 3.71s, 5735 searches, 238M expansions; 1978 open searches with 39M, 48 failed)
+iteration 27: rerouted 19, conflicted 16, present 10000.00, 18.82s (search 52.83s, stamp 3.74s, 5886 searches, 243M expansions; 2109 open searches with 41M, 48 failed)
+iteration 28: rerouted 16, conflicted 16, present 10000.00, 19.55s (search 53.51s, stamp 3.77s, 5907 searches, 246M expansions; 2110 open searches with 41M, 48 failed)
+iteration 29: rerouted 16, conflicted 17, present 10000.00, 20.25s (search 54.18s, stamp 3.79s, 5935 searches, 249M expansions; 2114 open searches with 41M, 48 failed)
+iteration 30: rerouted 17, conflicted 17, present 10000.00, 20.90s (search 54.79s, stamp 3.82s, 5961 searches, 252M expansions; 2118 open searches with 41M, 48 failed)
+resolve: 8 nets rerouted hard in 1.7 s (0 left open by the budget), 8 forced in 3.1 s
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.04s
+profile: prepare 0.0s, negotiation 59.6s (search 54.8s, stamp 3.8s, conflicts and history 0.0s, pour refresh 1.0s), resolve 8.8s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.1s; pour analysis 1.1s in 234 calls; batches: 2428 single (51.6s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 59.6s wall, 71.7s search work, pour 0.9s wall, 2.0s work; resolve 8.8s wall, 10.2s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 268955159 expansions in 67.514s without pour analyses (3983695/s, rate 3280562); pour 2.234s work in 0.969s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 10, conflicted 25, present 10000.00, 0.77s (search 36.07s, stamp 2.71s, 4768 searches, 170M expansions; 1582 open searches with 33M, 48 failed)
+iteration 1: rerouted 25, conflicted 27, present 10000.00, 1.50s (search 36.76s, stamp 2.76s, 4803 searches, 173M expansions; 1593 open searches with 34M, 48 failed)
+iteration 2: rerouted 27, conflicted 23, present 10000.00, 2.02s (search 37.23s, stamp 2.80s, 4833 searches, 175M expansions; 1597 open searches with 34M, 48 failed)
+iteration 3: rerouted 23, conflicted 24, present 10000.00, 2.54s (search 37.68s, stamp 2.85s, 4861 searches, 177M expansions; 1602 open searches with 34M, 48 failed)
+iteration 4: rerouted 24, conflicted 23, present 10000.00, 2.98s (search 38.07s, stamp 2.90s, 4886 searches, 179M expansions; 1606 open searches with 34M, 48 failed)
+iteration 5: rerouted 23, conflicted 23, present 10000.00, 3.54s (search 38.57s, stamp 2.95s, 4914 searches, 181M expansions; 1612 open searches with 34M, 48 failed)
+iteration 6: rerouted 23, conflicted 21, present 10000.00, 4.20s (search 39.17s, stamp 3.00s, 4944 searches, 183M expansions; 1617 open searches with 34M, 48 failed)
+iteration 7: rerouted 21, conflicted 17, present 10000.00, 4.79s (search 39.69s, stamp 3.05s, 4970 searches, 185M expansions; 1621 open searches with 34M, 48 failed)
+iteration 8: rerouted 17, conflicted 17, present 10000.00, 5.99s (search 40.84s, stamp 3.09s, 5174 searches, 190M expansions; 1798 open searches with 36M, 48 failed)
+iteration 9: rerouted 17, conflicted 19, present 10000.00, 6.45s (search 41.26s, stamp 3.13s, 5199 searches, 192M expansions; 1806 open searches with 36M, 48 failed)
+iteration 10: rerouted 19, conflicted 21, present 10000.00, 6.99s (search 41.73s, stamp 3.18s, 5229 searches, 194M expansions; 1808 open searches with 36M, 48 failed)
+iteration 11: rerouted 21, conflicted 23, present 10000.00, 7.62s (search 42.31s, stamp 3.22s, 5256 searches, 196M expansions; 1815 open searches with 37M, 48 failed)
+iteration 12: rerouted 23, conflicted 16, present 10000.00, 8.22s (search 42.85s, stamp 3.27s, 5280 searches, 198M expansions; 1818 open searches with 37M, 48 failed)
+iteration 13: rerouted 16, conflicted 18, present 10000.00, 8.77s (search 43.36s, stamp 3.30s, 5302 searches, 200M expansions; 1821 open searches with 37M, 48 failed)
+iteration 14: rerouted 18, conflicted 17, present 10000.00, 9.28s (search 43.82s, stamp 3.34s, 5328 searches, 202M expansions; 1828 open searches with 37M, 48 failed)
+iteration 15: rerouted 17, conflicted 16, present 10000.00, 9.76s (search 44.25s, stamp 3.38s, 5349 searches, 204M expansions; 1831 open searches with 37M, 48 failed)
+iteration 16: rerouted 16, conflicted 15, present 10000.00, 10.64s (search 45.08s, stamp 3.42s, 5506 searches, 208M expansions; 1964 open searches with 39M, 48 failed)
+iteration 17: rerouted 15, conflicted 13, present 10000.00, 11.10s (search 45.50s, stamp 3.45s, 5522 searches, 210M expansions; 1965 open searches with 39M, 48 failed)
+iteration 18: rerouted 13, conflicted 15, present 10000.00, 11.53s (search 45.90s, stamp 3.46s, 5542 searches, 212M expansions; 1965 open searches with 39M, 48 failed)
+iteration 19: rerouted 15, conflicted 13, present 10000.00, 11.99s (search 46.34s, stamp 3.47s, 5557 searches, 214M expansions; 1965 open searches with 39M, 48 failed)
+iteration 20: rerouted 13, conflicted 14, present 10000.00, 12.47s (search 46.80s, stamp 3.49s, 5571 searches, 216M expansions; 1965 open searches with 39M, 48 failed)
+iteration 21: rerouted 14, conflicted 16, present 10000.00, 12.90s (search 47.19s, stamp 3.51s, 5592 searches, 217M expansions; 1969 open searches with 39M, 48 failed)
+iteration 22: rerouted 16, conflicted 13, present 10000.00, 13.40s (search 47.65s, stamp 3.55s, 5609 searches, 219M expansions; 1970 open searches with 39M, 48 failed)
+iteration 23: rerouted 13, conflicted 15, present 10000.00, 13.79s (search 48.02s, stamp 3.56s, 5624 searches, 221M expansions; 1970 open searches with 39M, 48 failed)
+iteration 24: rerouted 15, conflicted 16, present 10000.00, 14.28s (search 48.48s, stamp 3.58s, 5644 searches, 223M expansions; 1970 open searches with 39M, 48 failed)
+iteration 25: rerouted 16, conflicted 14, present 10000.00, 14.70s (search 48.87s, stamp 3.59s, 5659 searches, 225M expansions; 1970 open searches with 39M, 48 failed)
+iteration 26: rerouted 14, conflicted 16, present 10000.00, 15.16s (search 49.30s, stamp 3.62s, 5682 searches, 227M expansions; 1972 open searches with 39M, 48 failed)
+iteration 27: rerouted 16, conflicted 14, present 10000.00, 15.71s (search 49.80s, stamp 3.65s, 5698 searches, 229M expansions; 1973 open searches with 39M, 48 failed)
+iteration 28: rerouted 14, conflicted 11, present 10000.00, 16.19s (search 50.26s, stamp 3.66s, 5716 searches, 231M expansions; 1973 open searches with 39M, 48 failed)
+iteration 29: rerouted 11, conflicted 10, present 10000.00, 16.67s (search 50.70s, stamp 3.69s, 5729 searches, 233M expansions; 1974 open searches with 39M, 48 failed)
+iteration 30: rerouted 10, conflicted 11, present 10000.00, 17.09s (search 51.10s, stamp 3.70s, 5740 searches, 235M expansions; 1974 open searches with 39M, 48 failed)
+iteration 31: rerouted 11, conflicted 10, present 10000.00, 17.54s (search 51.53s, stamp 3.71s, 5751 searches, 237M expansions; 1974 open searches with 39M, 48 failed)
+iteration 32: rerouted 10, conflicted 11, present 10000.00, 18.00s (search 51.97s, stamp 3.72s, 5764 searches, 239M expansions; 1974 open searches with 39M, 48 failed)
+iteration 33: rerouted 11, conflicted 10, present 10000.00, 18.44s (search 52.38s, stamp 3.73s, 5776 searches, 241M expansions; 1974 open searches with 39M, 48 failed)
+iteration 34: rerouted 10, conflicted 11, present 10000.00, 18.93s (search 52.86s, stamp 3.74s, 5795 searches, 243M expansions; 1974 open searches with 39M, 48 failed)
+iteration 35: rerouted 11, conflicted 10, present 10000.00, 19.44s (search 53.34s, stamp 3.75s, 5808 searches, 245M expansions; 1974 open searches with 39M, 48 failed)
+iteration 36: rerouted 10, conflicted 11, present 10000.00, 19.79s (search 53.68s, stamp 3.76s, 5819 searches, 247M expansions; 1974 open searches with 39M, 48 failed)
+iteration 37: rerouted 11, conflicted 11, present 10000.00, 20.33s (search 54.18s, stamp 3.78s, 5835 searches, 249M expansions; 1975 open searches with 39M, 48 failed)
+iteration 38: rerouted 11, conflicted 12, present 10000.00, 20.78s (search 54.61s, stamp 3.80s, 5848 searches, 251M expansions; 1975 open searches with 39M, 48 failed)
+iteration 39: rerouted 12, conflicted 11, present 10000.00, 21.35s (search 55.15s, stamp 3.81s, 5861 searches, 253M expansions; 1975 open searches with 39M, 48 failed)
+resolve: 4 nets rerouted hard in 0.8 s (0 left open by the budget), 4 forced in 0.5 s
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 36 pieces, 1 stranded terminals (1 touch a piece), 0 spoke islands
+pour +3V3: reroute of 1 stranded terminals: hard complete true, forced None, 54 branches
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.07s
+profile: prepare 0.0s, negotiation 60.1s (search 55.2s, stamp 3.8s, conflicts and history 0.0s, pour refresh 1.0s), resolve 5.3s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.1s; pour analysis 1.5s in 318 calls; batches: 2448 single (52.1s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 60.1s wall, 72.3s search work, pour 0.9s wall, 2.2s work; resolve 5.3s wall, 6.9s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 259700086 expansions in 64.397s without pour analyses (4032768/s, rate 3280562); pour 2.417s work in 1.062s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 46, conflicted 46, present 10000.00, 0.93s (search 36.19s, stamp 2.75s, 4876 searches, 171M expansions; 1628 open searches with 33M, 48 failed)
+iteration 1: rerouted 46, conflicted 50, present 10000.00, 1.31s (search 36.51s, stamp 2.81s, 4945 searches, 173M expansions; 1640 open searches with 33M, 48 failed)
+iteration 2: rerouted 50, conflicted 47, present 10000.00, 1.68s (search 36.81s, stamp 2.88s, 5009 searches, 174M expansions; 1650 open searches with 33M, 48 failed)
+iteration 3: rerouted 47, conflicted 46, present 10000.00, 2.07s (search 37.10s, stamp 2.95s, 5082 searches, 175M expansions; 1666 open searches with 33M, 48 failed)
+iteration 4: rerouted 46, conflicted 45, present 10000.00, 2.43s (search 37.38s, stamp 3.02s, 5151 searches, 176M expansions; 1680 open searches with 33M, 48 failed)
+iteration 5: rerouted 45, conflicted 47, present 10000.00, 2.80s (search 37.67s, stamp 3.10s, 5219 searches, 177M expansions; 1698 open searches with 33M, 48 failed)
+iteration 6: rerouted 47, conflicted 45, present 10000.00, 3.31s (search 38.10s, stamp 3.16s, 5283 searches, 179M expansions; 1710 open searches with 33M, 48 failed)
+iteration 7: rerouted 45, conflicted 45, present 10000.00, 3.88s (search 38.58s, stamp 3.24s, 5355 searches, 181M expansions; 1726 open searches with 34M, 48 failed)
+iteration 8: rerouted 45, conflicted 44, present 10000.00, 4.89s (search 39.51s, stamp 3.32s, 5598 searches, 185M expansions; 1903 open searches with 36M, 48 failed)
+iteration 9: rerouted 44, conflicted 44, present 10000.00, 5.43s (search 39.96s, stamp 3.38s, 5671 searches, 187M expansions; 1923 open searches with 36M, 48 failed)
+iteration 10: rerouted 44, conflicted 43, present 10000.00, 6.04s (search 40.50s, stamp 3.46s, 5736 searches, 189M expansions; 1940 open searches with 36M, 48 failed)
+iteration 11: rerouted 43, conflicted 38, present 10000.00, 6.64s (search 41.02s, stamp 3.53s, 5799 searches, 191M expansions; 1955 open searches with 36M, 48 failed)
+iteration 12: rerouted 38, conflicted 36, present 10000.00, 7.27s (search 41.58s, stamp 3.59s, 5853 searches, 194M expansions; 1968 open searches with 37M, 48 failed)
+iteration 13: rerouted 36, conflicted 36, present 10000.00, 7.81s (search 42.05s, stamp 3.65s, 5901 searches, 196M expansions; 1975 open searches with 37M, 48 failed)
+iteration 14: rerouted 36, conflicted 35, present 10000.00, 8.35s (search 42.51s, stamp 3.71s, 5950 searches, 198M expansions; 1985 open searches with 37M, 48 failed)
+iteration 15: rerouted 35, conflicted 33, present 10000.00, 8.97s (search 43.06s, stamp 3.77s, 5997 searches, 200M expansions; 1996 open searches with 37M, 48 failed)
+iteration 16: rerouted 33, conflicted 34, present 10000.00, 10.11s (search 44.12s, stamp 3.84s, 6219 searches, 205M expansions; 2173 open searches with 39M, 48 failed)
+iteration 17: rerouted 34, conflicted 36, present 10000.00, 10.65s (search 44.60s, stamp 3.89s, 6271 searches, 207M expansions; 2187 open searches with 39M, 48 failed)
+iteration 18: rerouted 36, conflicted 27, present 10000.00, 11.25s (search 45.13s, stamp 3.95s, 6316 searches, 210M expansions; 2199 open searches with 39M, 48 failed)
+iteration 19: rerouted 27, conflicted 27, present 10000.00, 11.76s (search 45.57s, stamp 4.00s, 6350 searches, 212M expansions; 2206 open searches with 39M, 48 failed)
+iteration 20: rerouted 27, conflicted 26, present 10000.00, 12.28s (search 46.03s, stamp 4.06s, 6381 searches, 214M expansions; 2213 open searches with 39M, 48 failed)
+iteration 21: rerouted 26, conflicted 20, present 10000.00, 12.78s (search 46.47s, stamp 4.11s, 6413 searches, 215M expansions; 2222 open searches with 39M, 48 failed)
+iteration 22: rerouted 20, conflicted 21, present 10000.00, 13.21s (search 46.84s, stamp 4.15s, 6436 searches, 217M expansions; 2226 open searches with 40M, 48 failed)
+iteration 23: rerouted 21, conflicted 23, present 10000.00, 13.69s (search 47.27s, stamp 4.19s, 6464 searches, 219M expansions; 2230 open searches with 40M, 48 failed)
+iteration 24: rerouted 23, conflicted 20, present 10000.00, 14.79s (search 48.31s, stamp 4.24s, 6668 searches, 224M expansions; 2407 open searches with 42M, 48 failed)
+iteration 25: rerouted 20, conflicted 21, present 10000.00, 15.38s (search 48.85s, stamp 4.29s, 6701 searches, 226M expansions; 2419 open searches with 42M, 48 failed)
+iteration 26: rerouted 21, conflicted 19, present 10000.00, 15.89s (search 49.30s, stamp 4.33s, 6728 searches, 228M expansions; 2424 open searches with 42M, 48 failed)
+iteration 27: rerouted 19, conflicted 21, present 10000.00, 16.35s (search 49.71s, stamp 4.37s, 6752 searches, 230M expansions; 2429 open searches with 42M, 48 failed)
+iteration 28: rerouted 21, conflicted 20, present 10000.00, 16.89s (search 50.19s, stamp 4.42s, 6777 searches, 232M expansions; 2434 open searches with 42M, 48 failed)
+iteration 29: rerouted 20, conflicted 20, present 10000.00, 17.42s (search 50.67s, stamp 4.46s, 6803 searches, 234M expansions; 2439 open searches with 42M, 48 failed)
+iteration 30: rerouted 20, conflicted 21, present 10000.00, 18.02s (search 51.22s, stamp 4.50s, 6828 searches, 237M expansions; 2444 open searches with 42M, 48 failed)
+iteration 31: rerouted 21, conflicted 22, present 10000.00, 18.62s (search 51.76s, stamp 4.55s, 6858 searches, 240M expansions; 2449 open searches with 42M, 48 failed)
+iteration 32: rerouted 22, conflicted 18, present 10000.00, 19.71s (search 52.80s, stamp 4.59s, 7061 searches, 244M expansions; 2626 open searches with 45M, 48 failed)
+iteration 33: rerouted 18, conflicted 18, present 10000.00, 20.21s (search 53.25s, stamp 4.63s, 7093 searches, 246M expansions; 2639 open searches with 45M, 48 failed)
+iteration 34: rerouted 18, conflicted 16, present 10000.00, 20.73s (search 53.71s, stamp 4.67s, 7116 searches, 248M expansions; 2643 open searches with 45M, 48 failed)
+iteration 35: rerouted 16, conflicted 18, present 10000.00, 21.24s (search 54.18s, stamp 4.71s, 7136 searches, 250M expansions; 2646 open searches with 45M, 48 failed)
+iteration 36: rerouted 18, conflicted 16, present 10000.00, 21.85s (search 54.72s, stamp 4.76s, 7155 searches, 253M expansions; 2648 open searches with 45M, 48 failed)
+iteration 37: rerouted 16, conflicted 17, present 10000.00, 22.40s (search 55.22s, stamp 4.80s, 7171 searches, 255M expansions; 2650 open searches with 45M, 48 failed)
+iteration 38: rerouted 17, conflicted 21, present 10000.00, 23.02s (search 55.79s, stamp 4.84s, 7190 searches, 257M expansions; 2654 open searches with 45M, 48 failed)
+iteration 39: rerouted 21, conflicted 23, present 10000.00, 23.80s (search 56.52s, stamp 4.88s, 7214 searches, 261M expansions; 2658 open searches with 45M, 48 failed)
+iteration 40: rerouted 23, conflicted 24, present 10000.00, 25.20s (search 57.74s, stamp 4.93s, 7419 searches, 266M expansions; 2835 open searches with 47M, 48 failed)
+iteration 41: rerouted 24, conflicted 25, present 10000.00, 26.15s (search 58.64s, stamp 4.97s, 7450 searches, 270M expansions; 2842 open searches with 47M, 48 failed)
+iteration 42: rerouted 25, conflicted 27, present 10000.00, 27.13s (search 59.56s, stamp 5.02s, 7478 searches, 274M expansions; 2845 open searches with 47M, 48 failed)
+iteration 43: rerouted 27, conflicted 28, present 10000.00, 28.20s (search 60.57s, stamp 5.07s, 7516 searches, 279M expansions; 2853 open searches with 47M, 48 failed)
+iteration 44: rerouted 28, conflicted 25, present 10000.00, 29.25s (search 61.55s, stamp 5.13s, 7548 searches, 283M expansions; 2857 open searches with 47M, 48 failed)
+iteration 45: rerouted 25, conflicted 24, present 10000.00, 30.28s (search 62.52s, stamp 5.18s, 7585 searches, 287M expansions; 2866 open searches with 47M, 48 failed)
+resolve: 12 nets rerouted hard in 2.2 s (0 left open by the budget), 11 forced in 5.7 s
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.04s
+profile: prepare 0.0s, negotiation 69.0s (search 62.5s, stamp 5.2s, conflicts and history 0.0s, pour refresh 1.1s), resolve 12.0s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.1s; pour analysis 1.9s in 414 calls; batches: 3196 single (58.3s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 69.0s wall, 82.6s search work, pour 1.0s wall, 2.3s work; resolve 12.0s wall, 13.2s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 314378191 expansions in 79.931s without pour analyses (3933144/s, rate 3280562); pour 2.539s work in 1.127s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 8, conflicted 19, present 10000.00, 0.75s (search 36.05s, stamp 2.72s, 4808 searches, 170M expansions; 1628 open searches with 33M, 48 failed)
+iteration 1: rerouted 19, conflicted 14, present 10000.00, 1.18s (search 36.43s, stamp 2.76s, 4830 searches, 172M expansions; 1632 open searches with 33M, 48 failed)
+iteration 2: rerouted 14, conflicted 11, present 10000.00, 1.48s (search 36.71s, stamp 2.78s, 4844 searches, 173M expansions; 1633 open searches with 33M, 48 failed)
+iteration 3: rerouted 11, conflicted 13, present 10000.00, 1.89s (search 37.09s, stamp 2.80s, 4857 searches, 175M expansions; 1635 open searches with 34M, 48 failed)
+iteration 4: rerouted 13, conflicted 17, present 10000.00, 2.29s (search 37.45s, stamp 2.82s, 4875 searches, 176M expansions; 1637 open searches with 34M, 48 failed)
+iteration 5: rerouted 17, conflicted 15, present 10000.00, 2.64s (search 37.77s, stamp 2.85s, 4895 searches, 178M expansions; 1639 open searches with 34M, 48 failed)
+iteration 6: rerouted 15, conflicted 16, present 10000.00, 3.09s (search 38.18s, stamp 2.87s, 4911 searches, 179M expansions; 1640 open searches with 34M, 48 failed)
+iteration 7: rerouted 16, conflicted 13, present 10000.00, 3.52s (search 38.58s, stamp 2.90s, 4939 searches, 181M expansions; 1652 open searches with 34M, 48 failed)
+iteration 8: rerouted 13, conflicted 14, present 10000.00, 3.95s (search 38.96s, stamp 2.93s, 4961 searches, 183M expansions; 1655 open searches with 34M, 48 failed)
+iteration 9: rerouted 14, conflicted 12, present 10000.00, 4.39s (search 39.36s, stamp 2.97s, 4977 searches, 184M expansions; 1657 open searches with 34M, 48 failed)
+iteration 10: rerouted 12, conflicted 14, present 10000.00, 4.77s (search 39.72s, stamp 2.97s, 4992 searches, 186M expansions; 1657 open searches with 34M, 48 failed)
+iteration 11: rerouted 14, conflicted 11, present 10000.00, 5.15s (search 40.08s, stamp 2.98s, 5007 searches, 188M expansions; 1657 open searches with 34M, 48 failed)
+iteration 12: rerouted 11, conflicted 11, present 10000.00, 5.55s (search 40.46s, stamp 2.99s, 5020 searches, 189M expansions; 1657 open searches with 34M, 48 failed)
+iteration 13: rerouted 11, conflicted 12, present 10000.00, 5.90s (search 40.80s, stamp 3.00s, 5032 searches, 191M expansions; 1657 open searches with 34M, 48 failed)
+resolve: 6 nets rerouted hard in 0.9 s (0 left open by the budget), 5 forced in 2.0 s
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.04s
+profile: prepare 0.0s, negotiation 44.6s (search 40.8s, stamp 3.0s, conflicts and history 0.0s, pour refresh 0.8s), resolve 6.9s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.1s; pour analysis 2.1s in 446 calls; batches: 2004 single (38.4s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 44.6s wall, 53.3s search work, pour 0.7s wall, 1.6s work; resolve 6.9s wall, 8.3s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 201975140 expansions in 50.832s without pour analyses (3973368/s, rate 3280562); pour 1.861s work in 0.814s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 8, conflicted 19, present 10000.00, 0.75s (search 36.04s, stamp 2.72s, 4808 searches, 170M expansions; 1628 open searches with 33M, 48 failed)
+iteration 1: rerouted 19, conflicted 14, present 10000.00, 1.18s (search 36.43s, stamp 2.76s, 4830 searches, 172M expansions; 1632 open searches with 33M, 48 failed)
+iteration 2: rerouted 14, conflicted 13, present 10000.00, 1.58s (search 36.81s, stamp 2.78s, 4845 searches, 173M expansions; 1636 open searches with 34M, 48 failed)
+iteration 3: rerouted 13, conflicted 12, present 10000.00, 2.01s (search 37.21s, stamp 2.80s, 4860 searches, 175M expansions; 1638 open searches with 34M, 48 failed)
+iteration 4: rerouted 12, conflicted 18, present 10000.00, 2.53s (search 37.68s, stamp 2.84s, 4890 searches, 177M expansions; 1654 open searches with 35M, 48 failed)
+iteration 5: rerouted 18, conflicted 15, present 10000.00, 2.87s (search 37.98s, stamp 2.87s, 4910 searches, 178M expansions; 1657 open searches with 35M, 48 failed)
+iteration 6: rerouted 15, conflicted 17, present 10000.00, 3.25s (search 38.33s, stamp 2.89s, 4926 searches, 180M expansions; 1658 open searches with 35M, 48 failed)
+iteration 7: rerouted 17, conflicted 12, present 10000.00, 3.65s (search 38.68s, stamp 2.93s, 4939 searches, 181M expansions; 1659 open searches with 35M, 48 failed)
+iteration 8: rerouted 12, conflicted 12, present 10000.00, 3.94s (search 38.93s, stamp 2.95s, 4958 searches, 182M expansions; 1660 open searches with 35M, 48 failed)
+iteration 9: rerouted 12, conflicted 12, present 10000.00, 4.35s (search 39.30s, stamp 2.98s, 4970 searches, 184M expansions; 1662 open searches with 35M, 48 failed)
+iteration 10: rerouted 12, conflicted 12, present 10000.00, 4.70s (search 39.60s, stamp 3.02s, 4986 searches, 185M expansions; 1668 open searches with 35M, 48 failed)
+iteration 11: rerouted 12, conflicted 12, present 10000.00, 5.01s (search 39.87s, stamp 3.05s, 4999 searches, 186M expansions; 1671 open searches with 35M, 48 failed)
+iteration 12: rerouted 12, conflicted 11, present 10000.00, 5.34s (search 40.15s, stamp 3.09s, 5009 searches, 187M expansions; 1672 open searches with 35M, 48 failed)
+iteration 13: rerouted 11, conflicted 11, present 10000.00, 5.67s (search 40.45s, stamp 3.11s, 5020 searches, 189M expansions; 1673 open searches with 35M, 48 failed)
+iteration 14: rerouted 11, conflicted 9, present 10000.00, 5.96s (search 40.71s, stamp 3.13s, 5030 searches, 190M expansions; 1674 open searches with 35M, 48 failed)
+iteration 15: rerouted 9, conflicted 10, present 10000.00, 6.18s (search 40.92s, stamp 3.13s, 5038 searches, 191M expansions; 1674 open searches with 35M, 48 failed)
+iteration 16: rerouted 10, conflicted 8, present 10000.00, 6.50s (search 41.22s, stamp 3.14s, 5055 searches, 192M expansions; 1674 open searches with 35M, 48 failed)
+iteration 17: rerouted 8, conflicted 8, present 10000.00, 6.77s (search 41.48s, stamp 3.14s, 5063 searches, 194M expansions; 1674 open searches with 35M, 48 failed)
+iteration 18: rerouted 8, conflicted 10, present 10000.00, 7.07s (search 41.76s, stamp 3.15s, 5071 searches, 195M expansions; 1674 open searches with 35M, 48 failed)
+iteration 19: rerouted 10, conflicted 9, present 10000.00, 7.35s (search 42.03s, stamp 3.15s, 5081 searches, 196M expansions; 1674 open searches with 35M, 48 failed)
+iteration 20: rerouted 9, conflicted 10, present 10000.00, 7.59s (search 42.24s, stamp 3.16s, 5089 searches, 197M expansions; 1674 open searches with 35M, 48 failed)
+iteration 21: rerouted 10, conflicted 14, present 10000.00, 7.89s (search 42.53s, stamp 3.17s, 5099 searches, 198M expansions; 1674 open searches with 35M, 48 failed)
+iteration 22: rerouted 14, conflicted 10, present 10000.00, 8.35s (search 42.94s, stamp 3.20s, 5117 searches, 200M expansions; 1677 open searches with 35M, 48 failed)
+iteration 23: rerouted 10, conflicted 8, present 10000.00, 8.70s (search 43.27s, stamp 3.21s, 5127 searches, 202M expansions; 1677 open searches with 35M, 48 failed)
+iteration 24: rerouted 8, conflicted 8, present 10000.00, 9.05s (search 43.61s, stamp 3.21s, 5143 searches, 203M expansions; 1677 open searches with 35M, 48 failed)
+iteration 25: rerouted 8, conflicted 8, present 10000.00, 9.32s (search 43.86s, stamp 3.22s, 5150 searches, 205M expansions; 1677 open searches with 35M, 48 failed)
+resolve: 4 nets rerouted hard in 0.8 s (0 left open by the budget), 4 forced in 1.9 s
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.04s
+profile: prepare 0.0s, negotiation 48.0s (search 43.9s, stamp 3.2s, conflicts and history 0.0s, pour refresh 0.9s), resolve 6.7s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.1s; pour analysis 2.3s in 502 calls; batches: 2118 single (41.2s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 48.0s wall, 57.4s search work, pour 0.8s wall, 1.9s work; resolve 6.7s wall, 8.3s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 215553130 expansions in 53.895s without pour analyses (3999508/s, rate 3280562); pour 2.131s work in 0.927s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 9, conflicted 24, present 10000.00, 0.54s (search 35.83s, stamp 2.72s, 4809 searches, 170M expansions; 1628 open searches with 32M, 48 failed)
+iteration 1: rerouted 24, conflicted 18, present 10000.00, 1.15s (search 36.39s, stamp 2.76s, 4838 searches, 172M expansions; 1633 open searches with 33M, 48 failed)
+iteration 2: rerouted 18, conflicted 14, present 10000.00, 1.49s (search 36.71s, stamp 2.79s, 4855 searches, 173M expansions; 1634 open searches with 33M, 48 failed)
+iteration 3: rerouted 14, conflicted 14, present 10000.00, 1.81s (search 37.00s, stamp 2.81s, 4880 searches, 174M expansions; 1645 open searches with 33M, 48 failed)
+iteration 4: rerouted 14, conflicted 15, present 10000.00, 2.14s (search 37.28s, stamp 2.85s, 4894 searches, 176M expansions; 1649 open searches with 33M, 48 failed)
+iteration 5: rerouted 15, conflicted 12, present 10000.00, 2.49s (search 37.58s, stamp 2.89s, 4914 searches, 177M expansions; 1654 open searches with 33M, 48 failed)
+iteration 6: rerouted 12, conflicted 11, present 10000.00, 2.90s (search 37.95s, stamp 2.92s, 4929 searches, 178M expansions; 1657 open searches with 33M, 48 failed)
+iteration 7: rerouted 11, conflicted 12, present 10000.00, 3.30s (search 38.31s, stamp 2.94s, 4942 searches, 180M expansions; 1658 open searches with 33M, 48 failed)
+iteration 8: rerouted 12, conflicted 14, present 10000.00, 3.75s (search 38.71s, stamp 2.98s, 5007 searches, 181M expansions; 1705 open searches with 33M, 48 failed)
+iteration 9: rerouted 14, conflicted 15, present 10000.00, 4.24s (search 39.16s, stamp 3.02s, 5034 searches, 183M expansions; 1718 open searches with 33M, 48 failed)
+iteration 10: rerouted 15, conflicted 15, present 10000.00, 4.73s (search 39.61s, stamp 3.06s, 5052 searches, 185M expansions; 1722 open searches with 33M, 48 failed)
+iteration 11: rerouted 15, conflicted 13, present 10000.00, 5.21s (search 40.03s, stamp 3.09s, 5069 searches, 187M expansions; 1724 open searches with 33M, 48 failed)
+iteration 12: rerouted 13, conflicted 13, present 10000.00, 5.66s (search 40.44s, stamp 3.13s, 5084 searches, 189M expansions; 1726 open searches with 33M, 48 failed)
+iteration 13: rerouted 13, conflicted 14, present 10000.00, 6.12s (search 40.85s, stamp 3.17s, 5099 searches, 190M expansions; 1728 open searches with 33M, 48 failed)
+iteration 14: rerouted 14, conflicted 14, present 10000.00, 6.58s (search 41.27s, stamp 3.20s, 5115 searches, 192M expansions; 1730 open searches with 33M, 48 failed)
+iteration 15: rerouted 14, conflicted 14, present 10000.00, 7.42s (search 42.05s, stamp 3.24s, 5260 searches, 196M expansions; 1862 open searches with 35M, 48 failed)
+iteration 16: rerouted 14, conflicted 15, present 10000.00, 7.88s (search 42.48s, stamp 3.27s, 5327 searches, 198M expansions; 1909 open searches with 35M, 48 failed)
+resolve: 6 nets rerouted hard in 0.9 s (0 left open by the budget), 6 forced in 2.3 s
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 26 pieces, 1 stranded terminals (0 touch a piece), 0 spoke islands
+pour +3V3: reroute of 1 stranded terminals: hard complete false, forced Some(false), 55 branches
+pour +3V3: 26 pieces, 1 stranded terminals (0 touch a piece), 0 spoke islands
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete false
+pour GND: 8 pieces, 1 stranded terminals (0 touch a piece), 0 spoke islands
+pour GND: reroute of 1 stranded terminals: hard complete false, forced Some(false), 130 branches
+pour GND: 8 pieces, 1 stranded terminals (0 touch a piece), 0 spoke islands
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete false
+cleanup: 0 improvements, 0.65s
+profile: prepare 0.0s, negotiation 46.6s (search 42.5s, stamp 3.3s, conflicts and history 0.0s, pour refresh 0.8s), resolve 7.2s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.7s, emit 0.1s; pour analysis 2.5s in 540 calls; batches: 2057 single (39.8s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 46.6s wall, 55.3s search work, pour 0.7s wall, 1.7s work; resolve 7.2s wall, 8.7s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.7s wall, 0.3s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 211244850 expansions in 53.705s without pour analyses (3933414/s, rate 3280562); pour 1.944s work in 0.837s wall; inside the search 0 expansions in 0.000s (0/s)
+iteration 0: rerouted 4, conflicted 10, present 10000.00, 0.22s (search 35.54s, stamp 2.69s, 4627 searches, 168M expansions; 1451 open searches with 30M, 48 failed)
+iteration 1: rerouted 10, conflicted 10, present 10000.00, 0.57s (search 35.89s, stamp 2.69s, 4635 searches, 170M expansions; 1451 open searches with 30M, 48 failed)
+iteration 2: rerouted 10, conflicted 8, present 10000.00, 0.95s (search 36.25s, stamp 2.70s, 4644 searches, 172M expansions; 1451 open searches with 30M, 48 failed)
+iteration 3: rerouted 8, conflicted 8, present 10000.00, 1.35s (search 36.64s, stamp 2.70s, 4652 searches, 173M expansions; 1451 open searches with 30M, 48 failed)
+iteration 4: rerouted 8, conflicted 11, present 10000.00, 1.73s (search 37.00s, stamp 2.71s, 4660 searches, 175M expansions; 1451 open searches with 30M, 48 failed)
+iteration 5: rerouted 11, conflicted 10, present 10000.00, 2.03s (search 37.30s, stamp 2.72s, 4670 searches, 176M expansions; 1451 open searches with 30M, 48 failed)
+iteration 6: rerouted 10, conflicted 8, present 10000.00, 2.39s (search 37.64s, stamp 2.72s, 4687 searches, 178M expansions; 1451 open searches with 30M, 48 failed)
+iteration 7: rerouted 8, conflicted 8, present 10000.00, 2.79s (search 38.02s, stamp 2.73s, 4695 searches, 179M expansions; 1451 open searches with 30M, 48 failed)
+iteration 8: rerouted 8, conflicted 8, present 10000.00, 3.17s (search 38.39s, stamp 2.73s, 4704 searches, 181M expansions; 1451 open searches with 30M, 48 failed)
+iteration 9: rerouted 8, conflicted 8, present 10000.00, 3.58s (search 38.78s, stamp 2.73s, 4712 searches, 183M expansions; 1451 open searches with 30M, 48 failed)
+iteration 10: rerouted 8, conflicted 9, present 10000.00, 3.99s (search 39.17s, stamp 2.74s, 4720 searches, 185M expansions; 1451 open searches with 30M, 48 failed)
+iteration 11: rerouted 9, conflicted 9, present 10000.00, 4.39s (search 39.56s, stamp 2.74s, 4729 searches, 187M expansions; 1451 open searches with 30M, 48 failed)
+iteration 12: rerouted 9, conflicted 8, present 10000.00, 4.79s (search 39.95s, stamp 2.75s, 4737 searches, 188M expansions; 1451 open searches with 30M, 48 failed)
+iteration 13: rerouted 8, conflicted 9, present 10000.00, 5.21s (search 40.36s, stamp 2.75s, 4745 searches, 190M expansions; 1451 open searches with 30M, 48 failed)
+iteration 14: rerouted 9, conflicted 9, present 10000.00, 5.64s (search 40.77s, stamp 2.76s, 4760 searches, 192M expansions; 1451 open searches with 30M, 48 failed)
+iteration 15: rerouted 9, conflicted 8, present 10000.00, 6.01s (search 41.12s, stamp 2.76s, 4767 searches, 194M expansions; 1451 open searches with 30M, 48 failed)
+resolve: 4 nets rerouted hard in 0.8 s (0 left open by the budget), 4 forced in 1.4 s
+trouble round 0: 0 open terminals closed (4 tried, 0 kept, 0 of them ties, 0 nets displaced so far)
+trouble: 0 open terminals closed in 4 exchanges tried, 0 kept (0 ties), 0.8 s of work; priced searches 0.0 s, victims 0.8 s (6 routed; again 5, 0.1 s, 0 of them closing terminals, 0.0 s), kept exchanges 0.0 s, 0 undone early
+clean-up: 0 batches kept out for stranding pour pads, 0.0 s of pour checks (0 analyses); 0.0 s of work of a budget of 60 s, 0.0 s of it pour analyses, in 0.0 s of wall clock
+clean up 0.01s, via reduction 0.00s
+pour +3V3: 36 pieces, 1 stranded terminals (1 touch a piece), 0 spoke islands
+pour +3V3: reroute of 1 stranded terminals: hard complete true, forced None, 56 branches
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 0 improvements, 0.07s
+profile: prepare 0.0s, negotiation 44.7s (search 41.1s, stamp 2.8s, conflicts and history 0.0s, pour refresh 0.8s), resolve 6.8s, clean-up 0.0s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.1s; pour analysis 2.7s in 574 calls; batches: 1953 single (38.9s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 44.7s wall, 54.1s search work, pour 0.7s wall, 1.6s work; resolve 6.8s wall, 8.3s search work, pour 0.0s wall, 0.0s work; clean-up 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 204804454 expansions in 50.837s without pour analyses (4028658/s, rate 3280562); pour 1.913s work in 0.829s wall; inside the search 0 expansions in 0.000s (0/s)
+layout: the first route resumed with 108 s: 4 open (before 4), 315 s
+resolve: 4 nets rerouted hard in 1.1 s (0 left open by the budget), 4 forced in 1.4 s
+trouble round 0: 0 open terminals closed (4 tried, 0 kept, 0 of them ties, 0 nets displaced so far)
+trouble: 0 open terminals closed in 4 exchanges tried, 0 kept (0 ties), 0.6 s of work; priced searches 0.1 s, victims 0.6 s (8 routed; again 5, 0.1 s, 0 of them closing terminals, 0.0 s), kept exchanges 0.0 s, 1 undone early
+clean-up: 5 batches kept out for stranding pour pads, 1.1 s of pour checks (252 analyses); 18.9 s of work of a budget of 60 s, 2.7 s of it pour analyses, in 10.9 s of wall clock
+straightening: 61 nets, 87 runs, bends 597 -> 492, stair-steps 112 -> 62, 0 nets kept out for stranding pour pads, 0 for starving thermals, 34725 steps checked
+compaction: 26 nets, 28 runs slid, steps beside other copper 451 -> 746, 0 nets taken back for pour islands or starved pads, 9822 steps checked, 40636 occupancy loads
+clean up 10.87s, via reduction 0.48s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 143 improvements, 11.39s
+profile: prepare 0.0s, negotiation 38.7s (search 35.3s, stamp 2.7s, conflicts and history 0.0s, pour refresh 0.7s), resolve 6.9s, clean-up 10.9s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.1s, emit 0.1s; pour analysis 3.8s in 836 calls; batches: 1816 single (33.1s), 140 parallel with 287 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 38.7s wall, 46.0s search work, pour 0.6s wall, 1.3s work; resolve 6.9s wall, 9.0s search work, pour 0.0s wall, 0.0s work; clean-up 11.4s wall, 16.2s search work, pour 1.2s wall, 2.8s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.1s wall, 0.0s search work, pour 0.1s wall, 0.2s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 233579303 expansions in 55.166s without pour analyses (4234098/s, rate 3280562); pour 4.425s work in 1.862s wall; inside the search 0 expansions in 0.000s (0/s)
+labels without a free spot: ["R29", "R69"]
+board check: internal verification 0.0s, KiCad 3.1s (lowering 0.0s, routing 208.3s); drc_cache: {calls 1, hits 0}; so far 15 lowerings 0.1s, 6 lattices 0.8s
+layout: routed (332 s, work 994 s)
+pour for GND on In1.Cu: the board has one already
+pour for +3V3 on In2.Cu: the board has one already
+memory limits: PCB_MAKER_MEMORY_MB 1500 MB, 1240 MB free; the machine's available memory (MemAvailable) 6468 MB, 2535 MB free (50 % of it for routers) (the process holds 260 MB resident)
+lattice: pitch 0.125 mm, origin [99.97, 99.93], 682 x 450 nodes
+memory: 169 MB in maps (576 bytes a node; 682 x 450 nodes, 4 layers, 9 classes, 5 searched, 4 track geometries): statics 93, occupancy 17, stamp marks 4, hot 28, history/guard/cover 10, pour masks 1, scratch 15 (+15 per worker thread), tiles 1 (built in 0.6s)
+ladder: no rung probes: two routers of about 961 MB each (169 MB of maps) and 0 MB of the other rungs' static maps do not fit PCB_MAKER_MEMORY_MB of 1500 MB
+lattice: pitch 0.125 mm, origin [99.97, 99.93], 682 x 450 nodes
+memory: 169 MB in maps (576 bytes a node; 682 x 450 nodes, 4 layers, 9 classes, 5 searched, 4 track geometries): statics 93, occupancy 17, stamp marks 4, hot 28, history/guard/cover 10, pour masks 1, scratch 15 (+15 per worker thread), tiles 1 (built in 0.1s)
+iteration 0: rerouted 124, conflicted 118, present 0.50, 0.64s (search 0.53s, stamp 0.10s, 419 searches, 2M expansions; 177 open searches with 1M, 1 failed)
+iteration 1: rerouted 118, conflicted 119, present 0.75, 1.37s (search 1.16s, stamp 0.20s, 751 searches, 5M expansions; 300 open searches with 3M, 2 failed)
+iteration 2: rerouted 119, conflicted 118, present 1.12, 2.23s (search 1.90s, stamp 0.32s, 1064 searches, 8M expansions; 403 open searches with 5M, 3 failed)
+iteration 3: rerouted 118, conflicted 117, present 1.69, 3.13s (search 2.70s, stamp 0.42s, 1370 searches, 11M expansions; 502 open searches with 8M, 5 failed)
+iteration 4: rerouted 117, conflicted 119, present 2.53, 4.03s (search 3.49s, stamp 0.52s, 1681 searches, 14M expansions; 604 open searches with 10M, 6 failed)
+iteration 5: rerouted 119, conflicted 118, present 3.80, 5.01s (search 4.36s, stamp 0.62s, 1981 searches, 18M expansions; 697 open searches with 12M, 7 failed)
+iteration 6: rerouted 118, conflicted 115, present 5.70, 6.28s (search 5.51s, stamp 0.73s, 2267 searches, 23M expansions; 780 open searches with 15M, 7 failed)
+iteration 7: rerouted 115, conflicted 111, present 8.54, 7.20s (search 6.32s, stamp 0.84s, 2532 searches, 26M expansions; 856 open searches with 16M, 7 failed)
+iteration 8: rerouted 111, conflicted 108, present 12.81, 8.18s (search 7.17s, stamp 0.95s, 2933 searches, 30M expansions; 1033 open searches with 18M, 7 failed)
+iteration 9: rerouted 108, conflicted 101, present 19.22, 9.17s (search 8.04s, stamp 1.06s, 3160 searches, 34M expansions; 1089 open searches with 19M, 7 failed)
+iteration 10: rerouted 101, conflicted 100, present 28.83, 9.98s (search 8.73s, stamp 1.18s, 3344 searches, 37M expansions; 1116 open searches with 19M, 7 failed)
+iteration 11: rerouted 100, conflicted 100, present 43.25, 10.69s (search 9.31s, stamp 1.29s, 3521 searches, 39M expansions; 1138 open searches with 19M, 7 failed)
+iteration 12: rerouted 100, conflicted 80, present 64.87, 11.61s (search 10.11s, stamp 1.40s, 3678 searches, 43M expansions; 1155 open searches with 20M, 7 failed)
+iteration 13: rerouted 80, conflicted 74, present 97.31, 12.39s (search 10.78s, stamp 1.50s, 3807 searches, 45M expansions; 1171 open searches with 20M, 7 failed)
+iteration 14: rerouted 74, conflicted 63, present 145.96, 13.11s (search 11.38s, stamp 1.61s, 3912 searches, 48M expansions; 1185 open searches with 20M, 7 failed)
+iteration 15: rerouted 63, conflicted 53, present 218.95, 13.69s (search 11.86s, stamp 1.70s, 4009 searches, 50M expansions; 1207 open searches with 20M, 7 failed)
+iteration 16: rerouted 53, conflicted 49, present 328.42, 14.44s (search 12.52s, stamp 1.78s, 4284 searches, 53M expansions; 1384 open searches with 22M, 7 failed)
+iteration 17: rerouted 49, conflicted 44, present 492.63, 14.89s (search 12.88s, stamp 1.86s, 4352 searches, 54M expansions; 1391 open searches with 22M, 7 failed)
+iteration 18: rerouted 44, conflicted 44, present 738.95, 15.41s (search 13.31s, stamp 1.93s, 4411 searches, 56M expansions; 1402 open searches with 22M, 7 failed)
+iteration 19: rerouted 44, conflicted 40, present 1108.42, 15.85s (search 13.67s, stamp 2.01s, 4459 searches, 58M expansions; 1405 open searches with 22M, 7 failed)
+iteration 20: rerouted 40, conflicted 44, present 1662.63, 16.24s (search 13.99s, stamp 2.06s, 4504 searches, 59M expansions; 1406 open searches with 22M, 7 failed)
+iteration 21: rerouted 44, conflicted 42, present 2493.94, 16.76s (search 14.41s, stamp 2.14s, 4565 searches, 61M expansions; 1418 open searches with 22M, 7 failed)
+iteration 22: rerouted 42, conflicted 39, present 3740.91, 17.24s (search 14.81s, stamp 2.22s, 4618 searches, 62M expansions; 1425 open searches with 22M, 7 failed)
+iteration 23: rerouted 39, conflicted 36, present 5611.37, 17.65s (search 15.14s, stamp 2.29s, 4667 searches, 64M expansions; 1430 open searches with 22M, 7 failed)
+iteration 24: rerouted 36, conflicted 37, present 8417.06, 18.19s (search 15.59s, stamp 2.36s, 4782 searches, 66M expansions; 1478 open searches with 22M, 7 failed)
+iteration 25: rerouted 37, conflicted 37, present 10000.00, 18.74s (search 16.06s, stamp 2.44s, 4829 searches, 68M expansions; 1484 open searches with 22M, 7 failed)
+iteration 26: rerouted 37, conflicted 40, present 10000.00, 19.29s (search 16.52s, stamp 2.51s, 4875 searches, 69M expansions; 1488 open searches with 22M, 7 failed)
+iteration 27: rerouted 40, conflicted 34, present 10000.00, 19.82s (search 16.97s, stamp 2.59s, 4922 searches, 71M expansions; 1492 open searches with 22M, 7 failed)
+iteration 28: rerouted 34, conflicted 33, present 10000.00, 20.68s (search 17.75s, stamp 2.66s, 5093 searches, 75M expansions; 1625 open searches with 24M, 7 failed)
+iteration 29: rerouted 33, conflicted 29, present 10000.00, 21.15s (search 18.14s, stamp 2.72s, 5131 searches, 76M expansions; 1628 open searches with 24M, 7 failed)
+iteration 30: rerouted 29, conflicted 36, present 10000.00, 21.63s (search 18.56s, stamp 2.77s, 5168 searches, 78M expansions; 1631 open searches with 24M, 7 failed)
+iteration 31: rerouted 36, conflicted 39, present 10000.00, 22.20s (search 19.05s, stamp 2.84s, 5219 searches, 80M expansions; 1641 open searches with 24M, 7 failed)
+iteration 32: rerouted 39, conflicted 40, present 10000.00, 22.88s (search 19.65s, stamp 2.91s, 5330 searches, 83M expansions; 1694 open searches with 24M, 7 failed)
+iteration 33: rerouted 40, conflicted 36, present 10000.00, 23.50s (search 20.19s, stamp 2.98s, 5383 searches, 85M expansions; 1704 open searches with 24M, 7 failed)
+iteration 34: rerouted 36, conflicted 39, present 10000.00, 24.10s (search 20.71s, stamp 3.06s, 5434 searches, 88M expansions; 1715 open searches with 24M, 7 failed)
+iteration 35: rerouted 39, conflicted 37, present 10000.00, 24.66s (search 21.19s, stamp 3.13s, 5481 searches, 90M expansions; 1720 open searches with 24M, 7 failed)
+iteration 36: rerouted 37, conflicted 33, present 10000.00, 25.25s (search 21.70s, stamp 3.20s, 5526 searches, 92M expansions; 1724 open searches with 24M, 7 failed)
+iteration 37: rerouted 33, conflicted 30, present 10000.00, 25.87s (search 22.24s, stamp 3.26s, 5574 searches, 94M expansions; 1733 open searches with 24M, 7 failed)
+iteration 38: rerouted 30, conflicted 31, present 10000.00, 26.86s (search 23.15s, stamp 3.33s, 5748 searches, 99M expansions; 1868 open searches with 26M, 7 failed)
+iteration 39: rerouted 31, conflicted 30, present 10000.00, 27.55s (search 23.76s, stamp 3.40s, 5802 searches, 101M expansions; 1879 open searches with 26M, 7 failed)
+iteration 40: rerouted 30, conflicted 31, present 10000.00, 28.21s (search 24.34s, stamp 3.47s, 5906 searches, 104M expansions; 1933 open searches with 26M, 7 failed)
+iteration 41: rerouted 31, conflicted 30, present 10000.00, 28.89s (search 24.94s, stamp 3.53s, 5949 searches, 106M expansions; 1938 open searches with 26M, 7 failed)
+iteration 42: rerouted 30, conflicted 30, present 10000.00, 29.67s (search 25.64s, stamp 3.60s, 5994 searches, 110M expansions; 1945 open searches with 26M, 7 failed)
+resolve: 12 nets rerouted hard in 0.9 s (0 left open by the budget), 10 forced in 2.5 s
+trouble round 0: 3 open terminals closed (10 tried, 2 kept, 0 of them ties, 3 nets displaced so far)
+trouble round 1: 0 open terminals closed (17 tried, 2 kept, 0 of them ties, 3 nets displaced so far)
+trouble: 3 open terminals closed in 17 exchanges tried, 2 kept (0 ties), 2.2 s of work; priced searches 0.6 s, victims 1.4 s (36 routed; again 18, 0.3 s, 0 of them closing terminals, 0.0 s), kept exchanges 0.2 s, 0 undone early
+clean-up: 0 batches kept out for stranding pour pads, 1.3 s of pour checks (298 analyses); 10.9 s of work of a budget of 60 s, 3.1 s of it pour analyses, in 6.2 s of wall clock
+straightening: 56 nets, 78 runs, bends 563 -> 473, stair-steps 102 -> 51, 0 nets kept out for stranding pour pads, 0 for starving thermals, 29750 steps checked
+compaction: 27 nets, 29 runs slid, steps beside other copper 1081 -> 1360, 0 nets taken back for pour islands or starved pads, 11511 steps checked, 46356 occupancy loads
+clean up 6.22s, via reduction 0.43s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 174 improvements, 6.69s
+profile: prepare 0.0s, negotiation 29.7s (search 25.6s, stamp 3.6s, conflicts and history 0.0s, pour refresh 0.4s), resolve 5.3s, clean-up 6.2s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.0s, emit 0.0s; pour analysis 1.7s in 390 calls; batches: 2384 single (22.9s), 153 parallel with 314 nets (0.2s wall, 0.3s of net time)
+profile work: negotiation 29.7s wall, 33.6s search work, pour 0.4s wall, 0.9s work; resolve 5.3s wall, 5.8s search work, pour 0.0s wall, 0.0s work; clean-up 6.6s wall, 7.8s search work, pour 1.3s wall, 3.2s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 154692887 expansions in 39.894s without pour analyses (3877625/s, rate 3280562); pour 4.213s work in 1.758s wall; inside the search 0 expansions in 0.000s (0/s)
+board check: internal verification 0.0s, KiCad not run (lowering 0.0s, routing 41.8s); drc_cache: {calls 1, hits 0}; so far 20 lowerings 0.1s, 8 lattices 1.4s
+board check: KiCad 2.2s (router count 12); drc_cache: {calls 2, hits 0}
+attempt pours=connect (exclusive planes) pitch=regular: 23 open, 0 starved, 244 vias, 41.8 s
+layout: attempt 0 judged (the rung pours=connect (exclusive planes) pitch=regular), work 1044 of 1500 s; best so far attempt 0: 11 unconnected items by KiCad, 12 terminals open by the router
+ladder: 1 of 3 rungs side by side (about 961 MB a router (169 MB of maps), 1179 MB usable under PCB_MAKER_MEMORY_MB)
+layout: ladder: 1 rung, work 1044 of 1500 s
+lattice: pitch 0.125 mm, origin [99.97, 99.93], 682 x 450 nodes
+memory: 169 MB in maps (576 bytes a node; 682 x 450 nodes, 4 layers, 9 classes, 5 searched, 4 track geometries): statics 93, occupancy 17, stamp marks 4, hot 28, history/guard/cover 10, pour masks 1, scratch 15 (+15 per worker thread), tiles 1 (built in 0.1s)
+iteration 0: rerouted 124, conflicted 118, present 0.50, 0.69s (search 0.58s, stamp 0.11s, 419 searches, 2M expansions; 177 open searches with 1M, 1 failed)
+iteration 1: rerouted 118, conflicted 119, present 0.75, 1.51s (search 1.30s, stamp 0.21s, 751 searches, 5M expansions; 300 open searches with 3M, 2 failed)
+iteration 2: rerouted 119, conflicted 118, present 1.12, 2.48s (search 2.15s, stamp 0.33s, 1064 searches, 9M expansions; 403 open searches with 6M, 3 failed)
+iteration 3: rerouted 118, conflicted 117, present 1.69, 3.55s (search 3.11s, stamp 0.43s, 1370 searches, 13M expansions; 502 open searches with 8M, 5 failed)
+iteration 4: rerouted 117, conflicted 119, present 2.53, 4.64s (search 4.09s, stamp 0.53s, 1681 searches, 16M expansions; 604 open searches with 11M, 6 failed)
+iteration 5: rerouted 119, conflicted 118, present 3.80, 5.86s (search 5.18s, stamp 0.64s, 1981 searches, 21M expansions; 697 open searches with 14M, 7 failed)
+iteration 6: rerouted 118, conflicted 115, present 5.70, 7.44s (search 6.65s, stamp 0.75s, 2267 searches, 27M expansions; 780 open searches with 17M, 7 failed)
+iteration 7: rerouted 115, conflicted 111, present 8.54, 8.61s (search 7.70s, stamp 0.86s, 2532 searches, 31M expansions; 856 open searches with 18M, 7 failed)
+iteration 8: rerouted 111, conflicted 108, present 12.81, 9.86s (search 8.82s, stamp 0.97s, 2933 searches, 37M expansions; 1033 open searches with 20M, 7 failed)
+iteration 9: rerouted 108, conflicted 98, present 19.22, 11.01s (search 9.86s, stamp 1.08s, 3157 searches, 42M expansions; 1088 open searches with 21M, 7 failed)
+iteration 10: rerouted 98, conflicted 98, present 28.83, 11.93s (search 10.67s, stamp 1.19s, 3337 searches, 45M expansions; 1112 open searches with 22M, 7 failed)
+iteration 11: rerouted 98, conflicted 91, present 43.25, 12.79s (search 11.40s, stamp 1.29s, 3500 searches, 49M expansions; 1132 open searches with 22M, 7 failed)
+iteration 12: rerouted 91, conflicted 75, present 64.87, 13.87s (search 12.37s, stamp 1.40s, 3647 searches, 53M expansions; 1159 open searches with 22M, 7 failed)
+iteration 13: rerouted 75, conflicted 58, present 97.31, 14.83s (search 13.22s, stamp 1.50s, 3752 searches, 57M expansions; 1172 open searches with 22M, 7 failed)
+iteration 14: rerouted 58, conflicted 52, present 145.96, 15.53s (search 13.82s, stamp 1.59s, 3829 searches, 60M expansions; 1185 open searches with 22M, 7 failed)
+iteration 15: rerouted 52, conflicted 34, present 218.95, 16.20s (search 14.40s, stamp 1.67s, 3909 searches, 62M expansions; 1204 open searches with 22M, 7 failed)
+iteration 16: rerouted 34, conflicted 40, present 328.42, 17.35s (search 15.47s, stamp 1.73s, 4148 searches, 67M expansions; 1381 open searches with 25M, 7 failed)
+iteration 17: rerouted 40, conflicted 34, present 492.63, 18.35s (search 16.39s, stamp 1.81s, 4208 searches, 71M expansions; 1396 open searches with 27M, 7 failed)
+iteration 18: rerouted 34, conflicted 27, present 738.95, 19.28s (search 17.24s, stamp 1.88s, 4256 searches, 74M expansions; 1410 open searches with 28M, 7 failed)
+iteration 19: rerouted 27, conflicted 29, present 1108.42, 19.77s (search 17.66s, stamp 1.93s, 4291 searches, 76M expansions; 1417 open searches with 28M, 7 failed)
+iteration 20: rerouted 29, conflicted 29, present 1662.63, 20.21s (search 18.03s, stamp 1.99s, 4325 searches, 77M expansions; 1422 open searches with 28M, 7 failed)
+iteration 21: rerouted 29, conflicted 30, present 2493.94, 20.64s (search 18.39s, stamp 2.05s, 4360 searches, 79M expansions; 1429 open searches with 28M, 7 failed)
+iteration 22: rerouted 30, conflicted 32, present 3740.91, 21.10s (search 18.79s, stamp 2.10s, 4400 searches, 81M expansions; 1439 open searches with 28M, 7 failed)
+iteration 23: rerouted 32, conflicted 31, present 5611.37, 21.62s (search 19.23s, stamp 2.17s, 4443 searches, 83M expansions; 1449 open searches with 28M, 7 failed)
+iteration 24: rerouted 31, conflicted 29, present 8417.06, 22.71s (search 20.25s, stamp 2.23s, 4669 searches, 88M expansions; 1626 open searches with 31M, 7 failed)
+iteration 25: rerouted 29, conflicted 26, present 10000.00, 23.33s (search 20.79s, stamp 2.30s, 4711 searches, 90M expansions; 1640 open searches with 31M, 7 failed)
+iteration 26: rerouted 26, conflicted 26, present 10000.00, 23.85s (search 21.24s, stamp 2.36s, 4740 searches, 92M expansions; 1644 open searches with 31M, 7 failed)
+iteration 27: rerouted 26, conflicted 27, present 10000.00, 24.40s (search 21.73s, stamp 2.42s, 4773 searches, 94M expansions; 1651 open searches with 31M, 7 failed)
+iteration 28: rerouted 27, conflicted 25, present 10000.00, 25.00s (search 22.25s, stamp 2.48s, 4804 searches, 96M expansions; 1654 open searches with 31M, 7 failed)
+iteration 29: rerouted 25, conflicted 25, present 10000.00, 25.51s (search 22.69s, stamp 2.53s, 4832 searches, 98M expansions; 1657 open searches with 31M, 7 failed)
+iteration 30: rerouted 25, conflicted 25, present 10000.00, 26.16s (search 23.28s, stamp 2.59s, 4869 searches, 101M expansions; 1659 open searches with 31M, 7 failed)
+iteration 31: rerouted 25, conflicted 25, present 10000.00, 26.86s (search 23.92s, stamp 2.64s, 4899 searches, 104M expansions; 1660 open searches with 31M, 7 failed)
+iteration 32: rerouted 25, conflicted 22, present 10000.00, 27.52s (search 24.52s, stamp 2.69s, 4991 searches, 107M expansions; 1706 open searches with 31M, 7 failed)
+iteration 33: rerouted 22, conflicted 22, present 10000.00, 28.08s (search 25.02s, stamp 2.74s, 5020 searches, 109M expansions; 1714 open searches with 31M, 7 failed)
+iteration 34: rerouted 22, conflicted 27, present 10000.00, 28.64s (search 25.51s, stamp 2.79s, 5049 searches, 111M expansions; 1720 open searches with 31M, 7 failed)
+iteration 35: rerouted 27, conflicted 23, present 10000.00, 29.20s (search 26.00s, stamp 2.85s, 5078 searches, 113M expansions; 1723 open searches with 31M, 7 failed)
+iteration 36: rerouted 23, conflicted 20, present 10000.00, 29.77s (search 26.53s, stamp 2.89s, 5102 searches, 116M expansions; 1725 open searches with 31M, 7 failed)
+iteration 37: rerouted 20, conflicted 21, present 10000.00, 30.37s (search 27.07s, stamp 2.93s, 5124 searches, 118M expansions; 1726 open searches with 31M, 7 failed)
+iteration 38: rerouted 21, conflicted 23, present 10000.00, 30.97s (search 27.62s, stamp 2.97s, 5148 searches, 121M expansions; 1727 open searches with 31M, 7 failed)
+iteration 39: rerouted 23, conflicted 23, present 10000.00, 31.67s (search 28.27s, stamp 3.01s, 5172 searches, 123M expansions; 1728 open searches with 31M, 7 failed)
+iteration 40: rerouted 23, conflicted 21, present 10000.00, 33.02s (search 29.57s, stamp 3.05s, 5345 searches, 129M expansions; 1859 open searches with 34M, 7 failed)
+iteration 41: rerouted 21, conflicted 21, present 10000.00, 33.66s (search 30.16s, stamp 3.09s, 5369 searches, 132M expansions; 1861 open searches with 34M, 7 failed)
+iteration 42: rerouted 21, conflicted 28, present 10000.00, 34.49s (search 30.94s, stamp 3.12s, 5394 searches, 136M expansions; 1863 open searches with 34M, 7 failed)
+iteration 43: rerouted 28, conflicted 20, present 10000.00, 35.33s (search 31.71s, stamp 3.19s, 5428 searches, 139M expansions; 1871 open searches with 35M, 7 failed)
+iteration 44: rerouted 20, conflicted 16, present 10000.00, 36.05s (search 32.37s, stamp 3.24s, 5455 searches, 142M expansions; 1878 open searches with 35M, 7 failed)
+iteration 45: rerouted 16, conflicted 16, present 10000.00, 36.63s (search 32.89s, stamp 3.28s, 5475 searches, 144M expansions; 1879 open searches with 35M, 7 failed)
+iteration 46: rerouted 16, conflicted 21, present 10000.00, 37.23s (search 33.46s, stamp 3.31s, 5493 searches, 147M expansions; 1879 open searches with 35M, 7 failed)
+iteration 47: rerouted 21, conflicted 21, present 10000.00, 38.21s (search 34.37s, stamp 3.35s, 5525 searches, 150M expansions; 1887 open searches with 36M, 7 failed)
+iteration 48: rerouted 21, conflicted 16, present 10000.00, 38.88s (search 34.97s, stamp 3.41s, 5562 searches, 153M expansions; 1891 open searches with 36M, 7 failed)
+iteration 49: rerouted 16, conflicted 17, present 10000.00, 39.54s (search 35.59s, stamp 3.45s, 5583 searches, 156M expansions; 1892 open searches with 36M, 7 failed)
+iteration 50: rerouted 17, conflicted 14, present 10000.00, 40.32s (search 36.32s, stamp 3.48s, 5617 searches, 159M expansions; 1893 open searches with 36M, 7 failed)
+iteration 51: rerouted 14, conflicted 15, present 10000.00, 40.90s (search 36.86s, stamp 3.51s, 5636 searches, 162M expansions; 1893 open searches with 36M, 7 failed)
+iteration 52: rerouted 15, conflicted 13, present 10000.00, 41.54s (search 37.46s, stamp 3.55s, 5654 searches, 164M expansions; 1894 open searches with 36M, 7 failed)
+iteration 53: rerouted 13, conflicted 15, present 10000.00, 42.15s (search 38.04s, stamp 3.57s, 5671 searches, 167M expansions; 1894 open searches with 36M, 7 failed)
+iteration 54: rerouted 15, conflicted 12, present 10000.00, 42.86s (search 38.70s, stamp 3.60s, 5688 searches, 170M expansions; 1895 open searches with 36M, 7 failed)
+iteration 55: rerouted 12, conflicted 12, present 10000.00, 43.46s (search 39.27s, stamp 3.62s, 5703 searches, 172M expansions; 1895 open searches with 36M, 7 failed)
+iteration 56: rerouted 12, conflicted 13, present 10000.00, 44.15s (search 39.93s, stamp 3.64s, 5736 searches, 175M expansions; 1895 open searches with 36M, 7 failed)
+iteration 57: rerouted 13, conflicted 14, present 10000.00, 44.87s (search 40.62s, stamp 3.66s, 5752 searches, 178M expansions; 1895 open searches with 36M, 7 failed)
+iteration 58: rerouted 14, conflicted 18, present 10000.00, 45.69s (search 41.40s, stamp 3.68s, 5771 searches, 182M expansions; 1895 open searches with 36M, 7 failed)
+iteration 59: rerouted 18, conflicted 14, present 10000.00, 46.44s (search 42.11s, stamp 3.72s, 5791 searches, 185M expansions; 1896 open searches with 36M, 7 failed)
+iteration 60: rerouted 14, conflicted 16, present 10000.00, 47.04s (search 42.66s, stamp 3.76s, 5810 searches, 187M expansions; 1900 open searches with 36M, 7 failed)
+iteration 61: rerouted 16, conflicted 18, present 10000.00, 47.68s (search 43.24s, stamp 3.81s, 5829 searches, 190M expansions; 1904 open searches with 36M, 7 failed)
+iteration 62: rerouted 18, conflicted 17, present 10000.00, 48.38s (search 43.89s, stamp 3.85s, 5851 searches, 192M expansions; 1905 open searches with 36M, 7 failed)
+iteration 63: rerouted 17, conflicted 16, present 10000.00, 49.14s (search 44.60s, stamp 3.89s, 5869 searches, 195M expansions; 1906 open searches with 36M, 7 failed)
+iteration 64: rerouted 16, conflicted 16, present 10000.00, 49.85s (search 45.26s, stamp 3.92s, 5906 searches, 198M expansions; 1907 open searches with 36M, 7 failed)
+resolve: 8 nets rerouted hard in 1.2 s (0 left open by the budget), 7 forced in 4.7 s
+trouble round 0: 2 open terminals closed (7 tried, 1 kept, 0 of them ties, 1 nets displaced so far)
+trouble round 1: 0 open terminals closed (8 tried, 1 kept, 0 of them ties, 1 nets displaced so far)
+trouble: 2 open terminals closed in 8 exchanges tried, 1 kept (0 ties), 1.3 s of work; priced searches 0.3 s, victims 0.7 s (6 routed; again 5, 0.1 s, 1 of them closing terminals, 0.1 s), kept exchanges 0.3 s, 0 undone early
+clean-up: 4 batches kept out for stranding pour pads, 1.3 s of pour checks (270 analyses); 18.8 s of work of a budget of 61 s, 2.9 s of it pour analyses, in 11.1 s of wall clock
+straightening: 27 nets, 37 runs, bends 206 -> 153, stair-steps 58 -> 28, 32 nets kept out for stranding pour pads, 0 for starving thermals, 34237 steps checked
+compaction: 24 nets, 27 runs slid, steps beside other copper 863 -> 1057, 0 nets taken back for pour islands or starved pads, 10434 steps checked, 52381 occupancy loads
+clean up 11.12s, via reduction 0.75s
+pour +3V3: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+pour GND: 0 stitching vias, 0 skeleton nodes trimmed, complete true
+cleanup: 155 improvements, 11.91s
+profile: prepare 0.0s, negotiation 49.9s (search 45.3s, stamp 3.9s, conflicts and history 0.0s, pour refresh 0.6s), resolve 6.9s, clean-up 11.1s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.0s, emit 0.0s; pour analysis 2.1s in 470 calls; batches: 2404 single (42.2s), 153 parallel with 314 nets (0.2s wall, 0.3s of net time)
+profile work: negotiation 49.9s wall, 60.6s search work, pour 0.6s wall, 1.3s work; resolve 6.9s wall, 8.1s search work, pour 0.0s wall, 0.0s work; clean-up 11.9s wall, 15.9s search work, pour 1.6s wall, 3.7s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.0s wall, 0.0s search work, pour 0.0s wall, 0.1s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 277563782 expansions in 66.485s without pour analyses (4174864/s, rate 3280562); pour 5.125s work in 2.179s wall; inside the search 0 expansions in 0.000s (0/s)
+board check: internal verification 0.0s, KiCad not run (lowering 0.0s, routing 68.8s); drc_cache: {calls 2, hits 0}; so far 21 lowerings 0.1s, 9 lattices 1.5s
+board check: KiCad 2.4s (router count 8); drc_cache: {calls 3, hits 0}
+attempt pours=connect pitch=regular: 15 open, 0 starved, 208 vias, 68.8 s
+layout: attempt 1 judged (the rung pours=connect pitch=regular), work 1133 of 1500 s; best so far attempt 1: 7 unconnected items by KiCad, 8 terminals open by the router
+ladder: 1 of 1 rungs side by side (about 961 MB a router (169 MB of maps), 1157 MB usable under PCB_MAKER_MEMORY_MB)
+layout: ladder: 1 rung, work 1133 of 1500 s
+lattice: pitch 0.125 mm, origin [99.97, 99.93], 682 x 450 nodes
+memory: 168 MB in maps (574 bytes a node; 682 x 450 nodes, 4 layers, 9 classes, 5 searched, 4 track geometries): statics 93, occupancy 17, stamp marks 4, hot 28, history/guard/cover 10, pour masks 0, scratch 15 (+15 per worker thread), tiles 1 (built in 0.1s)
+iteration 0: rerouted 124, conflicted 119, present 0.50, 0.48s (search 0.36s, stamp 0.12s, 420 searches, 1M expansions; 0 open searches with 0M, 0 failed)
+iteration 1: rerouted 119, conflicted 115, present 0.75, 1.13s (search 0.89s, stamp 0.24s, 746 searches, 3M expansions; 0 open searches with 0M, 1 failed)
+iteration 2: rerouted 115, conflicted 112, present 1.12, 1.78s (search 1.42s, stamp 0.36s, 1052 searches, 6M expansions; 0 open searches with 0M, 3 failed)
+iteration 3: rerouted 112, conflicted 105, present 1.69, 2.43s (search 1.96s, stamp 0.46s, 1331 searches, 8M expansions; 0 open searches with 0M, 3 failed)
+iteration 4: rerouted 105, conflicted 101, present 2.53, 3.07s (search 2.49s, stamp 0.57s, 1579 searches, 11M expansions; 0 open searches with 0M, 3 failed)
+iteration 5: rerouted 101, conflicted 99, present 3.80, 3.74s (search 3.05s, stamp 0.69s, 1808 searches, 13M expansions; 0 open searches with 0M, 4 failed)
+iteration 6: rerouted 99, conflicted 82, present 5.70, 4.63s (search 3.83s, stamp 0.80s, 2022 searches, 17M expansions; 0 open searches with 0M, 4 failed)
+iteration 7: rerouted 82, conflicted 72, present 8.54, 5.41s (search 4.50s, stamp 0.90s, 2182 searches, 20M expansions; 0 open searches with 0M, 4 failed)
+iteration 8: rerouted 72, conflicted 63, present 12.81, 6.29s (search 5.28s, stamp 1.00s, 2510 searches, 23M expansions; 0 open searches with 0M, 4 failed)
+iteration 9: rerouted 63, conflicted 49, present 19.22, 6.86s (search 5.76s, stamp 1.09s, 2606 searches, 25M expansions; 0 open searches with 0M, 4 failed)
+iteration 10: rerouted 49, conflicted 45, present 28.83, 7.37s (search 6.19s, stamp 1.17s, 2673 searches, 27M expansions; 0 open searches with 0M, 4 failed)
+iteration 11: rerouted 45, conflicted 45, present 43.25, 7.87s (search 6.62s, stamp 1.25s, 2734 searches, 29M expansions; 0 open searches with 0M, 4 failed)
+iteration 12: rerouted 45, conflicted 37, present 64.87, 8.49s (search 7.16s, stamp 1.32s, 2790 searches, 31M expansions; 0 open searches with 0M, 4 failed)
+iteration 13: rerouted 37, conflicted 41, present 97.31, 9.06s (search 7.66s, stamp 1.39s, 2846 searches, 33M expansions; 0 open searches with 0M, 4 failed)
+iteration 14: rerouted 41, conflicted 36, present 145.96, 9.63s (search 8.16s, stamp 1.46s, 2900 searches, 35M expansions; 0 open searches with 0M, 4 failed)
+iteration 15: rerouted 36, conflicted 35, present 218.95, 10.19s (search 8.65s, stamp 1.53s, 2949 searches, 37M expansions; 0 open searches with 0M, 4 failed)
+iteration 16: rerouted 35, conflicted 33, present 328.42, 10.99s (search 9.39s, stamp 1.59s, 3196 searches, 41M expansions; 0 open searches with 0M, 4 failed)
+iteration 17: rerouted 33, conflicted 32, present 492.63, 11.49s (search 9.84s, stamp 1.64s, 3243 searches, 43M expansions; 0 open searches with 0M, 4 failed)
+iteration 18: rerouted 32, conflicted 35, present 738.95, 12.13s (search 10.44s, stamp 1.69s, 3289 searches, 46M expansions; 0 open searches with 0M, 4 failed)
+iteration 19: rerouted 35, conflicted 29, present 1108.42, 12.76s (search 11.00s, stamp 1.75s, 3328 searches, 48M expansions; 0 open searches with 0M, 4 failed)
+iteration 20: rerouted 29, conflicted 32, present 1662.63, 13.36s (search 11.55s, stamp 1.80s, 3362 searches, 51M expansions; 0 open searches with 0M, 4 failed)
+iteration 21: rerouted 32, conflicted 30, present 2493.94, 14.02s (search 12.15s, stamp 1.86s, 3408 searches, 54M expansions; 0 open searches with 0M, 4 failed)
+iteration 22: rerouted 30, conflicted 28, present 3740.91, 14.58s (search 12.66s, stamp 1.92s, 3441 searches, 56M expansions; 0 open searches with 0M, 4 failed)
+iteration 23: rerouted 28, conflicted 28, present 5611.37, 15.16s (search 13.18s, stamp 1.97s, 3472 searches, 58M expansions; 0 open searches with 0M, 4 failed)
+iteration 24: rerouted 28, conflicted 30, present 8417.06, 15.94s (search 13.90s, stamp 2.03s, 3567 searches, 62M expansions; 0 open searches with 0M, 4 failed)
+iteration 25: rerouted 30, conflicted 30, present 10000.00, 16.64s (search 14.53s, stamp 2.09s, 3598 searches, 65M expansions; 0 open searches with 0M, 4 failed)
+iteration 26: rerouted 30, conflicted 31, present 10000.00, 17.36s (search 15.19s, stamp 2.15s, 3635 searches, 68M expansions; 0 open searches with 0M, 4 failed)
+iteration 27: rerouted 31, conflicted 29, present 10000.00, 18.13s (search 15.91s, stamp 2.21s, 3669 searches, 71M expansions; 0 open searches with 0M, 4 failed)
+iteration 28: rerouted 29, conflicted 28, present 10000.00, 19.09s (search 16.81s, stamp 2.27s, 3832 searches, 75M expansions; 0 open searches with 0M, 4 failed)
+iteration 29: rerouted 28, conflicted 23, present 10000.00, 19.83s (search 17.49s, stamp 2.33s, 3873 searches, 78M expansions; 0 open searches with 0M, 4 failed)
+iteration 30: rerouted 23, conflicted 29, present 10000.00, 20.63s (search 18.23s, stamp 2.38s, 3903 searches, 82M expansions; 0 open searches with 0M, 4 failed)
+iteration 31: rerouted 29, conflicted 29, present 10000.00, 21.52s (search 19.06s, stamp 2.45s, 3936 searches, 85M expansions; 0 open searches with 0M, 4 failed)
+iteration 32: rerouted 29, conflicted 26, present 10000.00, 22.39s (search 19.86s, stamp 2.51s, 4023 searches, 89M expansions; 0 open searches with 0M, 4 failed)
+iteration 33: rerouted 26, conflicted 23, present 10000.00, 23.08s (search 20.50s, stamp 2.56s, 4054 searches, 92M expansions; 0 open searches with 0M, 4 failed)
+iteration 34: rerouted 23, conflicted 23, present 10000.00, 23.66s (search 21.03s, stamp 2.61s, 4077 searches, 94M expansions; 0 open searches with 0M, 4 failed)
+iteration 35: rerouted 23, conflicted 23, present 10000.00, 24.29s (search 21.62s, stamp 2.66s, 4107 searches, 97M expansions; 0 open searches with 0M, 4 failed)
+iteration 36: rerouted 23, conflicted 20, present 10000.00, 24.99s (search 22.26s, stamp 2.71s, 4143 searches, 100M expansions; 0 open searches with 0M, 4 failed)
+iteration 37: rerouted 20, conflicted 19, present 10000.00, 25.60s (search 22.83s, stamp 2.75s, 4167 searches, 102M expansions; 0 open searches with 0M, 4 failed)
+iteration 38: rerouted 19, conflicted 18, present 10000.00, 26.21s (search 23.41s, stamp 2.79s, 4193 searches, 105M expansions; 0 open searches with 0M, 4 failed)
+iteration 39: rerouted 18, conflicted 17, present 10000.00, 26.84s (search 23.99s, stamp 2.82s, 4214 searches, 108M expansions; 0 open searches with 0M, 4 failed)
+iteration 40: rerouted 17, conflicted 16, present 10000.00, 27.55s (search 24.67s, stamp 2.86s, 4291 searches, 111M expansions; 0 open searches with 0M, 4 failed)
+iteration 41: rerouted 16, conflicted 16, present 10000.00, 28.14s (search 25.22s, stamp 2.89s, 4307 searches, 113M expansions; 0 open searches with 0M, 4 failed)
+iteration 42: rerouted 16, conflicted 15, present 10000.00, 28.78s (search 25.83s, stamp 2.92s, 4324 searches, 116M expansions; 0 open searches with 0M, 4 failed)
+iteration 43: rerouted 15, conflicted 17, present 10000.00, 29.48s (search 26.50s, stamp 2.96s, 4343 searches, 119M expansions; 0 open searches with 0M, 4 failed)
+iteration 44: rerouted 17, conflicted 19, present 10000.00, 30.20s (search 27.19s, stamp 2.99s, 4364 searches, 123M expansions; 0 open searches with 0M, 4 failed)
+iteration 45: rerouted 19, conflicted 19, present 10000.00, 30.99s (search 27.94s, stamp 3.03s, 4383 searches, 126M expansions; 0 open searches with 0M, 4 failed)
+iteration 46: rerouted 19, conflicted 18, present 10000.00, 31.74s (search 28.65s, stamp 3.06s, 4403 searches, 130M expansions; 0 open searches with 0M, 4 failed)
+iteration 47: rerouted 18, conflicted 19, present 10000.00, 32.69s (search 29.57s, stamp 3.10s, 4425 searches, 133M expansions; 0 open searches with 0M, 4 failed)
+iteration 48: rerouted 19, conflicted 23, present 10000.00, 33.72s (search 30.56s, stamp 3.14s, 4504 searches, 138M expansions; 0 open searches with 0M, 4 failed)
+iteration 49: rerouted 23, conflicted 22, present 10000.00, 34.68s (search 31.47s, stamp 3.19s, 4529 searches, 142M expansions; 0 open searches with 0M, 4 failed)
+iteration 50: rerouted 22, conflicted 18, present 10000.00, 35.60s (search 32.35s, stamp 3.23s, 4550 searches, 146M expansions; 0 open searches with 0M, 4 failed)
+iteration 51: rerouted 18, conflicted 23, present 10000.00, 36.52s (search 33.23s, stamp 3.26s, 4571 searches, 150M expansions; 0 open searches with 0M, 4 failed)
+iteration 52: rerouted 23, conflicted 18, present 10000.00, 37.39s (search 34.06s, stamp 3.31s, 4595 searches, 154M expansions; 0 open searches with 0M, 4 failed)
+iteration 53: rerouted 18, conflicted 18, present 10000.00, 38.16s (search 34.79s, stamp 3.34s, 4611 searches, 158M expansions; 0 open searches with 0M, 4 failed)
+iteration 54: rerouted 18, conflicted 18, present 10000.00, 39.08s (search 35.66s, stamp 3.39s, 4629 searches, 162M expansions; 0 open searches with 0M, 4 failed)
+iteration 55: rerouted 18, conflicted 18, present 10000.00, 39.90s (search 36.44s, stamp 3.44s, 4646 searches, 165M expansions; 0 open searches with 0M, 4 failed)
+resolve: 9 nets rerouted hard in 1.0 s (0 left open by the budget), 6 forced in 8.9 s
+trouble round 0: 0 open terminals closed (6 tried, 0 kept, 0 of them ties, 0 nets displaced so far)
+trouble: 0 open terminals closed in 6 exchanges tried, 0 kept (0 ties), 1.3 s of work; priced searches 0.3 s, victims 1.0 s (8 routed; again 6, 0.1 s, 0 of them closing terminals, 0.0 s), kept exchanges 0.0 s, 0 undone early
+straightening: 52 nets, 133 runs, bends 761 -> 579, stair-steps 158 -> 60, 0 nets kept out for stranding pour pads, 0 for starving thermals, 26184 steps checked
+compaction: 20 nets, 22 runs slid, steps beside other copper 219 -> 391, 0 nets taken back for pour islands or starved pads, 10557 steps checked, 40554 occupancy loads
+clean up 11.61s, via reduction 0.58s
+cleanup: 165 improvements, 12.24s
+profile: prepare 0.0s, negotiation 39.9s (search 36.4s, stamp 3.4s, conflicts and history 0.0s, pour refresh 0.0s), resolve 10.8s, clean-up 11.6s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.0s, emit 0.0s; pour analysis 0.0s in 0 calls; batches: 1923 single (33.6s), 137 parallel with 281 nets (0.3s wall, 0.4s of net time)
+profile work: negotiation 39.9s wall, 50.5s search work, pour 0.0s wall, 0.0s work; resolve 10.8s wall, 13.3s search work, pour 0.0s wall, 0.0s work; clean-up 12.2s wall, 18.8s search work, pour 0.0s wall, 0.0s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 270847120 expansions in 62.920s without pour analyses (4304653/s, rate 3280562); pour 0.023s work in 0.010s wall; inside the search 0 expansions in 0.000s (0/s)
+board check: internal verification 0.0s, KiCad not run (lowering 0.0s, routing 63.0s); drc_cache: {calls 3, hits 0}; so far 22 lowerings 0.1s, 10 lattices 1.6s
+board check: KiCad 2.5s (router count 6); drc_cache: {calls 4, hits 0}
+ladder: 1 of 4 seeds side by side (about 961 MB a router (169 MB of maps), 1151 MB usable under PCB_MAKER_MEMORY_MB)
+lattice: pitch 0.125 mm, origin [99.97, 99.93], 682 x 450 nodes
+memory: 168 MB in maps (574 bytes a node; 682 x 450 nodes, 4 layers, 9 classes, 5 searched, 4 track geometries): statics 93, occupancy 17, stamp marks 4, hot 28, history/guard/cover 10, pour masks 0, scratch 15 (+15 per worker thread), tiles 1 (built in 0.1s)
+iteration 0: rerouted 124, conflicted 118, present 0.50, 0.57s (search 0.46s, stamp 0.11s, 421 searches, 2M expansions; 0 open searches with 0M, 1 failed)
+iteration 1: rerouted 118, conflicted 115, present 0.75, 1.34s (search 1.11s, stamp 0.23s, 746 searches, 4M expansions; 0 open searches with 0M, 2 failed)
+iteration 2: rerouted 115, conflicted 107, present 1.12, 2.08s (search 1.73s, stamp 0.35s, 1041 searches, 7M expansions; 0 open searches with 0M, 2 failed)
+iteration 3: rerouted 107, conflicted 107, present 1.69, 2.83s (search 2.35s, stamp 0.47s, 1307 searches, 9M expansions; 0 open searches with 0M, 3 failed)
+iteration 4: rerouted 107, conflicted 106, present 2.53, 3.56s (search 2.97s, stamp 0.59s, 1556 searches, 11M expansions; 0 open searches with 0M, 3 failed)
+iteration 5: rerouted 106, conflicted 90, present 3.80, 4.29s (search 3.59s, stamp 0.70s, 1782 searches, 14M expansions; 0 open searches with 0M, 3 failed)
+iteration 6: rerouted 90, conflicted 86, present 5.70, 5.20s (search 4.38s, stamp 0.81s, 1981 searches, 17M expansions; 0 open searches with 0M, 3 failed)
+iteration 7: rerouted 86, conflicted 73, present 8.54, 6.01s (search 5.08s, stamp 0.92s, 2134 searches, 20M expansions; 0 open searches with 0M, 3 failed)
+iteration 8: rerouted 73, conflicted 60, present 12.81, 6.99s (search 5.97s, stamp 1.02s, 2466 searches, 24M expansions; 0 open searches with 0M, 4 failed)
+iteration 9: rerouted 60, conflicted 51, present 19.22, 7.59s (search 6.48s, stamp 1.10s, 2551 searches, 26M expansions; 0 open searches with 0M, 4 failed)
+iteration 10: rerouted 51, conflicted 47, present 28.83, 8.13s (search 6.95s, stamp 1.18s, 2621 searches, 28M expansions; 0 open searches with 0M, 4 failed)
+iteration 11: rerouted 47, conflicted 42, present 43.25, 8.70s (search 7.43s, stamp 1.26s, 2686 searches, 30M expansions; 0 open searches with 0M, 4 failed)
+iteration 12: rerouted 42, conflicted 37, present 64.87, 9.29s (search 7.95s, stamp 1.33s, 2739 searches, 32M expansions; 0 open searches with 0M, 4 failed)
+iteration 13: rerouted 37, conflicted 33, present 97.31, 9.85s (search 8.45s, stamp 1.39s, 2787 searches, 34M expansions; 0 open searches with 0M, 4 failed)
+iteration 14: rerouted 33, conflicted 32, present 145.96, 10.35s (search 8.89s, stamp 1.45s, 2833 searches, 36M expansions; 0 open searches with 0M, 4 failed)
+iteration 15: rerouted 32, conflicted 28, present 218.95, 10.80s (search 9.28s, stamp 1.51s, 2873 searches, 38M expansions; 0 open searches with 0M, 4 failed)
+iteration 16: rerouted 28, conflicted 25, present 328.42, 11.52s (search 9.94s, stamp 1.57s, 3093 searches, 41M expansions; 0 open searches with 0M, 4 failed)
+iteration 17: rerouted 25, conflicted 26, present 492.63, 11.95s (search 10.31s, stamp 1.63s, 3130 searches, 42M expansions; 0 open searches with 0M, 4 failed)
+iteration 18: rerouted 26, conflicted 23, present 738.95, 12.43s (search 10.74s, stamp 1.68s, 3161 searches, 44M expansions; 0 open searches with 0M, 4 failed)
+iteration 19: rerouted 23, conflicted 23, present 1108.42, 12.86s (search 11.11s, stamp 1.73s, 3189 searches, 45M expansions; 0 open searches with 0M, 4 failed)
+iteration 20: rerouted 23, conflicted 24, present 1662.63, 13.35s (search 11.55s, stamp 1.78s, 3218 searches, 47M expansions; 0 open searches with 0M, 4 failed)
+iteration 21: rerouted 24, conflicted 25, present 2493.94, 13.83s (search 11.98s, stamp 1.84s, 3246 searches, 49M expansions; 0 open searches with 0M, 4 failed)
+iteration 22: rerouted 25, conflicted 23, present 3740.91, 14.35s (search 12.44s, stamp 1.89s, 3276 searches, 51M expansions; 0 open searches with 0M, 4 failed)
+iteration 23: rerouted 23, conflicted 26, present 5611.37, 14.88s (search 12.92s, stamp 1.94s, 3305 searches, 53M expansions; 0 open searches with 0M, 4 failed)
+iteration 24: rerouted 26, conflicted 27, present 8417.06, 15.90s (search 13.88s, stamp 2.00s, 3519 searches, 57M expansions; 0 open searches with 0M, 4 failed)
+iteration 25: rerouted 27, conflicted 30, present 10000.00, 16.73s (search 14.64s, stamp 2.07s, 3562 searches, 60M expansions; 0 open searches with 0M, 4 failed)
+iteration 26: rerouted 30, conflicted 24, present 10000.00, 17.43s (search 15.29s, stamp 2.13s, 3600 searches, 62M expansions; 0 open searches with 0M, 4 failed)
+iteration 27: rerouted 24, conflicted 20, present 10000.00, 18.03s (search 15.84s, stamp 2.18s, 3631 searches, 65M expansions; 0 open searches with 0M, 4 failed)
+iteration 28: rerouted 20, conflicted 20, present 10000.00, 18.54s (search 16.30s, stamp 2.22s, 3653 searches, 67M expansions; 0 open searches with 0M, 4 failed)
+iteration 29: rerouted 20, conflicted 26, present 10000.00, 19.02s (search 16.73s, stamp 2.27s, 3676 searches, 68M expansions; 0 open searches with 0M, 4 failed)
+iteration 30: rerouted 26, conflicted 20, present 10000.00, 19.63s (search 17.28s, stamp 2.33s, 3708 searches, 71M expansions; 0 open searches with 0M, 4 failed)
+iteration 31: rerouted 20, conflicted 14, present 10000.00, 20.18s (search 17.78s, stamp 2.39s, 3731 searches, 73M expansions; 0 open searches with 0M, 4 failed)
+iteration 32: rerouted 14, conflicted 14, present 10000.00, 20.71s (search 18.26s, stamp 2.43s, 3798 searches, 75M expansions; 0 open searches with 0M, 4 failed)
+iteration 33: rerouted 14, conflicted 17, present 10000.00, 21.22s (search 18.73s, stamp 2.48s, 3816 searches, 77M expansions; 0 open searches with 0M, 4 failed)
+iteration 34: rerouted 17, conflicted 21, present 10000.00, 21.73s (search 19.19s, stamp 2.52s, 3837 searches, 79M expansions; 0 open searches with 0M, 4 failed)
+iteration 35: rerouted 21, conflicted 17, present 10000.00, 22.26s (search 19.68s, stamp 2.56s, 3862 searches, 81M expansions; 0 open searches with 0M, 4 failed)
+iteration 36: rerouted 17, conflicted 20, present 10000.00, 22.84s (search 20.22s, stamp 2.60s, 3880 searches, 83M expansions; 0 open searches with 0M, 4 failed)
+iteration 37: rerouted 20, conflicted 17, present 10000.00, 23.37s (search 20.72s, stamp 2.64s, 3899 searches, 85M expansions; 0 open searches with 0M, 4 failed)
+iteration 38: rerouted 17, conflicted 16, present 10000.00, 23.91s (search 21.22s, stamp 2.67s, 3916 searches, 87M expansions; 0 open searches with 0M, 4 failed)
+iteration 39: rerouted 16, conflicted 17, present 10000.00, 24.52s (search 21.80s, stamp 2.70s, 3935 searches, 90M expansions; 0 open searches with 0M, 4 failed)
+iteration 40: rerouted 17, conflicted 16, present 10000.00, 25.22s (search 22.45s, stamp 2.75s, 4006 searches, 93M expansions; 0 open searches with 0M, 4 failed)
+iteration 41: rerouted 16, conflicted 15, present 10000.00, 25.81s (search 23.00s, stamp 2.78s, 4024 searches, 95M expansions; 0 open searches with 0M, 4 failed)
+iteration 42: rerouted 15, conflicted 19, present 10000.00, 26.47s (search 23.64s, stamp 2.81s, 4042 searches, 98M expansions; 0 open searches with 0M, 4 failed)
+iteration 43: rerouted 19, conflicted 15, present 10000.00, 27.22s (search 24.33s, stamp 2.87s, 4061 searches, 100M expansions; 0 open searches with 0M, 4 failed)
+iteration 44: rerouted 15, conflicted 16, present 10000.00, 27.95s (search 25.03s, stamp 2.90s, 4077 searches, 103M expansions; 0 open searches with 0M, 4 failed)
+resolve: 9 nets rerouted hard in 2.0 s (0 left open by the budget), 7 forced in 4.0 s
+trouble round 0: 0 open terminals closed (7 tried, 0 kept, 0 of them ties, 0 nets displaced so far)
+trouble: 0 open terminals closed in 7 exchanges tried, 0 kept (0 ties), 0.8 s of work; priced searches 0.3 s, victims 0.5 s (8 routed; again 7, 0.1 s, 0 of them closing terminals, 0.0 s), kept exchanges 0.0 s, 0 undone early
+straightening: 56 nets, 135 runs, bends 756 -> 592, stair-steps 162 -> 67, 0 nets kept out for stranding pour pads, 0 for starving thermals, 27845 steps checked
+compaction: 25 nets, 27 runs slid, steps beside other copper 559 -> 873, 0 nets taken back for pour islands or starved pads, 11370 steps checked, 45114 occupancy loads
+clean up 10.32s, via reduction 0.50s
+cleanup: 179 improvements, 10.85s
+profile: prepare 0.0s, negotiation 28.0s (search 25.0s, stamp 2.9s, conflicts and history 0.0s, pour refresh 0.0s), resolve 6.7s, clean-up 10.3s, via reduction 0.0s, thermal spokes 0.0s, stitching 0.0s, emit 0.0s; pour analysis 0.0s in 0 calls; batches: 1562 single (22.5s), 133 parallel with 274 nets (0.4s wall, 0.5s of net time)
+profile work: negotiation 28.0s wall, 31.7s search work, pour 0.0s wall, 0.0s work; resolve 6.7s wall, 8.6s search work, pour 0.0s wall, 0.0s work; clean-up 10.8s wall, 16.7s search work, pour 0.0s wall, 0.0s work; via reduction 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; thermal spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; stitching 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work; manual spokes 0.0s wall, 0.0s search work, pour 0.0s wall, 0.0s work
+profile rate: phases 187110001 expansions in 45.521s without pour analyses (4110408/s, rate 3280562); pour 0.023s work in 0.010s wall; inside the search 0 expansions in 0.000s (0/s)
+seed Some(1): 7 open, 218 vias, 4035 mm
+seed Some(2): 2 open, 246 vias, 4266 mm
+seed Some(3): 7 open, 212 vias, 3992 mm
+seed Some(4): 4 open, 228 vias, 4107 mm
+board check: internal verification 0.0s, KiCad not run (lowering 0.0s, routing 200.6s); drc_cache: {calls 4, hits 0}; so far 23 lowerings 0.1s, 14 lattices 1.8s
+board check: KiCad 2.4s (router count 2); drc_cache: {calls 5, hits 0}
+layout: attempt 2 judged (the rung pours=tracks pitch=regular again with 4 seeds), work 1477 of 1500 s; best so far attempt 2: 2 unconnected items by KiCad, 2 terminals open by the router
+attempt again with 4 seeds: 4 open, 246 vias, 200.6 s
+attempt pours=tracks pitch=regular: 4 open, 0 starved, 246 vias, 263.6 s
+layout: attempt 3 judged (the rung pours=tracks pitch=regular), work 1477 of 1500 s; best so far attempt 2: 2 unconnected items by KiCad, 2 terminals open by the router
+ladder budget of 482 s used: no further attempts
+ladder: 482.9 s of work before the neck repair: what is left pays for 0 KiCad checks
+wall accounting: 385.0 s of wall clock for 482.9 s of the ladder's work (search 469.1, pour 0.0, lattices 0.0, lowerings 0.00, KiCad's checks 13.8; the machine at 1.00 of the work rate, the wall guards stretched 1.00 times); thread seconds: 14 lattices 1.8 (work 2.3), 23 lowerings 0.1 (work 0.07), preparation 0.0, negotiation 419.2 (search work 500.8, pour work 7.6), resolve 85.8 (search work 100.2, pour work 0.0), clean-up 68.6 (search work 99.2, pour work 9.9), thermal spokes 0.1 (search work 0.0, pour work 0.1), stitching 1.0 (search work 0.3, pour work 0.9), manual spokes 0.2 (search work 0.0, pour work 0.2); 10 kicad-cli runs 10.2
+lattice: pitch 0.125 mm, origin [99.97, 99.93], 682 x 450 nodes
+memory: 174 MB in maps (593 bytes a node; 682 x 450 nodes, 4 layers, 9 classes, 5 searched, 4 track geometries): statics 98, occupancy 17, stamp marks 4, hot 28, history/guard/cover 10, pour masks 1, scratch 15 (+15 per worker thread), tiles 1 (built in 1.0s)
+pour: GND on In1.Cu: 1 pieces, the largest 85 % of the pour, copper on 85 %, 0 mm of other nets' tracks on the layer
+pour: +3V3 on In2.Cu: 4 pieces, the largest 61 % of the pour, copper on 62 %, 959 mm of other nets' tracks on the layer
+pours measured in 1.1 s (0 pads the model finds starved)
+layout: checks and report, work 1477 of 1500 s
+layout: local open repair accepted (2 to 1 native opens, 3 copper objects, 10.74 modeled seconds)
+layout: done (729 s, work 1011 s, 1494 s in all; work over wall 2.05 at 3.2806e6 expansions/s, 1.0698e8 placer units/s, measured); KiCad checks 9 (0 from the DRC cache, 0 of the neck repair), 0 skipped by the router's count; check work 9 x 3.5 s = 31 s
+incomplete: 1 unconnected items in KiCad; constraints missed: near C13 body to U5:8 (2.524619 mm, limit 2 mm), near C14 body to U5:8 (3.080000 mm, limit 3 mm), near C27 body to U2:49 (5.671757 mm, limit 2.5 mm), near C31 body to U4:6 (3.602034 mm, limit 3.5 mm), near C32 body to U5:8 (16.891851 mm, limit 16.5 mm), near C33 body to U10:5 (5.454471 mm, limit 3 mm), near C35 body to U11:5 (4.437500 mm, limit 3 mm); see layout/verdict.json

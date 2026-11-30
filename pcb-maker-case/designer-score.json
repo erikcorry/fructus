@@ -1,0 +1,2862 @@
+{
+  "aesthetics": {
+    "bends": 976,
+    "bends_per_connection": 2.324,
+    "connections": 420,
+    "paths": 607,
+    "pin_row_crossings": 2,
+    "stair_steps": 131
+  },
+  "assembly": {
+    "near_edge": [
+      "FB3",
+      "R67",
+      "SW2",
+      "C18",
+      "D4",
+      "C22",
+      "R68",
+      "R2",
+      "D2",
+      "D3",
+      "U5",
+      "R23",
+      "C19",
+      "C17",
+      "R22",
+      "C20",
+      "SW1"
+    ],
+    "orientation_consistency": 0.792,
+    "polarised": 24
+  },
+  "board_id": "fructus",
+  "connectors": {
+    "facing_out": 6,
+    "not_facing_out": [
+      "J5"
+    ],
+    "with_mouth": 7
+  },
+  "cost": {
+    "fabs": [
+      {
+        "assembly": 29.25,
+        "board": 8.0,
+        "currency": "USD",
+        "fab": "JLCPCB",
+        "surcharges": [],
+        "total": 37.25
+      },
+      {
+        "board": 51.0,
+        "currency": "USD",
+        "fab": "PCBWay",
+        "surcharges": [],
+        "total": 51.0
+      },
+      {
+        "board": 88.26,
+        "currency": "EUR",
+        "fab": "Aisler",
+        "surcharges": [],
+        "total": 88.26
+      },
+      {
+        "board": 176.22,
+        "currency": "EUR",
+        "fab": "Eurocircuits",
+        "surcharges": [],
+        "total": 176.22
+      },
+      {
+        "board": 62.08,
+        "currency": "EUR",
+        "fab": "Multi-CB (Saving)",
+        "surcharges": [],
+        "total": 62.08
+      },
+      {
+        "board": 295.12,
+        "currency": "USD",
+        "fab": "OSH Park",
+        "surcharges": [],
+        "total": 295.12
+      }
+    ],
+    "hints": [
+      "170 vias in pads: left open they wick solder; filled and capped they cost $17-50 at JLCPCB, about $100 at PCBWay, €67 at Eurocircuits"
+    ],
+    "quantity": 10
+  },
+  "crystals": [
+    {
+      "longest_mm": 0.0,
+      "reference": "U4"
+    }
+  ],
+  "decoupling": {
+    "capacitor_median_mm": 9.25,
+    "capacitors": 20,
+    "capacitors_within_3mm": 0.1,
+    "median_mm": 9.25,
+    "supply_pins": 25,
+    "within_3mm": 0.08,
+    "within_5mm": 0.24,
+    "worst": [
+      [
+        "U9:5",
+        null
+      ],
+      [
+        "U8:1",
+        null
+      ],
+      [
+        "U8:3",
+        null
+      ],
+      [
+        "U1:33",
+        15.68
+      ],
+      [
+        "U2:14",
+        14.82
+      ]
+    ]
+  },
+  "economy": {
+    "copper_layers": 4,
+    "height_mm": 56.0,
+    "narrowest_track_mm": 0.15,
+    "parts": 178,
+    "smallest_via_drill_mm": 0.3,
+    "smd_sides": 1,
+    "through_hole_parts": 7,
+    "track_length_mm": 3693.75,
+    "unique_parts": 64,
+    "vias": 324,
+    "width_mm": 85.0
+  },
+  "esd": [
+    [
+      "U11",
+      10.81
+    ],
+    [
+      "D4",
+      14.68
+    ],
+    [
+      "U9",
+      2.34
+    ],
+    [
+      "U10",
+      9.82
+    ],
+    [
+      "D5",
+      13.05
+    ]
+  ],
+  "hot_parts": [
+    {
+      "net": "GND",
+      "pad_mm2": 31.36,
+      "planes": [
+        "In1.Cu"
+      ],
+      "reference": "U1",
+      "track_mm2": 0.0,
+      "vias_in_pad": 9
+    }
+  ],
+  "manufacturing": {
+    "drc": null,
+    "drc_note": "no DRC run: no drc.json beside the board (pcb-maker drc-kicad-board ours fructus ours/drc.json writes one)",
+    "filled_vias_in_pads": 0,
+    "tombstone_risk": [
+      "C42",
+      "R51",
+      "C12",
+      "C41",
+      "C1",
+      "C50",
+      "FB5",
+      "C22",
+      "R79",
+      "C26",
+      "C4",
+      "C15",
+      "R54",
+      "C6",
+      "C13",
+      "C47",
+      "C31",
+      "C14",
+      "R70",
+      "C25",
+      "C11",
+      "C16",
+      "C19",
+      "C7",
+      "C20",
+      "C29",
+      "C28",
+      "C24"
+    ],
+    "vias_in_large_pads": 16,
+    "vias_in_large_pads_at": [
+      {
+        "at": [
+          135.6778,
+          126.7523
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Oscillator:Oscillator_SMD_IDT_JU6-6_7.0x5.0mm_P2.54mm",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "U4"
+      },
+      {
+        "at": [
+          104.611,
+          112.7255
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Fuse:Fuse_1812_4532Metric",
+        "net": "+5V",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "F1"
+      },
+      {
+        "at": [
+          108.639,
+          145.8225
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Fuse:Fuse_1812_4532Metric",
+        "net": "+5V",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "F3"
+      },
+      {
+        "at": [
+          183.6,
+          138.15
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Connector_JST:JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "MP",
+        "part": "J5"
+      },
+      {
+        "at": [
+          176.8,
+          138.15
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Connector_JST:JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "MP",
+        "part": "J5"
+      },
+      {
+        "at": [
+          112.689,
+          134.685
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:CP_Elec_5x5.4",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C33"
+      },
+      {
+        "at": [
+          136.339,
+          136.435
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:CP_Elec_5x5.4",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C35"
+      },
+      {
+        "at": [
+          162.083,
+          139.35
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:CP_Elec_6.3x5.4",
+        "net": "RING",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C44"
+      },
+      {
+        "at": [
+          181.2,
+          140.4
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Connector_JST:JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical",
+        "net": "SPK_N",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "J5"
+      },
+      {
+        "at": [
+          179.2,
+          140.4
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Connector_JST:JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical",
+        "net": "SPK_P",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "J5"
+      },
+      {
+        "at": [
+          161.133,
+          148.3
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:CP_Elec_6.3x5.4",
+        "net": "TIP",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C43"
+      },
+      {
+        "at": [
+          155.533,
+          148.3
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:CP_Elec_6.3x5.4",
+        "net": "TIP_P",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C43"
+      },
+      {
+        "at": [
+          119.0322,
+          135.435
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Fuse:Fuse_1812_4532Metric",
+        "net": "USB1_VBUS",
+        "offset_mm": 0.7193,
+        "pad": "2",
+        "part": "F2"
+      },
+      {
+        "at": [
+          131.939,
+          136.435
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:CP_Elec_5x5.4",
+        "net": "USB2_VBUS",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C35"
+      },
+      {
+        "at": [
+          108.639,
+          141.5475
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Fuse:Fuse_1812_4532Metric",
+        "net": "USB2_VBUS",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "F3"
+      },
+      {
+        "at": [
+          104.611,
+          108.4505
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Fuse:Fuse_1812_4532Metric",
+        "net": "VBUS_IN",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "F1"
+      }
+    ],
+    "vias_in_pads": 170,
+    "vias_in_pads_at": [
+      {
+        "at": [
+          137.917,
+          113.2545
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "+1V2",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R3"
+      },
+      {
+        "at": [
+          119.667,
+          111.117
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "+1V2",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C12"
+      },
+      {
+        "at": [
+          142.167,
+          127.317
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "+1V2",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C11"
+      },
+      {
+        "at": [
+          145.5375,
+          122.05
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+        "net": "+1V2",
+        "offset_mm": 0.0,
+        "pad": "5",
+        "part": "U7"
+      },
+      {
+        "at": [
+          150.889,
+          150.6315
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R16"
+      },
+      {
+        "at": [
+          131.083,
+          130.2685
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R10"
+      },
+      {
+        "at": [
+          102.722,
+          124.1005
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Inductor_SMD:L_0805_2012Metric",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "FB3"
+      },
+      {
+        "at": [
+          116.447,
+          111.288
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C21"
+      },
+      {
+        "at": [
+          142.528,
+          132.352
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C32"
+      },
+      {
+        "at": [
+          140.722,
+          140.813
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C30"
+      },
+      {
+        "at": [
+          103.4405,
+          131.962
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R23"
+      },
+      {
+        "at": [
+          134.222,
+          143.813
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "+3V3",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C23"
+      },
+      {
+        "at": [
+          146.614,
+          125.677
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "+5V",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C3"
+      },
+      {
+        "at": [
+          143.2625,
+          118.05
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+        "net": "+5V",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "U6"
+      },
+      {
+        "at": [
+          141.389,
+          122.1145
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Inductor_SMD:L_0805_2012Metric",
+        "net": "+5V",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "FB1"
+      },
+      {
+        "at": [
+          143.2625,
+          125.5755
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "+5V",
+        "offset_mm": 0.1435,
+        "pad": "1",
+        "part": "C1"
+      },
+      {
+        "at": [
+          163.4625,
+          130.75
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Inductor_SMD:L_0603_1608Metric",
+        "net": "+5V",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "FB4"
+      },
+      {
+        "at": [
+          141.806,
+          111.154
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Diode_SMD:D_SOD-123",
+        "net": "+5V",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "D6"
+      },
+      {
+        "at": [
+          153.6403,
+          133.5115
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+        "net": "5V_A",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "U8"
+      },
+      {
+        "at": [
+          141.389,
+          124.2395
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Inductor_SMD:L_0805_2012Metric",
+        "net": "5V_A",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "FB1"
+      },
+      {
+        "at": [
+          151.389,
+          128.452
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "5V_A",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C5"
+      },
+      {
+        "at": [
+          153.6403,
+          135.4115
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+        "net": "5V_A",
+        "offset_mm": 0.0,
+        "pad": "3",
+        "part": "U8"
+      },
+      {
+        "at": [
+          153.8389,
+          142.4269
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-353_SC-70-5",
+        "net": "A3V3",
+        "offset_mm": 0.0,
+        "pad": "5",
+        "part": "U12"
+      },
+      {
+        "at": [
+          167.55,
+          137.0
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0805_2012Metric",
+        "net": "AMP_A",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C45"
+      },
+      {
+        "at": [
+          157.5,
+          131.825
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "AMP_B",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R63"
+      },
+      {
+        "at": [
+          157.5,
+          130.175
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "AMP_INN",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R63"
+      },
+      {
+        "at": [
+          166.8706,
+          140.9919
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:MSOP-8_3x3mm_P0.65mm",
+        "net": "AMP_INN",
+        "offset_mm": 0.0239,
+        "pad": "4",
+        "part": "U14"
+      },
+      {
+        "at": [
+          165.9578,
+          140.325
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:MSOP-8_3x3mm_P0.65mm",
+        "net": "AMP_INP",
+        "offset_mm": 0.9297,
+        "pad": "3",
+        "part": "U14"
+      },
+      {
+        "at": [
+          161.75,
+          130.7875
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Inductor_SMD:L_0603_1608Metric",
+        "net": "AMP_OUTN",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "FB6"
+      },
+      {
+        "at": [
+          170.5993,
+          138.9772
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_SO:MSOP-8_3x3mm_P0.65mm",
+        "net": "AMP_OUTN",
+        "offset_mm": 0.5154,
+        "pad": "8",
+        "part": "U14"
+      },
+      {
+        "at": [
+          170.9911,
+          141.0964
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_SO:MSOP-8_3x3mm_P0.65mm",
+        "net": "AMP_OUTP",
+        "offset_mm": 0.1717,
+        "pad": "5",
+        "part": "U14"
+      },
+      {
+        "at": [
+          150.7265,
+          146.969
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "CDONE",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R17"
+      },
+      {
+        "at": [
+          133.278,
+          131.7895
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "CLK",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R15"
+      },
+      {
+        "at": [
+          139.1155,
+          134.127
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "CLK_FT",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R14"
+      },
+      {
+        "at": [
+          107.833,
+          132.0185
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "CRESET_N",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R13"
+      },
+      {
+        "at": [
+          101.3028,
+          137.2727
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+        "net": "EECLK",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "U5"
+      },
+      {
+        "at": [
+          101.3028,
+          136.0027
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+        "net": "EECS",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "U5"
+      },
+      {
+        "at": [
+          103.1905,
+          133.962
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "EEPROM_DO",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R22"
+      },
+      {
+        "at": [
+          101.3028,
+          139.8127
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+        "net": "EEPROM_DO",
+        "offset_mm": 0.0,
+        "pad": "4",
+        "part": "U5"
+      },
+      {
+        "at": [
+          167.175,
+          123.346
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "FLASH_CLK",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R75"
+      },
+      {
+        "at": [
+          128.7875,
+          131.135
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
+        "net": "FLASH_CLK",
+        "offset_mm": 0.0,
+        "pad": "6",
+        "part": "U3"
+      },
+      {
+        "at": [
+          167.175,
+          121.596
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "FLASH_DI",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R76"
+      },
+      {
+        "at": [
+          128.7875,
+          132.405
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
+        "net": "FLASH_DI",
+        "offset_mm": 0.0,
+        "pad": "5",
+        "part": "U3"
+      },
+      {
+        "at": [
+          125.4955,
+          123.181
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "FLASH_DI",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R6"
+      },
+      {
+        "at": [
+          162.0,
+          123.771
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "FLASH_DO",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R77"
+      },
+      {
+        "at": [
+          109.583,
+          135.5185
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "FLASH_HOLD_N",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R12"
+      },
+      {
+        "at": [
+          128.7875,
+          129.865
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
+        "net": "FLASH_HOLD_N",
+        "offset_mm": 0.0,
+        "pad": "7",
+        "part": "U3"
+      },
+      {
+        "at": [
+          109.833,
+          132.0185
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "FLASH_WP_N",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R11"
+      },
+      {
+        "at": [
+          121.6125,
+          131.135
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
+        "net": "FLASH_WP_N",
+        "offset_mm": 0.0,
+        "pad": "3",
+        "part": "U3"
+      },
+      {
+        "at": [
+          123.6705,
+          125.181
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "FT_CLK",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R5"
+      },
+      {
+        "at": [
+          128.083,
+          136.0935
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "FT_CS",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R8"
+      },
+      {
+        "at": [
+          123.6705,
+          123.181
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "FT_DO",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R6"
+      },
+      {
+        "at": [
+          105.472,
+          128.8755
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "FT_REF",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R4"
+      },
+      {
+        "at": [
+          150.061,
+          137.908
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C37"
+      },
+      {
+        "at": [
+          135.747,
+          140.538
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C24"
+      },
+      {
+        "at": [
+          130.614,
+          152.685
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C36"
+      },
+      {
+        "at": [
+          119.392,
+          107.842
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C14"
+      },
+      {
+        "at": [
+          140.722,
+          139.263
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C30"
+      },
+      {
+        "at": [
+          143.2625,
+          119.0
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "U6"
+      },
+      {
+        "at": [
+          154.7847,
+          153.4154
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "LED_SMD:LED_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "D3"
+      },
+      {
+        "at": [
+          151.9096,
+          143.7562
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-353_SC-70-5",
+        "net": "GND",
+        "offset_mm": 0.0414,
+        "pad": "3",
+        "part": "U12"
+      },
+      {
+        "at": [
+          112.0625,
+          111.5
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "U9"
+      },
+      {
+        "at": [
+          142.167,
+          128.867
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C11"
+      },
+      {
+        "at": [
+          101.611,
+          110.0005
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R2"
+      },
+      {
+        "at": [
+          151.1569,
+          153.4154
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "LED_SMD:LED_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "D2"
+      },
+      {
+        "at": [
+          102.972,
+          117.763
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C17"
+      },
+      {
+        "at": [
+          137.7735,
+          143.635
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R21"
+      },
+      {
+        "at": [
+          109.8015,
+          149.685
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R44"
+      },
+      {
+        "at": [
+          157.2659,
+          143.0769
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-353_SC-70-5",
+        "net": "GND",
+        "offset_mm": 0.3397,
+        "pad": "2",
+        "part": "U13"
+      },
+      {
+        "at": [
+          124.667,
+          111.817
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C8"
+      },
+      {
+        "at": [
+          138.972,
+          137.563
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C25"
+      },
+      {
+        "at": [
+          166.4955,
+          143.3
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R58"
+      },
+      {
+        "at": [
+          144.914,
+          125.677
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C1"
+      },
+      {
+        "at": [
+          169.9955,
+          143.3
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R60"
+      },
+      {
+        "at": [
+          142.528,
+          133.902
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C32"
+      },
+      {
+        "at": [
+          146.436,
+          132.908
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R55"
+      },
+      {
+        "at": [
+          130.614,
+          143.935
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C34"
+      },
+      {
+        "at": [
+          129.889,
+          151.0975
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R45"
+      },
+      {
+        "at": [
+          148.914,
+          117.677
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C2"
+      },
+      {
+        "at": [
+          142.1435,
+          105.504
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R74"
+      },
+      {
+        "at": [
+          169.75,
+          131.225
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C47"
+      },
+      {
+        "at": [
+          149.639,
+          128.152
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C6"
+      },
+      {
+        "at": [
+          102.722,
+          127.313
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C19"
+      },
+      {
+        "at": [
+          101.4,
+          142.0
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "MP",
+        "part": "J8"
+      },
+      {
+        "at": [
+          121.6125,
+          132.405
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "4",
+        "part": "U3"
+      },
+      {
+        "at": [
+          143.2123,
+          123.0502
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+        "net": "GND",
+        "offset_mm": 0.071,
+        "pad": "2",
+        "part": "U7"
+      },
+      {
+        "at": [
+          102.972,
+          114.513
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C18"
+      },
+      {
+        "at": [
+          127.642,
+          126.342
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C9"
+      },
+      {
+        "at": [
+          172.913,
+          140.438
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0877,
+        "pad": "2",
+        "part": "C49"
+      },
+      {
+        "at": [
+          130.0292,
+          141.3538
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+        "net": "GND",
+        "offset_mm": 0.0001,
+        "pad": "2",
+        "part": "U10"
+      },
+      {
+        "at": [
+          172.95,
+          137.0
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C48"
+      },
+      {
+        "at": [
+          105.472,
+          130.7005
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R4"
+      },
+      {
+        "at": [
+          108.38,
+          122.4061
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_QFP:LQFP-64_10x10mm_P0.5mm",
+        "net": "GND",
+        "offset_mm": 0.841,
+        "pad": "10",
+        "part": "U2"
+      },
+      {
+        "at": [
+          148.164,
+          125.677
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C3"
+      },
+      {
+        "at": [
+          153.533,
+          138.3
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Diode_SMD:D_SOD-323",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "D5"
+      },
+      {
+        "at": [
+          151.389,
+          126.902
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C5"
+      },
+      {
+        "at": [
+          161.083,
+          154.6
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Diode_SMD:D_SOD-323",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "D4"
+      },
+      {
+        "at": [
+          101.4,
+          147.6
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "MP",
+        "part": "J8"
+      },
+      {
+        "at": [
+          136.0515,
+          147.685
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R49"
+      },
+      {
+        "at": [
+          134.222,
+          142.263
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C23"
+      },
+      {
+        "at": [
+          146.361,
+          136.333
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R52"
+      },
+      {
+        "at": [
+          166.55,
+          134.75
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0805_2012Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C46"
+      },
+      {
+        "at": [
+          169.525,
+          128.346
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C51"
+      },
+      {
+        "at": [
+          160.0,
+          129.175
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R61"
+      },
+      {
+        "at": [
+          106.2528,
+          139.8127
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "5",
+        "part": "U5"
+      },
+      {
+        "at": [
+          105.275,
+          143.3
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "J8"
+      },
+      {
+        "at": [
+          153.6403,
+          134.4615
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "U8"
+      },
+      {
+        "at": [
+          139.472,
+          144.063
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C27"
+      },
+      {
+        "at": [
+          146.361,
+          140.633
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C40"
+      },
+      {
+        "at": [
+          121.392,
+          111.342
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "GND",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "C10"
+      },
+      {
+        "at": [
+          141.806,
+          107.854
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Diode_SMD:D_SOD-123",
+        "net": "HDMI_5V",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "D6"
+      },
+      {
+        "at": [
+          160.056,
+          117.429
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "HDMI_CLK_P",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R71"
+      },
+      {
+        "at": [
+          142.881,
+          103.504
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "HDMI_D0_N",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R66"
+      },
+      {
+        "at": [
+          152.131,
+          117.504
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "HDMI_D2_P",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R69"
+      },
+      {
+        "at": [
+          166.575,
+          119.846
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "HDR_CS1_N",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R79"
+      },
+      {
+        "at": [
+          162.0,
+          125.421
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "HDR_MISO",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R77"
+      },
+      {
+        "at": [
+          160.0,
+          130.825
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "JACK_SW",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R61"
+      },
+      {
+        "at": [
+          169.45,
+          137.0
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0805_2012Metric",
+        "net": "JACK_SW",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C45"
+      },
+      {
+        "at": [
+          152.5515,
+          146.969
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "LED_DONE",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R17"
+      },
+      {
+        "at": [
+          152.7319,
+          153.4154
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "LED_SMD:LED_0603_1608Metric",
+        "net": "LED_DONE",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "D2"
+      },
+      {
+        "at": [
+          156.6597,
+          153.4154
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "LED_SMD:LED_0805_2012Metric",
+        "net": "LED_PWR",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "D3"
+      },
+      {
+        "at": [
+          150.111,
+          142.3205
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "OP_IN",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R56"
+      },
+      {
+        "at": [
+          174.525,
+          142.25
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "SPK_N",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C50"
+      },
+      {
+        "at": [
+          162.9955,
+          143.3
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "TIP_P",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R57"
+      },
+      {
+        "at": [
+          133.139,
+          128.3475
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "USB1_CONN_DM",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R43"
+      },
+      {
+        "at": [
+          132.3042,
+          142.3038
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+        "net": "USB1_CONN_DM",
+        "offset_mm": 0.0001,
+        "pad": "4",
+        "part": "U10"
+      },
+      {
+        "at": [
+          129.889,
+          149.2725
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "USB1_CONN_DM",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R45"
+      },
+      {
+        "at": [
+          107.9765,
+          147.685
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "USB1_CONN_DP",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R42"
+      },
+      {
+        "at": [
+          132.5729,
+          141.3538
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+        "net": "USB1_VBUS",
+        "offset_mm": 0.2687,
+        "pad": "5",
+        "part": "U10"
+      },
+      {
+        "at": [
+          132.164,
+          143.935
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "USB1_VBUS",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C34"
+      },
+      {
+        "at": [
+          130.0292,
+          147.4731
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+        "net": "USB2_CONN_DM",
+        "offset_mm": 0.0,
+        "pad": "3",
+        "part": "U11"
+      },
+      {
+        "at": [
+          132.164,
+          152.685
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "USB2_VBUS",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C36"
+      },
+      {
+        "at": [
+          132.3576,
+          146.5231
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+        "net": "USB2_VBUS",
+        "offset_mm": 0.0534,
+        "pad": "5",
+        "part": "U11"
+      },
+      {
+        "at": [
+          110.2735,
+          110.588
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "USBC_CC1",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R1"
+      },
+      {
+        "at": [
+          101.611,
+          108.1755
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "USBC_CC2",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R2"
+      },
+      {
+        "at": [
+          112.0625,
+          112.45
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+        "net": "USBC_DM",
+        "offset_mm": 0.0,
+        "pad": "3",
+        "part": "U9"
+      },
+      {
+        "at": [
+          112.0625,
+          110.55
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+        "net": "USBC_DP",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "U9"
+      },
+      {
+        "at": [
+          137.917,
+          111.4295
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "VCCPLL",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R3"
+      },
+      {
+        "at": [
+          129.192,
+          126.342
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "VCCPLL",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C9"
+      },
+      {
+        "at": [
+          122.942,
+          111.342
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "VCCPLL",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C10"
+      },
+      {
+        "at": [
+          138.972,
+          139.263
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "VCORE",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C26"
+      },
+      {
+        "at": [
+          141.2735,
+          118.092
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "VGA_B",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R38"
+      },
+      {
+        "at": [
+          156.2735,
+          123.842
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "VGA_B",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R36"
+      },
+      {
+        "at": [
+          140.111,
+          114.4295
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "VGA_HS",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R40"
+      },
+      {
+        "at": [
+          144.111,
+          110.9795
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "VGA_R",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R29"
+      },
+      {
+        "at": [
+          152.7235,
+          119.592
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "VGA_R",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R25"
+      },
+      {
+        "at": [
+          158.111,
+          117.6795
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "VGA_VS",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R41"
+      },
+      {
+        "at": [
+          124.667,
+          113.367
+        ],
+        "diameter_mm": 0.8,
+        "drill_mm": 0.4,
+        "filled": false,
+        "footprint": "Capacitor_SMD:C_0603_1608Metric",
+        "net": "VPP",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "C8"
+      },
+      {
+        "at": [
+          167.0,
+          132.9125
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "amp_sd_n",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R64"
+      },
+      {
+        "at": [
+          166.8659,
+          139.0034
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_SO:MSOP-8_3x3mm_P0.65mm",
+        "net": "amp_sd_n",
+        "offset_mm": 0.0305,
+        "pad": "1",
+        "part": "U14"
+      },
+      {
+        "at": [
+          154.4485,
+          125.832
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "blue1",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R37"
+      },
+      {
+        "at": [
+          154.4485,
+          121.842
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "blue2",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R35"
+      },
+      {
+        "at": [
+          164.0,
+          121.4335
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "i2c_scl",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R83"
+      },
+      {
+        "at": [
+          164.0,
+          124.9335
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "i2c_sda",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R82"
+      },
+      {
+        "at": [
+          135.9485,
+          143.635
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "irq",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R21"
+      },
+      {
+        "at": [
+          147.4485,
+          121.592
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "red1",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R26"
+      },
+      {
+        "at": [
+          134.6477,
+          120.9387
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm",
+        "net": "red2",
+        "offset_mm": 0.1058,
+        "pad": "25",
+        "part": "U1"
+      },
+      {
+        "at": [
+          147.4485,
+          119.592
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "red2",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R24"
+      },
+      {
+        "at": [
+          160.056,
+          119.079
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "tmds_clk_p",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R71"
+      },
+      {
+        "at": [
+          141.231,
+          103.504
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "tmds_d0_n",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R66"
+      },
+      {
+        "at": [
+          144.556,
+          103.579
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "tmds_d1_n",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R68"
+      },
+      {
+        "at": [
+          141.231,
+          101.754
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "tmds_d1_p",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R67"
+      },
+      {
+        "at": [
+          157.921,
+          122.694
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "tmds_d2_n",
+        "offset_mm": 0.1909,
+        "pad": "1",
+        "part": "R70"
+      },
+      {
+        "at": [
+          150.481,
+          117.504
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0603_1608Metric",
+        "net": "tmds_d2_p",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R69"
+      },
+      {
+        "at": [
+          128.2859,
+          121.7833
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm",
+        "net": "uart_tx",
+        "offset_mm": 0.2852,
+        "pad": "13",
+        "part": "U1"
+      },
+      {
+        "at": [
+          132.8119,
+          126.5096
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "usb1_dm",
+        "offset_mm": 0.3274,
+        "pad": "2",
+        "part": "R43"
+      },
+      {
+        "at": [
+          109.8015,
+          147.685
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "usb1_dp",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R42"
+      },
+      {
+        "at": [
+          105.639,
+          132.5225
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "usb2_dm",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R47"
+      },
+      {
+        "at": [
+          131.889,
+          149.2725
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "usb2_dp",
+        "offset_mm": 0.0,
+        "pad": "2",
+        "part": "R46"
+      },
+      {
+        "at": [
+          158.111,
+          119.5045
+        ],
+        "diameter_mm": 0.6,
+        "drill_mm": 0.3,
+        "filled": false,
+        "footprint": "Resistor_SMD:R_0805_2012Metric",
+        "net": "vsync_n",
+        "offset_mm": 0.0,
+        "pad": "1",
+        "part": "R41"
+      }
+    ]
+  },
+  "planes": [
+    {
+      "cut_by_mm": -0.0,
+      "layer": "In1.Cu",
+      "longest_cut_mm": 0.0,
+      "net": "GND"
+    }
+  ],
+  "pours": [
+    {
+      "area_mm2": 4760.0,
+      "copper_mm2": 4284.6,
+      "coverage": 0.9,
+      "cut_mm": 0.0,
+      "islands_removed": 0,
+      "largest_mm2": 4284.6,
+      "largest_share": 0.9,
+      "layer": "In1.Cu",
+      "net": "GND",
+      "pieces": 1
+    },
+    {
+      "area_mm2": 4760.0,
+      "copper_mm2": 2582.7,
+      "coverage": 0.543,
+      "cut_mm": 0.0,
+      "islands_removed": 92,
+      "largest_mm2": 2538.6,
+      "largest_share": 0.533,
+      "layer": "In2.Cu",
+      "net": "+3V3",
+      "pieces": 5
+    }
+  ],
+  "separation": {
+    "closest_mm": null,
+    "inductors": 0,
+    "sensitive": 1,
+    "too_close": []
+  },
+  "switch_inductors": []
+}

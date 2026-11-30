@@ -1,0 +1,2121 @@
+{
+  "board_id": "fructus",
+  "routable_connections": 124,
+  "routed_connections": 122,
+  "unconnected_terminals": 2,
+  "vias": 230,
+  "length_mm": 3558.5748712219433,
+  "saved_copper": {
+    "track_length_mm": 3581.7171317573907,
+    "segments": 2473,
+    "arcs": 0,
+    "vias": 230
+  },
+  "grid_pitch_mm": 0.125,
+  "grid_nodes": [
+    682,
+    450
+  ],
+  "iterations": 77,
+  "searches": 6609,
+  "expansions": 122339646,
+  "lowering_seconds": 0.0,
+  "routing_seconds": 8.874805263,
+  "internal_verification_seconds": 0.0,
+  "native_verification_seconds": 2.298026551,
+  "internal_violations": [],
+  "native": {
+    "board_id": "fructus",
+    "complete": false,
+    "erc_violations": 0,
+    "drc_design_violations": 44,
+    "schematic_parity_checked": true,
+    "schematic_parity_issues": 0,
+    "selected_net_unconnected_items": 2,
+    "intentional_no_connect_groups": 0,
+    "library_metadata_warnings": 176,
+    "erc_library_warnings": {
+      "footprint_link_issues": 175,
+      "lib_symbol_issues": 187
+    }
+  },
+  "native_candidate_errors": 0,
+  "pours": "connect",
+  "nets": [
+    {
+      "connection": "+5V",
+      "terminals": 13,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 6,
+      "length_mm": 202.15891373015654
+    },
+    {
+      "connection": "GND",
+      "terminals": 132,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 28,
+      "length_mm": 635.0020666307931
+    },
+    {
+      "connection": "+3V3",
+      "terminals": 49,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 27,
+      "length_mm": 94.48298760085495
+    },
+    {
+      "connection": "+1V2",
+      "terminals": 7,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 3,
+      "length_mm": 34.17039524215848
+    },
+    {
+      "connection": "5V_A",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 10.072466516274975
+    },
+    {
+      "connection": "A3V3",
+      "terminals": 8,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 34.21266854467818
+    },
+    {
+      "connection": "VPP",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 3,
+      "length_mm": 46.282483739789924
+    },
+    {
+      "connection": "VCCPLL",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 10.173570060226202
+    },
+    {
+      "connection": "VPHY",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 34.73482815703439
+    },
+    {
+      "connection": "VPLL",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 43.487590611794374
+    },
+    {
+      "connection": "VCORE",
+      "terminals": 8,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 53.65700408315844
+    },
+    {
+      "connection": "USB1_VBUS",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 42.52982595679076
+    },
+    {
+      "connection": "USB2_VBUS",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 20.651355203470796
+    },
+    {
+      "connection": "AUD_FILT",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 7.095272118472019
+    },
+    {
+      "connection": "AUD_BIAS",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 4.290152288499696
+    },
+    {
+      "connection": "VMID",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 5.512982099392229
+    },
+    {
+      "connection": "OP_IN",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 8.268095607622854
+    },
+    {
+      "connection": "TIP_P",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 5.063988241223692
+    },
+    {
+      "connection": "TIP",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 23.433787573614104
+    },
+    {
+      "connection": "RING_P",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 5.935608723738818
+    },
+    {
+      "connection": "RING",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 22.113386513683103
+    },
+    {
+      "connection": "JACK_SW",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 5.739777155040615
+    },
+    {
+      "connection": "AMP_A",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.025667233211263
+    },
+    {
+      "connection": "AMP_B",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.0533934682608255
+    },
+    {
+      "connection": "AMP_VDD",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 8.280367583029335
+    },
+    {
+      "connection": "SPK_P",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 4.5572526288021065
+    },
+    {
+      "connection": "SPK_N",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 9.335977456879478
+    },
+    {
+      "connection": "LED_DONE",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 24.395082878789395
+    },
+    {
+      "connection": "LED_PWR",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 3.954518138592051
+    },
+    {
+      "connection": "HDMI_5V",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 8.606099697932812
+    },
+    {
+      "connection": "VBUS_IN",
+      "terminals": 6,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 21.112735511682715
+    },
+    {
+      "connection": "AMP_OUTP",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.587970863188737
+    },
+    {
+      "connection": "AMP_OUTN",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.5050976008693753
+    },
+    {
+      "connection": "USBC_CC1",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 4.697825847912569
+    },
+    {
+      "connection": "USBC_DP",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 22.930057897813036
+    },
+    {
+      "connection": "USBC_DM",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 3,
+      "length_mm": 31.79307762569815
+    },
+    {
+      "connection": "USBC_CC2",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 6.093708230289131
+    },
+    {
+      "connection": "USB1_CONN_DM",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 28.588705591917545
+    },
+    {
+      "connection": "USB1_CONN_DP",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 31.342925651809807
+    },
+    {
+      "connection": "USB2_CONN_DM",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 55.92215155915327
+    },
+    {
+      "connection": "USB2_CONN_DP",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 42.358617128097215
+    },
+    {
+      "connection": "VGA_R",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 1,
+      "length_mm": 18.117931389014178
+    },
+    {
+      "connection": "VGA_G",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 3,
+      "length_mm": 67.35966256927045
+    },
+    {
+      "connection": "VGA_B",
+      "terminals": 6,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 86.31050530637994
+    },
+    {
+      "connection": "VGA_HS",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 19.00691654900917
+    },
+    {
+      "connection": "VGA_VS",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 11.337046232746081
+    },
+    {
+      "connection": "HDMI_D2_P",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 9.029628433497143
+    },
+    {
+      "connection": "HDMI_D2_N",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 18.765068144591304
+    },
+    {
+      "connection": "HDMI_D1_P",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 19.81057914469622
+    },
+    {
+      "connection": "HDMI_D1_N",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 16.06065985513122
+    },
+    {
+      "connection": "HDMI_D0_P",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 18.21760626496274
+    },
+    {
+      "connection": "HDMI_D0_N",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 13.015255360193397
+    },
+    {
+      "connection": "HDMI_CLK_P",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 3.0069906351992834
+    },
+    {
+      "connection": "HDMI_CLK_N",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 19.007056372787854
+    },
+    {
+      "connection": "HDMI_HPD_5V",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 3.516280931207542
+    },
+    {
+      "connection": "HDR_SCK",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.7646139564711385
+    },
+    {
+      "connection": "HDR_MISO",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 15.455548076003199
+    },
+    {
+      "connection": "HDR_CS1_N",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 17.234746469369554
+    },
+    {
+      "connection": "HDR_MOSI",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 9.136407056243067
+    },
+    {
+      "connection": "HDR_CS0_N",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 15.81317261549737
+    },
+    {
+      "connection": "i2c_sda",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 7,
+      "length_mm": 75.65518722832805
+    },
+    {
+      "connection": "i2c_scl",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 65.53544855323675
+    },
+    {
+      "connection": "FT_REF",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 9.45112951360263
+    },
+    {
+      "connection": "FT_CLK",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 14.087137741788688
+    },
+    {
+      "connection": "FLASH_CLK",
+      "terminals": 5,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 5,
+      "length_mm": 60.8675597437269
+    },
+    {
+      "connection": "FT_DO",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 16.28064104885029
+    },
+    {
+      "connection": "FLASH_DI",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 75.46343090890119
+    },
+    {
+      "connection": "FT_DI",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 16.827150059379232
+    },
+    {
+      "connection": "FLASH_DO",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 3,
+      "length_mm": 54.66217831767604
+    },
+    {
+      "connection": "FT_CS",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 17.076594432734087
+    },
+    {
+      "connection": "FLASH_CS_N",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 32.47733315530266
+    },
+    {
+      "connection": "FLASH_WP_N",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.2753294226032175
+    },
+    {
+      "connection": "FLASH_HOLD_N",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.3399398108057516
+    },
+    {
+      "connection": "CRESET_N",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 10,
+      "length_mm": 80.45684633117502
+    },
+    {
+      "connection": "CLK",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 5.13772725808539
+    },
+    {
+      "connection": "CLK_FT",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 9.229863997269034
+    },
+    {
+      "connection": "CLK_FPGA",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 6,
+      "length_mm": 70.75701774800537
+    },
+    {
+      "connection": "CDONE",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 53.82031273814577
+    },
+    {
+      "connection": "din",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 57.558515523713716
+    },
+    {
+      "connection": "HARD_BOOT",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 9.3034541509621
+    },
+    {
+      "connection": "irq",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.6998965024796804
+    },
+    {
+      "connection": "EEDATA",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 41.611012501030615
+    },
+    {
+      "connection": "EEPROM_DO",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.3897238646848353
+    },
+    {
+      "connection": "red2",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 14.828162029256918
+    },
+    {
+      "connection": "RED2_M",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.682194381030498
+    },
+    {
+      "connection": "red1",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 11.26748085541503
+    },
+    {
+      "connection": "RED1_M",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.6241846303188696
+    },
+    {
+      "connection": "red0",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 15.191237542080762
+    },
+    {
+      "connection": "RED0_M",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.1615038910073974
+    },
+    {
+      "connection": "green2",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 9.596286428786573
+    },
+    {
+      "connection": "green1",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 10.621564491263332
+    },
+    {
+      "connection": "green0",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 7.747490525879776
+    },
+    {
+      "connection": "GREEN0_M",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.0098094226051044
+    },
+    {
+      "connection": "blue2",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 3.335697325482358
+    },
+    {
+      "connection": "blue1",
+      "terminals": 3,
+      "status": "partial",
+      "unconnected_terminals": 1,
+      "vias": 0,
+      "length_mm": 2.1504044673028897,
+      "open": [
+        {
+          "reason": "no_path_hard:board",
+          "terminals": 1,
+          "pads": [
+            "U1.45"
+          ]
+        }
+      ],
+      "repair": {
+        "complete": true,
+        "in_conflict": true,
+        "conflicted_with": [
+          "blue2"
+        ],
+        "conflict_at": [
+          129.167,
+          112.592
+        ],
+        "conflict_layer": "F.Cu"
+      }
+    },
+    {
+      "connection": "blue0",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 12.162555647630036
+    },
+    {
+      "connection": "hsync_n",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 19.449577722591584
+    },
+    {
+      "connection": "vsync_n",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 50.33047759990556
+    },
+    {
+      "connection": "usb1_dp",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 25.97877260037365
+    },
+    {
+      "connection": "usb1_dm",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 15.280166538636255
+    },
+    {
+      "connection": "usb2_dp",
+      "terminals": 2,
+      "status": "partial",
+      "unconnected_terminals": 1,
+      "vias": 0,
+      "length_mm": 0.0,
+      "open": [
+        {
+          "reason": "no_path_hard:board",
+          "terminals": 1,
+          "pads": [
+            "U1.21"
+          ]
+        }
+      ],
+      "repair": {
+        "complete": true,
+        "in_conflict": true,
+        "conflicted_with": [
+          "CLK_FPGA"
+        ],
+        "conflict_at": [
+          132.042,
+          122.717
+        ],
+        "conflict_layer": "F.Cu"
+      }
+    },
+    {
+      "connection": "usb2_dm",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 15.94012922325783
+    },
+    {
+      "connection": "AUD_BUF",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 1.6800796162684317
+    },
+    {
+      "connection": "AUD_A",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 1.9680450601732378
+    },
+    {
+      "connection": "OP_OUT",
+      "terminals": 4,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 20.715089792659896
+    },
+    {
+      "connection": "AMP_INP",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 10.12673553307067
+    },
+    {
+      "connection": "AMP_INN",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 4.831412148125722
+    },
+    {
+      "connection": "amp_sd_n",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 3,
+      "length_mm": 83.82915440533944
+    },
+    {
+      "connection": "tmds_d0_p",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 17.648961148292464
+    },
+    {
+      "connection": "tmds_d0_n",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 17.340738774826136
+    },
+    {
+      "connection": "tmds_d1_p",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 58.34850998062898
+    },
+    {
+      "connection": "tmds_d1_n",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 18.290800640552266
+    },
+    {
+      "connection": "tmds_d2_p",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 24.449069983401017
+    },
+    {
+      "connection": "tmds_d2_n",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 20.255580512554932
+    },
+    {
+      "connection": "tmds_clk_p",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 2.363557468354497
+    },
+    {
+      "connection": "tmds_clk_n",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 21.495483950302976
+    },
+    {
+      "connection": "hdmi_hpd",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 9.317524543308192
+    },
+    {
+      "connection": "spi_cs0_n",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 31.019605731727438
+    },
+    {
+      "connection": "spi_cs1_n",
+      "terminals": 3,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 37.378263680562604
+    },
+    {
+      "connection": "audio_out",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 53.7632896401183
+    },
+    {
+      "connection": "uart_rx",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 11.698981018853683
+    },
+    {
+      "connection": "uart_tx",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 0,
+      "length_mm": 11.181241067658537
+    },
+    {
+      "connection": "EECLK",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 4,
+      "length_mm": 32.846648278732985
+    },
+    {
+      "connection": "EECS",
+      "terminals": 2,
+      "status": "routed",
+      "unconnected_terminals": 0,
+      "vias": 2,
+      "length_mm": 23.528858016452403
+    }
+  ],
+  "diff_pairs": {
+    "on": true,
+    "default": "explicit",
+    "reason": "the settings' diff_pairs: true",
+    "found": 7,
+    "coupled": 2,
+    "partly_coupled": 0,
+    "fallen_back": 5,
+    "links": 2,
+    "links_coupled": 2,
+    "crossed": 1,
+    "crossovers": 0,
+    "coupled_mm": 10.503934820487013,
+    "uncoupled_mm": 12.1798063551946,
+    "given_up": 0,
+    "stubs_routed": 2,
+    "work_seconds": 2.298617096953904,
+    "skew_mm": 6.438923261629517,
+    "meanders": 1,
+    "pair_vias": 0,
+    "return_vias": 0,
+    "return_net": "GND",
+    "skews": [
+      {
+        "positive": "SPK_P",
+        "negative": "SPK_N",
+        "lengths_mm": [
+          12.855380774496956,
+          19.294304036126473
+        ],
+        "uncoupled_mm": 9.00458873846064,
+        "skew_mm": 6.438923261629517,
+        "target_mm": 0.25,
+        "meander_mm": 0.0,
+        "pair_vias": 0,
+        "return_vias": 0
+      },
+      {
+        "positive": "AMP_OUTP",
+        "negative": "AMP_OUTN",
+        "lengths_mm": [
+          6.589437134993637,
+          6.589437139555138
+        ],
+        "uncoupled_mm": 3.1752176167339594,
+        "skew_mm": 4.561501398825385e-9,
+        "target_mm": 0.25,
+        "meander_mm": 0.5872476057570754,
+        "pair_vias": 0,
+        "return_vias": 0
+      }
+    ],
+    "pairs": [
+      {
+        "positive": "SPK_P",
+        "negative": "SPK_N",
+        "width_mm": 0.2,
+        "gap_mm": 0.25,
+        "source": "net class 'Power'",
+        "links": 1,
+        "links_coupled": 1,
+        "coupled_mm": 7.089715297665834,
+        "uncoupled_mm": 9.00458873846064,
+        "skew_mm": 6.438923261629517,
+        "skew_target_mm": 0.25,
+        "meander_mm": 0.0,
+        "pair_vias": 0,
+        "return_vias": 0
+      },
+      {
+        "positive": "AMP_OUTP",
+        "negative": "AMP_OUTN",
+        "width_mm": 0.2,
+        "gap_mm": 0.25,
+        "source": "net class 'Power'",
+        "links": 1,
+        "links_coupled": 1,
+        "coupled_mm": 3.414219522821179,
+        "uncoupled_mm": 3.1752176167339594,
+        "skew_mm": 4.561501398825385e-9,
+        "skew_target_mm": 0.25,
+        "meander_mm": 0.5872476057570754,
+        "pair_vias": 0,
+        "return_vias": 0
+      },
+      {
+        "positive": "HDMI_D2_P",
+        "negative": "HDMI_D2_N",
+        "width_mm": 0.2,
+        "gap_mm": 0.25,
+        "source": "net class 'Default'",
+        "links": 0,
+        "links_coupled": 0,
+        "coupled_mm": 0.0,
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "unmatched_end": {
+          "pad_labels": [
+            "R69.2",
+            "R70.2"
+          ],
+          "separation_mm": 21.319152187645745,
+          "ordinary_span_mm": 3.0
+        },
+        "skew_target_mm": 0.0,
+        "meander_mm": 0.0,
+        "pair_vias": 0,
+        "return_vias": 0
+      },
+      {
+        "positive": "HDMI_D1_P",
+        "negative": "HDMI_D1_N",
+        "width_mm": 0.2,
+        "gap_mm": 0.25,
+        "source": "net class 'Default'",
+        "links": 0,
+        "links_coupled": 0,
+        "coupled_mm": 0.0,
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "unmatched_end": {
+          "pad_labels": [
+            "R67.2",
+            "R68.2"
+          ],
+          "separation_mm": 25.907165997075037,
+          "ordinary_span_mm": 3.0
+        },
+        "skew_target_mm": 0.0,
+        "meander_mm": 0.0,
+        "pair_vias": 0,
+        "return_vias": 0
+      },
+      {
+        "positive": "HDMI_D0_P",
+        "negative": "HDMI_D0_N",
+        "width_mm": 0.2,
+        "gap_mm": 0.25,
+        "source": "net class 'Default'",
+        "links": 0,
+        "links_coupled": 0,
+        "coupled_mm": 0.0,
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "unmatched_end": {
+          "pad_labels": [
+            "R65.2",
+            "R66.2"
+          ],
+          "separation_mm": 3.5293412983161656,
+          "ordinary_span_mm": 3.0
+        },
+        "skew_target_mm": 0.0,
+        "meander_mm": 0.0,
+        "pair_vias": 0,
+        "return_vias": 0
+      },
+      {
+        "positive": "HDMI_CLK_P",
+        "negative": "HDMI_CLK_N",
+        "width_mm": 0.2,
+        "gap_mm": 0.25,
+        "source": "net class 'Default'",
+        "links": 0,
+        "links_coupled": 0,
+        "coupled_mm": 0.0,
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "unmatched_end": {
+          "pad_labels": [
+            "R71.2",
+            "R72.2"
+          ],
+          "separation_mm": 12.976180100476407,
+          "ordinary_span_mm": 3.0
+        },
+        "skew_target_mm": 0.0,
+        "meander_mm": 0.0,
+        "pair_vias": 0,
+        "return_vias": 0
+      },
+      {
+        "positive": "AMP_INP",
+        "negative": "AMP_INN",
+        "width_mm": 0.2,
+        "gap_mm": 0.25,
+        "source": "net class 'Default'",
+        "links": 0,
+        "links_coupled": 0,
+        "coupled_mm": 0.0,
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "unmatched_end": {
+          "pad_labels": [
+            "R62.2",
+            "R63.2"
+          ],
+          "separation_mm": 10.530432089900206,
+          "ordinary_span_mm": 3.0
+        },
+        "skew_target_mm": 0.0,
+        "meander_mm": 0.0,
+        "pair_vias": 0,
+        "return_vias": 0
+      }
+    ]
+  },
+  "diagnostics": {
+    "dead_pads": [],
+    "conflicted_nets": [
+      "CLK_FPGA",
+      "blue2",
+      "blue1",
+      "usb2_dp"
+    ],
+    "hot_spots": [
+      {
+        "layer": "F.Cu",
+        "at": [
+          132.917,
+          122.967
+        ],
+        "history": 78.60004,
+        "box": [
+          131.917,
+          121.967,
+          133.917,
+          123.967
+        ],
+        "pads": [
+          {
+            "ref": "U1",
+            "number": "22",
+            "net": "+3V3",
+            "at": [
+              132.9167,
+              121.5298
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "23",
+            "net": "usb2_dm",
+            "at": [
+              133.4167,
+              121.5298
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "21",
+            "net": "usb2_dp",
+            "at": [
+              132.4167,
+              121.5298
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "24",
+            "net": "VPP",
+            "at": [
+              133.9167,
+              121.5298
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "20",
+            "net": "CLK_FPGA",
+            "at": [
+              131.9167,
+              121.5298
+            ]
+          }
+        ],
+        "pads_in_tile": 5,
+        "nets": [
+          "+3V3",
+          "CLK_FPGA",
+          "EECS",
+          "usb2_dm"
+        ],
+        "conflicted_nets": [
+          "CLK_FPGA",
+          "usb2_dp"
+        ]
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          128.917,
+          112.967
+        ],
+        "history": 56.699905,
+        "box": [
+          127.917,
+          111.967,
+          129.917,
+          113.967
+        ],
+        "pads": [
+          {
+            "ref": "R35",
+            "number": "1",
+            "net": "blue2",
+            "at": [
+              128.1,
+              112.7125
+            ]
+          },
+          {
+            "ref": "R71",
+            "number": "1",
+            "net": "tmds_clk_p",
+            "at": [
+              130.3,
+              112.925
+            ]
+          }
+        ],
+        "pads_in_tile": 2,
+        "nets": [
+          "blue0",
+          "blue2",
+          "green2"
+        ],
+        "conflicted_nets": [
+          "blue2"
+        ]
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          130.917,
+          112.967
+        ],
+        "history": 43.19994,
+        "box": [
+          129.917,
+          111.967,
+          131.917,
+          113.967
+        ],
+        "pads": [
+          {
+            "ref": "R71",
+            "number": "1",
+            "net": "tmds_clk_p",
+            "at": [
+              130.3,
+              112.925
+            ]
+          },
+          {
+            "ref": "R74",
+            "number": "1",
+            "net": "hdmi_hpd",
+            "at": [
+              131.9875,
+              111.6
+            ]
+          }
+        ],
+        "pads_in_tile": 2,
+        "nets": [
+          "blue2",
+          "hdmi_hpd",
+          "tmds_clk_n",
+          "tmds_clk_p"
+        ],
+        "conflicted_nets": [
+          "blue2"
+        ]
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          136.917,
+          114.967
+        ],
+        "history": 43.19994,
+        "box": [
+          135.917,
+          113.967,
+          137.917,
+          115.967
+        ],
+        "pads": [],
+        "pads_in_tile": 0,
+        "nets": [
+          "+3V3",
+          "tmds_d0_n",
+          "tmds_d1_n",
+          "tmds_d1_p"
+        ],
+        "conflicted_nets": []
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          134.917,
+          114.967
+        ],
+        "history": 38.099953,
+        "box": [
+          133.917,
+          113.967,
+          135.917,
+          115.967
+        ],
+        "pads": [
+          {
+            "ref": "U1",
+            "number": "36",
+            "net": "tmds_d2_p",
+            "at": [
+              134.6042,
+              115.3423
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "35",
+            "net": "tmds_d1_n",
+            "at": [
+              134.6042,
+              115.8423
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "37",
+            "net": "tmds_d2_n",
+            "at": [
+              133.9167,
+              114.6548
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "49",
+            "net": "GND",
+            "at": [
+              131.1667,
+              118.0923
+            ]
+          }
+        ],
+        "pads_in_tile": 4,
+        "nets": [
+          "+3V3",
+          "spi_cs0_n",
+          "tmds_d1_n",
+          "tmds_d1_p",
+          "tmds_d2_n",
+          "tmds_d2_p"
+        ],
+        "conflicted_nets": []
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          126.917,
+          116.967
+        ],
+        "history": 35.999958,
+        "box": [
+          125.917,
+          115.967,
+          127.917,
+          117.967
+        ],
+        "pads": [
+          {
+            "ref": "U1",
+            "number": "4",
+            "net": "green0",
+            "at": [
+              127.7292,
+              116.8423
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "5",
+            "net": "+1V2",
+            "at": [
+              127.7292,
+              117.3423
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "3",
+            "net": "amp_sd_n",
+            "at": [
+              127.7292,
+              116.3423
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "6",
+            "net": "din",
+            "at": [
+              127.7292,
+              117.8423
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "2",
+            "net": "audio_out",
+            "at": [
+              127.7292,
+              115.8423
+            ]
+          }
+        ],
+        "pads_in_tile": 5,
+        "nets": [
+          "+1V2",
+          "amp_sd_n",
+          "din",
+          "green0"
+        ],
+        "conflicted_nets": []
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          134.917,
+          122.967
+        ],
+        "history": 34.199963,
+        "box": [
+          133.917,
+          121.967,
+          135.917,
+          123.967
+        ],
+        "pads": [
+          {
+            "ref": "U1",
+            "number": "24",
+            "net": "VPP",
+            "at": [
+              133.9167,
+              121.5298
+            ]
+          }
+        ],
+        "pads_in_tile": 1,
+        "nets": [
+          "CLK_FPGA",
+          "EECS",
+          "VPP",
+          "usb2_dm"
+        ],
+        "conflicted_nets": [
+          "CLK_FPGA"
+        ]
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          126.917,
+          114.967
+        ],
+        "history": 30.29997,
+        "box": [
+          125.917,
+          113.967,
+          127.917,
+          115.967
+        ],
+        "pads": [
+          {
+            "ref": "U1",
+            "number": "1",
+            "net": "+3V3",
+            "at": [
+              127.7292,
+              115.3423
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "2",
+            "net": "audio_out",
+            "at": [
+              127.7292,
+              115.8423
+            ]
+          }
+        ],
+        "pads_in_tile": 2,
+        "nets": [
+          "+3V3",
+          "amp_sd_n",
+          "audio_out",
+          "green1",
+          "green2"
+        ],
+        "conflicted_nets": []
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          130.917,
+          122.967
+        ],
+        "history": 29.099974,
+        "box": [
+          129.917,
+          121.967,
+          131.917,
+          123.967
+        ],
+        "pads": [
+          {
+            "ref": "U1",
+            "number": "18",
+            "net": "usb1_dp",
+            "at": [
+              130.9167,
+              121.5298
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "19",
+            "net": "usb1_dm",
+            "at": [
+              131.4167,
+              121.5298
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "17",
+            "net": "FLASH_DO",
+            "at": [
+              130.4167,
+              121.5298
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "20",
+            "net": "CLK_FPGA",
+            "at": [
+              131.9167,
+              121.5298
+            ]
+          },
+          {
+            "ref": "U1",
+            "number": "16",
+            "net": "FLASH_CS_N",
+            "at": [
+              129.9167,
+              121.5298
+            ]
+          }
+        ],
+        "pads_in_tile": 5,
+        "nets": [
+          "CLK_FPGA",
+          "FLASH_CS_N",
+          "FLASH_DO",
+          "usb1_dm",
+          "usb1_dp"
+        ],
+        "conflicted_nets": [
+          "CLK_FPGA"
+        ]
+      },
+      {
+        "layer": "F.Cu",
+        "at": [
+          132.917,
+          112.967
+        ],
+        "history": 28.199976,
+        "box": [
+          131.917,
+          111.967,
+          133.917,
+          113.967
+        ],
+        "pads": [
+          {
+            "ref": "R74",
+            "number": "2",
+            "net": "GND",
+            "at": [
+              133.8125,
+              111.6
+            ]
+          },
+          {
+            "ref": "R74",
+            "number": "1",
+            "net": "hdmi_hpd",
+            "at": [
+              131.9875,
+              111.6
+            ]
+          }
+        ],
+        "pads_in_tile": 2,
+        "nets": [
+          "hdmi_hpd",
+          "i2c_scl",
+          "i2c_sda",
+          "spi_cs0_n"
+        ],
+        "conflicted_nets": []
+      }
+    ],
+    "starved_thermals": []
+  },
+  "work_seconds": 1726.5380997432162,
+  "kicad_check_work_seconds": 10.279352253490721,
+  "kicad_checks_charged": 3,
+  "skipped": [
+    "the finer lattice (0.05 mm) was not tried: a router of about 2344 MB does not fit PCB_MAKER_MEMORY_MB of 2200 MB"
+  ],
+  "rules": {
+    "narrowest_track_mm": 0.15,
+    "neck_width_mm": 0.127,
+    "minimums": {
+      "track_width_mm": 0.127,
+      "track_width_source": "board.design_settings.rules.min_track_width in the .kicad_pro",
+      "clearance_mm": 0.127,
+      "clearance_source": "board.design_settings.rules.min_clearance in the .kicad_pro"
+    }
+  },
+  "maps_mb": 204.0,
+  "memory_limits": "the machine's available memory (MemAvailable) 6468 MB, 2557 MB free (50 % of it for routers); PCB_MAKER_MEMORY_MB 2200 MB, 1925 MB free",
+  "manual_spokes_work_seconds": 0.02252914402253392,
+  "pour_work_seconds": 5.409587641470246,
+  "build_work_seconds": 0.6132738195093844,
+  "wall_accounting": {
+    "wall_seconds": 1620.285788387,
+    "work_seconds": 1726.5380997432162,
+    "machine_share": 1.0,
+    "wall_stretch": 1.0,
+    "lattices": 59,
+    "lattice_seconds": 46.76446059,
+    "lowerings": 29,
+    "lowering_seconds": 0.138280172,
+    "prepare_seconds": 1.350345103,
+    "phases": [
+      {
+        "phase": "negotiation",
+        "wall_seconds": 1090.876370514,
+        "search_work_seconds": 1101.48642116,
+        "pour_work_seconds": 32.234487664
+      },
+      {
+        "phase": "resolve",
+        "wall_seconds": 220.639767481,
+        "search_work_seconds": 222.529177023,
+        "pour_work_seconds": 0.0
+      },
+      {
+        "phase": "clean-up",
+        "wall_seconds": 353.415892368,
+        "search_work_seconds": 437.54422851,
+        "pour_work_seconds": 66.641877624
+      },
+      {
+        "phase": "via reduction",
+        "wall_seconds": 0.013253066,
+        "search_work_seconds": 0.0,
+        "pour_work_seconds": 0.0
+      },
+      {
+        "phase": "thermal spokes",
+        "wall_seconds": 0.317624226,
+        "search_work_seconds": 0.0,
+        "pour_work_seconds": 0.625806735
+      },
+      {
+        "phase": "stitching",
+        "wall_seconds": 5.103393992,
+        "search_work_seconds": 2.88447084,
+        "pour_work_seconds": 2.119572603
+      },
+      {
+        "phase": "manual spokes",
+        "wall_seconds": 0.886270347,
+        "search_work_seconds": 0.0,
+        "pour_work_seconds": 0.931230115
+      }
+    ],
+    "kicad_runs": 8,
+    "kicad_seconds": 7.227714236,
+    "lattice_work_seconds": 41.69669282,
+    "lowering_work_seconds": 0.085678559,
+    "charged": {
+      "search_seconds": 1716.2587474897255,
+      "pour_seconds": 0.0,
+      "lattice_seconds": 0.0,
+      "lowering_seconds": 0.0,
+      "kicad_check_seconds": 10.279352253490721
+    }
+  },
+  "pour_quality": [
+    {
+      "net": "GND",
+      "layer": "In1.Cu",
+      "pieces": 1,
+      "largest_share": 0.863,
+      "coverage": 0.863,
+      "largest_mm2": 4108.4,
+      "copper_mm2": 4108.4,
+      "area_mm2": 4760.0,
+      "islands_removed": 6,
+      "cut_mm": 0.0
+    },
+    {
+      "net": "+3V3",
+      "layer": "In2.Cu",
+      "pieces": 1,
+      "largest_share": 0.865,
+      "coverage": 0.865,
+      "largest_mm2": 4118.3,
+      "copper_mm2": 4118.3,
+      "area_mm2": 4760.0,
+      "islands_removed": 7,
+      "cut_mm": 0.0
+    }
+  ],
+  "predicted_starved_thermals": [],
+  "negotiation_stop": "stalled",
+  "attempts": [
+    {
+      "id": 0,
+      "name": "the continuation of the probed rung pours=connect (exclusive planes)",
+      "grid_pitch_mm": 0.125,
+      "pours": "connect",
+      "open": 4,
+      "router_unconnected_terminals": 2,
+      "router_internal_violations": 0,
+      "kicad_unconnected_items": 2,
+      "starved": 0,
+      "counted_by": "kicad",
+      "native_candidate_errors": 0,
+      "vias": 230,
+      "iterations": 77,
+      "work_seconds": 36.96567653737087,
+      "routing_seconds": 8.874805263,
+      "negotiation_stop": "stalled",
+      "selected": true
+    },
+    {
+      "id": 1,
+      "name": "the rung pours=connect pitch=regular",
+      "grid_pitch_mm": 0.125,
+      "pours": "connect",
+      "open": 6,
+      "router_unconnected_terminals": 3,
+      "router_internal_violations": 0,
+      "kicad_unconnected_items": 3,
+      "starved": 0,
+      "counted_by": "kicad",
+      "native_candidate_errors": 0,
+      "vias": 193,
+      "iterations": 66,
+      "work_seconds": 61.88468586878499,
+      "routing_seconds": 52.920900886,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 2,
+      "name": "the rung pours=tracks pitch=regular again with 4 seeds",
+      "grid_pitch_mm": 0.125,
+      "pours": "tracks",
+      "open": 4,
+      "router_unconnected_terminals": 4,
+      "router_internal_violations": 0,
+      "starved": 0,
+      "counted_by": "router",
+      "vias": 177,
+      "iterations": 51,
+      "work_seconds": 208.3049517333723,
+      "routing_seconds": 177.147502144,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 3,
+      "name": "the rung pours=tracks pitch=regular",
+      "grid_pitch_mm": 0.125,
+      "pours": "tracks",
+      "open": 5,
+      "router_unconnected_terminals": 5,
+      "router_internal_violations": 0,
+      "starved": 0,
+      "counted_by": "router",
+      "vias": 173,
+      "iterations": 60,
+      "work_seconds": 53.04631841401159,
+      "routing_seconds": 44.311484658,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 4,
+      "name": "the rung pours=connect (exclusive planes) pitch=[0.075]",
+      "grid_pitch_mm": 0.075,
+      "pours": "connect",
+      "open": 4,
+      "router_unconnected_terminals": 4,
+      "router_internal_violations": 0,
+      "starved": 0,
+      "counted_by": "router",
+      "vias": 212,
+      "iterations": 54,
+      "work_seconds": 76.56767999480684,
+      "routing_seconds": 78.768187485,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 5,
+      "name": "the rung pours=connect pitch=[0.075]",
+      "grid_pitch_mm": 0.075,
+      "pours": "connect",
+      "open": 4,
+      "router_unconnected_terminals": 4,
+      "router_internal_violations": 0,
+      "starved": 0,
+      "counted_by": "router",
+      "vias": 181,
+      "iterations": 61,
+      "work_seconds": 104.45989618204332,
+      "routing_seconds": 98.360629036,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 6,
+      "name": "the rung pours=tracks pitch=[0.075] again with 4 seeds",
+      "grid_pitch_mm": 0.075,
+      "pours": "tracks",
+      "open": 6,
+      "router_unconnected_terminals": 3,
+      "router_internal_violations": 0,
+      "kicad_unconnected_items": 3,
+      "starved": 0,
+      "counted_by": "kicad",
+      "native_candidate_errors": 0,
+      "vias": 168,
+      "iterations": 65,
+      "work_seconds": 375.7861382605949,
+      "routing_seconds": 341.921476036,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 7,
+      "name": "the rung pours=tracks pitch=[0.075]",
+      "grid_pitch_mm": 0.075,
+      "pours": "tracks",
+      "open": 6,
+      "router_unconnected_terminals": 3,
+      "router_internal_violations": 0,
+      "kicad_unconnected_items": 3,
+      "starved": 0,
+      "counted_by": "kicad",
+      "native_candidate_errors": 0,
+      "vias": 168,
+      "iterations": 65,
+      "work_seconds": 79.48812948021425,
+      "routing_seconds": 417.991169319,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 8,
+      "name": "the best rung's seed round from seed 1 (4 seeds)",
+      "grid_pitch_mm": 0.125,
+      "pours": "connect",
+      "open": 5,
+      "router_unconnected_terminals": 5,
+      "router_internal_violations": 0,
+      "starved": 0,
+      "counted_by": "router",
+      "vias": 210,
+      "iterations": 68,
+      "work_seconds": 191.23168006683397,
+      "routing_seconds": 188.729646288,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 9,
+      "name": "the best rung's seed round from seed 5 (4 seeds)",
+      "grid_pitch_mm": 0.125,
+      "pours": "connect",
+      "open": 8,
+      "router_unconnected_terminals": 8,
+      "router_internal_violations": 0,
+      "starved": 0,
+      "counted_by": "router",
+      "vias": 201,
+      "iterations": 75,
+      "work_seconds": 199.06714865276544,
+      "routing_seconds": 178.447881513,
+      "negotiation_stop": "stalled",
+      "selected": false
+    },
+    {
+      "id": 10,
+      "name": "the best rung's seed round from seed 9 (4 seeds)",
+      "grid_pitch_mm": 0.125,
+      "pours": "connect",
+      "open": 3,
+      "router_unconnected_terminals": 3,
+      "router_internal_violations": 0,
+      "starved": 0,
+      "counted_by": "router",
+      "vias": 235,
+      "iterations": 63,
+      "work_seconds": 175.81716348224307,
+      "routing_seconds": 193.791087127,
+      "negotiation_stop": "stalled",
+      "selected": false
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "placer": {
+    "constraints": "constraints.json"
+  },
+  "total_seconds": 3000
+}

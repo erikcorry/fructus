@@ -1,0 +1,880 @@
+{
+  "class_layers": [
+    {
+      "class": "Default",
+      "layers": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 1704.718,
+          "nets": 104
+        },
+        {
+          "layer": "B.Cu",
+          "length_mm": 1170.257,
+          "nets": 53
+        }
+      ],
+      "nets": 104,
+      "track_width_mm": 0.15
+    },
+    {
+      "class": "Power",
+      "layers": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 339.129,
+          "nets": 14
+        },
+        {
+          "layer": "B.Cu",
+          "length_mm": 71.088,
+          "nets": 5
+        }
+      ],
+      "nets": 14,
+      "track_width_mm": 0.4
+    },
+    {
+      "class": "Power5V",
+      "layers": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 137.216,
+          "nets": 5
+        },
+        {
+          "layer": "B.Cu",
+          "length_mm": 159.31,
+          "nets": 2
+        }
+      ],
+      "nets": 5,
+      "track_width_mm": 0.8
+    }
+  ],
+  "class_track_widths": [
+    {
+      "below_class_width_mm": 8.435660171936608,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/+1V2",
+      "tracks": [
+        {
+          "layer": "B.Cu",
+          "length_mm": 5.624999999999986,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "B.Cu",
+          "length_mm": 12.819543648263005,
+          "width_mm": 0.4
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 2.8106601719366213,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 12.915191421958879,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 11.869473517345893,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/+3V3",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 11.869473517345893,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 82.61351408350913,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 26.565866370930824,
+      "class": "Power5V",
+      "class_width_mm": 0.8,
+      "native_width_errors": 0,
+      "net": "/+5V",
+      "tracks": [
+        {
+          "layer": "B.Cu",
+          "length_mm": 8.88908729652601,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "B.Cu",
+          "length_mm": 147.99755555626243,
+          "width_mm": 0.8
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 17.676779074404813,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 27.595491802963238,
+          "width_mm": 0.8
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 9.895689820978333,
+      "class": "Power5V",
+      "class_width_mm": 0.8,
+      "native_width_errors": 0,
+      "net": "/5V_A",
+      "tracks": [
+        {
+          "layer": "B.Cu",
+          "length_mm": 2.246320343559643,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "B.Cu",
+          "length_mm": 0.1767766952966369,
+          "width_mm": 0.8
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 7.6493694774186896,
+          "width_mm": 0.127
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 5.499328524705345,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/A3V3",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 5.499328524705345,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 28.71334001997285,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 6.589437139555137,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/AMP_OUTN",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 2.505097224758967,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 4.08433991479617,
+          "width_mm": 0.2
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 6.589437134993636,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/AMP_OUTP",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 2.5879704870782767,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 4.001466647915359,
+          "width_mm": 0.2
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 2.404160460540941,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/AMP_VDD",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 2.404160460540941,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 5.876207122488362,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 1.5303300858899105,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/HDMI_5V",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 1.5303300858899105,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 7.075769612042898,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 6.922966397197403,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/SPK_N",
+      "tracks": [
+        {
+          "layer": "B.Cu",
+          "length_mm": 2.25,
+          "width_mm": 0.4
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 6.922966397197403,
+          "width_mm": 0.2
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 6.9213376389290735,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 8.52308845372183,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/SPK_P",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 8.52308845372183,
+          "width_mm": 0.2
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 4.332292320775127,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 5.533300996233388,
+      "class": "Power5V",
+      "class_width_mm": 0.8,
+      "native_width_errors": 0,
+      "net": "/USB1_VBUS",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 5.533300996233388,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 36.99652496055735,
+          "width_mm": 0.8
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 5.143018842151912,
+      "class": "Power5V",
+      "class_width_mm": 0.8,
+      "native_width_errors": 0,
+      "net": "/USB2_VBUS",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 5.143018842151912,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 15.508336361318882,
+          "width_mm": 0.8
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 18.25918212108944,
+      "class": "Power5V",
+      "class_width_mm": 0.8,
+      "native_width_errors": 0,
+      "net": "/VBUS_IN",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 18.25918212108944,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 2.853553390593274,
+          "width_mm": 0.8
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 1.7696407812649384,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/VCCPLL",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 1.7696407812649384,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 8.403929278961265,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 12.8146517221891,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/VCORE",
+      "tracks": [
+        {
+          "layer": "F.Cu",
+          "length_mm": 12.8146517221891,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 40.84235236096933,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 1.5303300858899107,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/VPHY",
+      "tracks": [
+        {
+          "layer": "B.Cu",
+          "length_mm": 5.944543648263005,
+          "width_mm": 0.4
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 1.5303300858899107,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 27.25995442288147,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 1.0088834764831844,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/VPLL",
+      "tracks": [
+        {
+          "layer": "B.Cu",
+          "length_mm": 0.4785533905932738,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "B.Cu",
+          "length_mm": 19.085155108391486,
+          "width_mm": 0.4
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 0.5303300858899106,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 23.393552026919707,
+          "width_mm": 0.4
+        }
+      ]
+    },
+    {
+      "below_class_width_mm": 1.9463764795659553,
+      "class": "Power",
+      "class_width_mm": 0.4,
+      "native_width_errors": 0,
+      "net": "/VPP",
+      "tracks": [
+        {
+          "layer": "B.Cu",
+          "length_mm": 0.5,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "B.Cu",
+          "length_mm": 24.384776310850235,
+          "width_mm": 0.4
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 1.4463764795659553,
+          "width_mm": 0.127
+        },
+        {
+          "layer": "F.Cu",
+          "length_mm": 19.951330949373734,
+          "width_mm": 0.4
+        }
+      ]
+    }
+  ],
+  "clean_without_subtraction": false,
+  "command": "layout-kicad-board",
+  "constraints_missed": [
+    "near C17 body to U2:4 (4.913901 mm, limit 3 mm)",
+    "near C18 body to U2:4 (6.363759 mm, limit 3.5 mm)",
+    "near C25 body to U2:12 (5.281233 mm, limit 2.5 mm)",
+    "near C27 body to U2:49 (3.274817 mm, limit 2.5 mm)",
+    "near C29 body to U2:64 (5.346347 mm, limit 3 mm)"
+  ],
+  "corridors": {
+    "hard": {
+      "board": {
+        "found": 95,
+        "searches": 400,
+        "work_seconds": 64.83866441363277
+      },
+      "corridor": {
+        "found": 469,
+        "searches": 1388,
+        "work_seconds": 34.53715479067932
+      },
+      "window": {
+        "found": 30951,
+        "searches": 31647,
+        "work_seconds": 395.44224825889825
+      }
+    },
+    "hopeless_skips": 0,
+    "negotiation": {
+      "board": {
+        "found": 0,
+        "searches": 2,
+        "work_seconds": 0.03475913713065291
+      },
+      "corridor": {
+        "found": 114948,
+        "searches": 115204,
+        "work_seconds": 1082.1979778945447
+      },
+      "window": {
+        "found": 0,
+        "searches": 2,
+        "work_seconds": 0.03475913713065291
+      }
+    }
+  },
+  "cosmetic_findings": 220,
+  "cut": [],
+  "diff_pairs": {
+    "coupled": 2,
+    "coupled_mm": 10.503934820487013,
+    "crossed": 1,
+    "crossovers": 0,
+    "default": "explicit",
+    "fallen_back": 5,
+    "found": 7,
+    "given_up": 0,
+    "links": 2,
+    "links_coupled": 2,
+    "meanders": 1,
+    "on": true,
+    "pair_vias": 0,
+    "pairs": [
+      {
+        "coupled_mm": 0.0,
+        "gap_mm": 0.25,
+        "links": 0,
+        "links_coupled": 0,
+        "meander_mm": 0.0,
+        "negative": "/HDMI_D2_N",
+        "pair_vias": 0,
+        "positive": "/HDMI_D2_P",
+        "return_vias": 0,
+        "skew_target_mm": 0.0,
+        "source": "net class 'Default'",
+        "unmatched_end": {
+          "ordinary_span_mm": 3.0,
+          "pad_labels": [
+            "R69.2",
+            "R70.2"
+          ],
+          "separation_mm": 21.319152187645745
+        },
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "width_mm": 0.2
+      },
+      {
+        "coupled_mm": 0.0,
+        "gap_mm": 0.25,
+        "links": 0,
+        "links_coupled": 0,
+        "meander_mm": 0.0,
+        "negative": "/HDMI_D1_N",
+        "pair_vias": 0,
+        "positive": "/HDMI_D1_P",
+        "return_vias": 0,
+        "skew_target_mm": 0.0,
+        "source": "net class 'Default'",
+        "unmatched_end": {
+          "ordinary_span_mm": 3.0,
+          "pad_labels": [
+            "R67.2",
+            "R68.2"
+          ],
+          "separation_mm": 25.907165997075037
+        },
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "width_mm": 0.2
+      },
+      {
+        "coupled_mm": 0.0,
+        "gap_mm": 0.25,
+        "links": 0,
+        "links_coupled": 0,
+        "meander_mm": 0.0,
+        "negative": "/HDMI_D0_N",
+        "pair_vias": 0,
+        "positive": "/HDMI_D0_P",
+        "return_vias": 0,
+        "skew_target_mm": 0.0,
+        "source": "net class 'Default'",
+        "unmatched_end": {
+          "ordinary_span_mm": 3.0,
+          "pad_labels": [
+            "R65.2",
+            "R66.2"
+          ],
+          "separation_mm": 3.5293412983161656
+        },
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "width_mm": 0.2
+      },
+      {
+        "coupled_mm": 0.0,
+        "gap_mm": 0.25,
+        "links": 0,
+        "links_coupled": 0,
+        "meander_mm": 0.0,
+        "negative": "/HDMI_CLK_N",
+        "pair_vias": 0,
+        "positive": "/HDMI_CLK_P",
+        "return_vias": 0,
+        "skew_target_mm": 0.0,
+        "source": "net class 'Default'",
+        "unmatched_end": {
+          "ordinary_span_mm": 3.0,
+          "pad_labels": [
+            "R71.2",
+            "R72.2"
+          ],
+          "separation_mm": 12.976180100476407
+        },
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "width_mm": 0.2
+      },
+      {
+        "coupled_mm": 0.0,
+        "gap_mm": 0.25,
+        "links": 0,
+        "links_coupled": 0,
+        "meander_mm": 0.0,
+        "negative": "/AMP_INN",
+        "pair_vias": 0,
+        "positive": "/AMP_INP",
+        "return_vias": 0,
+        "skew_target_mm": 0.0,
+        "source": "net class 'Default'",
+        "unmatched_end": {
+          "ordinary_span_mm": 3.0,
+          "pad_labels": [
+            "R62.2",
+            "R63.2"
+          ],
+          "separation_mm": 10.530432089900206
+        },
+        "why": [
+          "fewer than two parts with the pair's pads side by side"
+        ],
+        "width_mm": 0.2
+      }
+    ],
+    "partly_coupled": 0,
+    "reason": "the settings' diff_pairs: true",
+    "return_net": "GND",
+    "return_vias": 0,
+    "skew_mm": 6.438923261629517,
+    "skews": [
+      {
+        "lengths_mm": [
+          12.855380774496956,
+          19.294304036126473
+        ],
+        "meander_mm": 0.0,
+        "negative": "SPK_N",
+        "pair_vias": 0,
+        "positive": "SPK_P",
+        "return_vias": 0,
+        "skew_mm": 6.438923261629517,
+        "target_mm": 0.25,
+        "uncoupled_mm": 9.00458873846064
+      },
+      {
+        "lengths_mm": [
+          6.589437134993637,
+          6.589437139555138
+        ],
+        "meander_mm": 0.5872476057570754,
+        "negative": "AMP_OUTN",
+        "pair_vias": 0,
+        "positive": "AMP_OUTP",
+        "return_vias": 0,
+        "skew_mm": 4.561501398825385e-9,
+        "target_mm": 0.25,
+        "uncoupled_mm": 3.1752176167339594
+      }
+    ],
+    "stubs_routed": 2,
+    "uncoupled_mm": 12.1798063551946,
+    "work_seconds": 2.298617096953904
+  },
+  "drc_cache": {
+    "calls": 7,
+    "hits": 0
+  },
+  "environment": {
+    "pcb_maker_version": "2647b74ae30c 2026-11-30"
+  },
+  "exit_code": 1,
+  "fill_publication": {
+    "cache_status": "bypassed",
+    "connectivity_checks": 1,
+    "filled_polygons": 0,
+    "filled_zones": 0,
+    "native_checks": 2,
+    "native_checks_charged": 3,
+    "reason": "stored board did not reproduce the refilled native DRC unconnected_items. Only the refilled check reported unconnected_items (active error) involving Pad 45 [/blue1] of U1 on F.Cu and Track [/blue1] on F.Cu, length 0.6405 mm. Only the stored check reported unconnected_items (active error) involving Pad 1 [/blue1] of R36 on F.Cu and Pad 45 [/blue1] of U1 on F.Cu. Connectivity proof failed: optional KiCad Python connectivity check failed: ValueError: KiCad CLI and PCB bindings have different versions",
+    "refill_source": "fresh_fill_drc",
+    "source_board_sha256": "fa0f05af8d4748736f1ed870b660007ebd3b263a41ba14ea882583547f5f0244",
+    "status": "skipped",
+    "wall_seconds": 3.610877887
+  },
+  "internal_violations": 0,
+  "kicad_check_work_seconds": 27.41160600930859,
+  "kicad_checked": true,
+  "kicad_unconnected_items": 2,
+  "ledger_wait_seconds": 0.0,
+  "local_open_repair": {
+    "native_checks": 1,
+    "opens_after": 2,
+    "opens_before": 2,
+    "reason": "no_local_path",
+    "report": "local-open-repair/open-repair.json",
+    "same_board_search_complete": true,
+    "search_work_seconds": 2.28912711723535,
+    "status": "no_improvement",
+    "work_seconds": 5.724434425049669
+  },
+  "new_findings": {},
+  "new_findings_strict": {},
+  "next_actions": [
+    "connections are open: diagnostics.hot_spots (10) says where nets fought for room, KiCad's unconnected items are on /blue1 (1), /usb2_dp (1); `pcb-maker inspect-routing-run` on this output names each open net's pads, rules and KiCad's pairs and each hot spot's pads and nets (--reference: the designer's route of the net): read it before changing the design. This placement is the layout's, not the designer's: reference.connected is the designer's route on the designer's placement, which shows that the nets route under these rules there, not on this placement, and no route of the designer's on this placement exists; the evidence for this placement is the layout's own routes. More room, layers or narrower classes are hypotheses to test (classes never below the board's minimum); the parts at the hot spot (next) are the ones to move or turn first",
+    "KiCad's open link on usb2_dp runs from R46:2 to U1:21, 3.3 mm apart (its unconnected item). To bring R46:2 closer to U1:21, add {\"minimize\":true,\"pad\":\"2\",\"part\":\"R46\",\"pin_of\":\"U1:21\"} to constraints.json's near list; hot spot 0 (diagnostics.hot_spots[0]: F.Cu at 132.92, 122.97, on the open nets usb2_dp; their pads in its tile U1:21 (132.42, 121.53); in conflict there with CLK_FPGA) lies 1.5 mm from U1:21: the parts nearest it on F.Cu are U1 (front, 0.7 mm), R46 (front, 1.1 mm), C8 (front, 1.1 mm), U5 (front, 3.1 mm), C9 (front, 3.3 mm) (side, distance from the point to the body or a pad on that layer); move or turn one of them (place with x, y and angle), hold them apart (apart, constraints.md), or keep a box around the point free of bodies (keepout); a part held by fixed or a constraint moves only when that is loosened",
+    "the hot spot lies at the pin rows of U1 (0.5 mm pitch), routed on the regular lattice: the layout puts lattice lines through such rows' pads by itself only where its probes leave pads open at rows the regular lattice misses and the probe with the lines leaves a tenth fewer nets unfinished, which did not happen here; \"pin_lines\": true in the router config puts them on every route: lay out again with it and compare (trial 8, before the layout decided them: RP2040_base at the reference's rates, one placement: 38 unconnected without, 4 with; the 4in1-mini's, 88 either way)",
+    "constraints missed (board-layout.json's constraints[] records distances and violations): check a closer legal pose or angle for each named body at its target pin, subject to the existing holds and clearances",
+    "14 silkscreen fields have no spot KiCad finds clean (cosmetic; silkscreen.blocked): give their parts room, hide them (layout.json \"silkscreen\": {\"hide_when_blocked\": true}) or move them in KiCad: R34 (Reference): 1 silk_over_copper; R26 (Reference): 1 silk_over_copper; R27 (Reference): 1 silk_over_copper; R48 (Reference): 1 silk_overlap; 10 more",
+    "/+1V2 uses 8.436 mm of track below its class Power preferred width of 0.4 mm. See class_track_widths for the measured widths by layer. KiCad reported 0 active width errors naming this net.",
+    "/+3V3 uses 11.869 mm of track below its class Power preferred width of 0.4 mm. See class_track_widths for the measured widths by layer. KiCad reported 0 active width errors naming this net.",
+    "/+5V uses 26.566 mm of track below its class Power5V preferred width of 0.8 mm. See class_track_widths for the measured widths by layer. KiCad reported 0 active width errors naming this net.",
+    "/5V_A uses 9.896 mm of track below its class Power5V preferred width of 0.8 mm. See class_track_widths for the measured widths by layer. KiCad reported 0 active width errors naming this net.",
+    "23 % of decoupling capacitors are within 3 mm of a same-rail supply pin, with a median distance of 4.6 mm. The farthest measured supply pins include U2:20 at 13.1 mm, U2:14 at 12.4 mm, U2:56 at 12.2 mm. Review the schematic and existing placement constraints for capacitor assignments.",
+    "the finer lattice (0.05 mm) was not tried: a router of about 2344 MB does not fit PCB_MAKER_MEMORY_MB of 2200 MB"
+  ],
+  "open_connections": 2,
+  "outline_from_input": true,
+  "outputs": {
+    "board": "/home/erik/fructus/build/pm/layout2/result/fructus.kicad_pcb",
+    "drc": "/home/erik/fructus/build/pm/layout2/result/drc.json",
+    "local_open_repair": "/home/erik/fructus/build/pm/layout2/local-open-repair/open-repair.json",
+    "placement": "/home/erik/fructus/build/pm/layout2/placed/placement.html",
+    "placement_report": "/home/erik/fructus/build/pm/layout2/placed/board-placer.json",
+    "project": "/home/erik/fructus/build/pm/layout2/result",
+    "report": "/home/erik/fructus/build/pm/layout2/board-layout.json",
+    "verdict": "/home/erik/fructus/build/pm/layout2/verdict.json"
+  },
+  "placer_work_rate": 107143157.37505533,
+  "placer_work_rate_measured": 107143157.37505533,
+  "pours": [
+    {
+      "area_mm2": 4760.0,
+      "copper_mm2": 4108.4,
+      "coverage": 0.863,
+      "cut_mm": 0.0,
+      "islands_removed": 6,
+      "largest_mm2": 4108.4,
+      "largest_share": 0.863,
+      "layer": "In1.Cu",
+      "net": "GND",
+      "pieces": 1
+    },
+    {
+      "area_mm2": 4760.0,
+      "copper_mm2": 4118.3,
+      "coverage": 0.865,
+      "cut_mm": 0.0,
+      "islands_removed": 7,
+      "largest_mm2": 4118.3,
+      "largest_share": 0.865,
+      "layer": "In2.Cu",
+      "net": "+3V3",
+      "pieces": 1
+    }
+  ],
+  "preexisting_findings": {},
+  "preexisting_from": null,
+  "preexisting_unknown": [],
+  "reason": "incomplete: 2 unconnected items in KiCad; constraints missed: near C17 body to U2:4 (4.913901 mm, limit 3 mm), near C18 body to U2:4 (6.363759 mm, limit 3.5 mm), near C25 body to U2:12 (5.281233 mm, limit 2.5 mm), near C27 body to U2:49 (3.274817 mm, limit 2.5 mm), near C29 body to U2:64 (5.346347 mm, limit 3 mm)",
+  "repairs": {
+    "neck_track_mm": 0.0,
+    "neck_tracks": 0,
+    "pour_mode": "connect",
+    "pours_as_tracks": false
+  },
+  "room": {
+    "missing_mm2": [
+      220.1,
+      0.0
+    ],
+    "outline_mm": [
+      85.0,
+      56.0
+    ],
+    "parts_mm2": [
+      2002.9,
+      0.0
+    ],
+    "smallest_outline_mm": [
+      87.0,
+      57.5
+    ],
+    "target_utilization": 0.7,
+    "usable_mm2": [
+      2641.2,
+      4619.0
+    ],
+    "utilization": [
+      0.758,
+      0.0
+    ]
+  },
+  "saved_copper": {
+    "arcs": 0,
+    "segments": 2473,
+    "track_length_mm": 3581.7171317573907,
+    "vias": 230
+  },
+  "schematic_parity_by_type": {},
+  "schematic_parity_checked": true,
+  "schematic_parity_issues": 0,
+  "silkscreen": {
+    "blocked": [
+      "R34 (Reference): 1 silk_over_copper",
+      "R26 (Reference): 1 silk_over_copper",
+      "R27 (Reference): 1 silk_over_copper",
+      "R48 (Reference): 1 silk_overlap",
+      "C18 (Reference): 1 silk_overlap",
+      "C29 (Reference): 1 silk_overlap",
+      "R67 (Reference): 1 silk_over_copper",
+      "C11 (Reference): 1 silk_over_copper",
+      "C24 (Reference): 1 silk_over_copper",
+      "C28 (Reference): 1 silk_overlap",
+      "C34 (Reference): 1 silk_over_copper",
+      "C38 (Reference): 1 silk_over_copper",
+      "FB6 (Reference): 1 silk_over_copper",
+      "R63 (Reference): 1 silk_overlap"
+    ],
+    "fields": 178,
+    "hidden": [],
+    "moved": 158,
+    "predicted": {
+      "silk_over_copper": 9,
+      "silk_overlap": 5
+    }
+  },
+  "skeleton_race": "ran: the kept seed's skeleton (56 parts, level 0) or its passives left parts without a place, so it was placed plain (fallback_kept); 3 of 3 seeds placed by skeleton (3 fell back to a plain placement); levels: 0 is full halos, each further level shrinks halos and spacing, the last ones the bodies (tight)",
+  "skipped": [
+    "the finer lattice (0.05 mm) was not tried: a router of about 2344 MB does not fit PCB_MAKER_MEMORY_MB of 2200 MB"
+  ],
+  "starved_thermals": 0,
+  "status": "incomplete",
+  "unconnected_terminals": 2,
+  "unplaced": [],
+  "wall_seconds": 1857.219449117,
+  "wall_stretch": 1.0,
+  "warnings": 0,
+  "work_rate": 3309547.0571550163,
+  "work_rate_measured": 3309547.0571550163,
+  "work_rate_source": "measured",
+  "work_seconds": 2505.1992925243694,
+  "work_wall_ratio": 1.3488978341872557
+}
