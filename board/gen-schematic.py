@@ -127,6 +127,9 @@ def title(text, x, y):
 
 
 parts = []  # (ref, value, footprint, LCSC, dnp), for the JLC BOM
+# The schematic section a part is drawn in, as a hidden "Group" field: the
+# layout script, gen-pcb.py, places each group's small parts together.
+group = ''
 
 
 def place(ref, lib_id, value, x, y, nets, fp='', lcsc='', rot=0, dnp=False, unit_dx=0):
@@ -169,6 +172,8 @@ def place(ref, lib_id, value, x, y, nets, fp='', lcsc='', rot=0, dnp=False, unit
                  prop('Description', '', h=hide)]
         if lcsc:
             lines.append(prop('LCSC', lcsc, h=hide))
+        if group:
+            lines.append(prop('Group', group, h=hide))
         for num in pins:
             lines.append(f'(pin "{num}" (uuid "{uid()}"))')
         lines.append(f'(instances (project "fructus" (path "/{ROOT}" (reference "{ref}") (unit {unit})))))')
@@ -221,8 +226,10 @@ class Column:
     """A titled list of two-pin parts, one row each, with a net at each end."""
 
     def __init__(self, x, y, text):
+        global group
         self.x, self.y = x, y + 7.62
         title(text, x - 35, y)
+        group = text
 
     def row(self, pre, lib_id, value, a, b, fp, lcsc='', dnp=False):
         place(ref(pre), lib_id, value, self.x, self.y, {'1': a, '2': b}, fp, lcsc, 'auto', dnp)
@@ -483,6 +490,7 @@ c.r('2.2k', '+3V3', 'i2c_sda')
 c.r('2.2k', '+3V3', 'i2c_scl')
 
 # --- regulators, ESD, audio ICs, connectors -------------------------------------------
+group = ''  # placed one by one in the layout
 x, dy = 50, 345
 title('Regulators', x - 15, dy + 20)
 reg = 'Regulator_Linear:AP2127K-'
@@ -547,6 +555,12 @@ place('J6', 'Connector:HDMI_A', '10029449-001RLF', x + 400, dy + 60,
 place('J8', 'Connector_Generic_MountingPin:Conn_01x04_MountingPin', 'Qwiic', x + 400, dy + 175,
       {'1': 'GND', '2': '+3V3', '3': 'i2c_sda', '4': 'i2c_scl', 'MP': 'GND'},
       'Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal', 'C160404')
+# Power for jumper wires: a plain 2.54 mm header with 5 V (after the USB-C
+# polyfuse), 3.3 V and two grounds.  3.3 V is U6's, which also feeds the
+# FT2232H, the flash and the FPGA's I/O: a sensor's worth, not a motor's.
+place('J9', 'Connector_Generic:Conn_01x04', 'Power', x + 400, dy + 200,
+      {'1': '+5V', '2': '+3V3', '3': 'GND', '4': 'GND'},
+      'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', 'C2691448')
 
 # --- write ---------------------------------------------------------------------------
 out = ['(kicad_sch (version 20250114) (generator "gen-schematic") (generator_version "9.0") '

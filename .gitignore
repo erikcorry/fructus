@@ -11,3 +11,5 @@ board/datasheets/
 # KiCad lock files and backups.
 board/~*.lck
 board/*-backups/
+board/*.kicad_prl
+__pycache__/

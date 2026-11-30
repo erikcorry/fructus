@@ -5,6 +5,10 @@ for JLC's assembly: fitted parts only, matched by LCSC number.
 `gen-footprints.py` writes `lib/fructus.pretty`, the footprints KiCad's library
 doesn't have as the makers draw them.  Edit the scripts, not those files.
 
+`gen-pcb.py` builds a new `fructus.kicad_pcb` with the parts placed and no
+tracks, so running it throws the routing away.  `route-pcb.py` then routes it
+with Freerouting, which takes about an hour at the Pi 4's 85 x 56 mm.
+
 Parts are chosen partly for their documentation: a full drawing from the
 maker, ideally with a footprint in KiCad's library made from it.
 
@@ -28,6 +32,7 @@ maker, ideally with a footprint in KiCad's library made from it.
 | `pmod-interface-specification-1_3_1.pdf` | Digilent's Pmod interface spec, revised 28 October 2020; figure 5 has the host socket's pin numbering | <https://digilent.com/reference/pmod/start> |
 | `pmodamp3_sch.pdf` | not on the board: Digilent's PmodAMP3 schematic, an I2S module, as an example of what fits the SPI header | <https://digilent.com/reference/pmod/pmodamp3/start> |
 | `SH-JST-C160404.pdf` | I2C socket, JST `SM04B-SRSS-TB`, 1 mm SMD side entry, Qwiic / STEMMA QT pinout; JST's SH catalogue | <https://www.lcsc.com/product-detail/C160404.html> |
+| `PZ254V-11-04P-C2691448.pdf` | power header for jumper wires, XFCN `PZ254V-11-04P`, 1x4 2.54 mm vertical pins: 5 V, 3.3 V, GND, GND.  A generic part on KiCad's `PinHeader_1x04_P2.54mm_Vertical` | <https://www.lcsc.com/product-detail/C2691448.html> |
 | `PH-JST-C160352.pdf` | speaker connector, JST `B2B-PH-SM4-TB`, 2 mm SMD vertical; JST's PH catalogue | <https://www.lcsc.com/product-detail/C160352.html> |
 | `RVT-series-C970684.pdf` | DMBJ's RVT sheet: 100 µF 16 V, audio output, `RVT1C101M0605`; 22 µF 16 V, USB-A port rails, `RVT1C220M0505` ([C970662](https://www.lcsc.com/product-detail/C970662.html)) | <https://www.lcsc.com/product-detail/C970684.html> |
 | `74LVC1G34-C52140426.pdf` | audio buffer, MDD `74LVC1G34GW`, SOT353 | <https://www.lcsc.com/product-detail/C52140426.html> |
