@@ -288,6 +288,50 @@ def stitch(board):
     return len(added) - len(loose)
 
 
+def prune(board):
+    """Takes out what gen-pcb.py laid (locked) that the route left hanging:
+    an escape via the router didn't use, the pin reached another way, and
+    its stub.  A via is hanging with track on one layer only, a track with
+    an end that touches nothing of its net.  What it took out."""
+    gone = []
+    zoned = {z.GetNetCode() for z in board.Zones()}  # a plane joins those vias
+    while True:
+        items = list(board.GetTracks())
+        pads = list(board.GetPads())
+
+        def touches(net, layer, p, skip):
+            for t in items:
+                if t is skip or t.GetNetCode() != net:
+                    continue
+                if t.Type() == pcbnew.PCB_VIA_T:
+                    if t.HitTest(p):
+                        return True
+                elif t.IsOnLayer(layer) and t.HitTest(p, t.GetWidth() // 2):
+                    return True
+            return any(q.GetNetCode() == net and q.IsOnLayer(layer) and q.HitTest(p) for q in pads)
+
+        dead = []
+        for t in items:
+            if not t.IsLocked():
+                continue
+            if t.Type() == pcbnew.PCB_VIA_T:
+                if t.GetNetCode() in zoned:
+                    continue
+                layers = {u.GetLayer() for u in items if u.Type() != pcbnew.PCB_VIA_T
+                          and u.GetNetCode() == t.GetNetCode() and t.HitTest(u.GetStart()) | t.HitTest(u.GetEnd())}
+                if len(layers) < 2 and not any(q.GetNetCode() == t.GetNetCode() and q.HitTest(t.GetPosition())
+                                               for q in pads):
+                    dead.append(t)
+            elif not (touches(t.GetNetCode(), t.GetLayer(), t.GetStart(), t)
+                      and touches(t.GetNetCode(), t.GetLayer(), t.GetEnd(), t)):
+                dead.append(t)
+        if not dead:
+            return gone
+        for t in dead:
+            gone.append(f'{"via" if t.Type() == pcbnew.PCB_VIA_T else "track"} {t.GetNetname()}')
+            board.Delete(t)
+
+
 def drills(board, classes):
     """Each via the drill of the class whose via it is.  The router takes any
     class's via for a net (a 0.45 mm Default via on a power net), and the
@@ -345,6 +389,9 @@ def main():
         if t.Type() == pcbnew.PCB_TRACE_T and t.GetWidth() < least:
             t.SetWidth(least)
     drills(board, classes)
+    pruned = prune(board)
+    if pruned:
+        print('taken out, unused:', ', '.join(pruned))
     unbalanced = balance(board)
     if unbalanced:
         print('tombstone risks left:', ' '.join(unbalanced))

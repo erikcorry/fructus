@@ -45,10 +45,11 @@ def S(x, y):
 
 
 ORIGIN = (100, 100)  # where the board's corner sits on KiCad's page
-HOLE_INSET = 3.5     # M3 mounting holes, from each corner
+HOLE_INSET = 3.5     # M2.5 mounting holes, from each corner: a Raspberry Pi's size, and
+                     # on the short edges a Pi 3's or 4's spacing (49 mm)
 # The name on the silkscreen: (text, x, y of its centre, orientation, height),
-# in the strip between the VGA socket's flange and the power header.
-LABEL = ('Fructus Model A\nV0.1', *P(78.9, 12.3), 90, 0.8)
+# in the strip between the power header and the board's right edge.
+LABEL = ('Fructus Model A\nV0.1', *P(83.2, 12.3), 90, 0.8)
 
 mm = pcbnew.FromMM
 
@@ -152,7 +153,9 @@ FIXED = {
     'J5': (*P(80.2, 39.9), 0),    # speaker
     'SW1': (*S(39, 61), 0), 'SW2': (*S(48, 61), 0),
     'D2': (*S(55, 62), 0), 'D3': (*S(59, 62), 0),
-    'J9': (*P(82.5, 9), 0),  # power for jumper wires, beside the Pmod socket; pins run frontwards
+    # power for jumper wires, beside the Pmod socket, pins running frontwards:
+    # against the VGA socket's flange, its body 4 mm in from the edge
+    'J9': (*P(79.75, 9), 0),
 }
 
 # Groups of small parts: each gathers round an anchor, every part at the
@@ -950,8 +953,9 @@ def main():
     holes = []
     for k, (x, y) in enumerate([(HOLE_INSET, HOLE_INSET), (WIDTH - HOLE_INSET, HOLE_INSET),
                                 (HOLE_INSET, DEPTH - HOLE_INSET), (WIDTH - HOLE_INSET, DEPTH - HOLE_INSET)]):
-        h = load('MountingHole:MountingHole_3.2mm_M3')
+        h = load('MountingHole:MountingHole_2.7mm_M2.5')
         h.SetReference(f'H{k + 1}')
+        h.Reference().SetVisible(False)  # a hole needs no label
         h.SetPosition(at(x, y))
         h.SetBoardOnly(True)
         board.Add(h)
