@@ -52,7 +52,7 @@ const cases = [
   ['erase cells', `abcdef${CSI}1;2H${CSI}3X`, ['a   ef'], [1, 0]],
   ['erase below', `abc\r\ndef${CSI}1;2H${CSI}J`, ['a', ''], [1, 0]],
   ['erase line left', `abcdef${CSI}1;3H${CSI}1K`, ['   def'], [2, 0]],
-  ['erase in the background', `${CSI}44m${CSI}2J`, [''], [0, 0], [], { 0: '0-79 fg b3 bg 23' }],
+  ['erase in the background', `${CSI}44m${CSI}2J`, [''], [0, 0], [], { 0: '0-79 fg 97 bg 31' }],
   ['insert mode', `abc\r${CSI}4hX`, ['Xabc'], [1, 0]],
   ['accents', 'iíįéíįÅǰľé̂',
     ['iı́įéı́įÅȷ̌ľé'], [10, 0]],
@@ -72,14 +72,14 @@ const cases = [
   ['alternate screen', `main${CSI}?1049halt`, ['    alt'], [7, 0]],
   ['back from it', `main${CSI}?1049halt${CSI}?1049l`, ['main'], [4, 0]],
   ['save and restore', `${CSI}31mab${E}7${CSI}0m${CSI}5;5Hx${E}8y`, ['aby', '', '', '', '    x'], [3, 0], [],
-    { 0: '0-2 fg 30 bg 20 3-79 fg b3 bg 20' }],
+    { 0: '0-2 fg 74 bg 28 3-79 fg 97 bg 28' }],
   ['SGR', `${CSI}1mA${CSI}22;31mB${CSI}1mC${CSI}38;5;196mD${CSI}38;2;0;255;0mE${CSI}0;7mF${CSI}0;4mG`,
     ['ABCDEFG'], [7, 0], [],
-    { 0: '0-0 fg fe bg 20 1-1 fg 30 bg 20 2-2 fg 7b bg 20 3-3 fg 3a bg 20 4-4 fg e0 bg 20 5-5 fg 20 bg b3 6-6 fg b3 bg 20 u 7-79 fg b3 bg 20' }],
+    { 0: '0-0 fg ff bg 28 1-1 fg 74 bg 28 2-2 fg dc bg 28 3-3 fg bc bg 28 4-4 fg 5a bg 28 5-5 fg 28 bg 97 6-6 fg 97 bg 28 u 7-79 fg 97 bg 28' }],
   // Colon sub-parameters: 4:3 curly is underline, 4:0 is off, and 58's
   // colour, in either form, is dropped whole - its 0s are not resets.
   ['underline styles and colour', `${CSI}31;4:3mA${CSI}58:2::0:0:0mB${CSI}58;2;0;0;0mC${CSI}4:0mD${CSI}38:2::255:0:0mE`,
-    ['ABCDE'], [5, 0], [], { 0: '0-2 fg 30 bg 20 u 3-3 fg 30 bg 20 4-4 fg 3a bg 20 5-79 fg b3 bg 20' }],
+    ['ABCDE'], [5, 0], [], { 0: '0-2 fg 74 bg 28 u 3-3 fg 74 bg 28 4-4 fg bc bg 28 5-79 fg 97 bg 28' }],
   // Spacing accents are a space and the mark; aliases are another's base.
   ['spacing accents and aliases', '\u02c7\u02db \u2212x \u2010y \u02bc\u2015\u2009z',
     [' \u030c \u0328 -x -y \u2019\u2014 z'], [13, 0]],
@@ -97,7 +97,7 @@ const cases = [
     ['\u25cf \u23bf \u276f \u23f8 \u26a0 \u29c9 \u25ba \u2713\u2717'], [16, 0]],
   // The second set: a symbol takes no accent, but is underlined.
   ['second set', `\u2713\u0301\u2200x\u2208${CSI}4m\u221e${CSI}0m\u0138`,
-    ['\u2713\u2200x\u2208\u221e\u0138'], [6, 0], [], { 0: '0-3 fg b3 bg 20 4-4 fg b3 bg 20 u 5-79 fg b3 bg 20' }],
+    ['\u2713\u2200x\u2208\u221e\u0138'], [6, 0], [], { 0: '0-3 fg 97 bg 28 4-4 fg 97 bg 28 u 5-79 fg 97 bg 28' }],
   ['second set past the x-height split', '\u211d\u2083\u2612\u21a6\u25b3', ['\u211d\u2083\u2612\u21a6\u25b3'], [5, 0]],
   // The third set, Hebrew: its points are dropped, and like the second set
   // it takes no accent.
@@ -152,9 +152,11 @@ const denseCases = [
   ['box drawing', `${E}(0lqkx${E}(B \u2550\u2551\u256d\u254c\u254e\u254b\u2542\u2578\u2577\u2573\u2580`,
     ['\u250c\u2500\u2510\u2502 \u2500\u2502\u250c\u2500\u2502\u253c\u253c\u2574\u2577X\ufffd'], [16, 0]],
   // Neither does anything, nor leaves a mark.
+  ['xterm cube, a level each', `${CSI}38;5;188mA${CSI}38;5;17mB`, ['AB'], [2, 0], [],
+    { 0: '0-0 fg f8 bg 28 1-1 fg 29 bg 28 2-127 fg 97 bg 28' }],
   ['underline and bidi', `${CSI}4mA${CSI}0m${CSI}2 k\u05d0B${CSI}?2501h`, ['A\ufffdB'], [3, 0], [], { 0: undefined }],
   ['bold is brighter', `${CSI}1mA${CSI}22;31mB${CSI}1mC${CSI}0;7mD`, ['ABCD'], [4, 0], [],
-    { 0: '0-0 fg fe bg 20 1-1 fg 30 bg 20 2-2 fg 7b bg 20 3-3 fg 20 bg b3 4-127 fg b3 bg 20' }],
+    { 0: '0-0 fg ff bg 28 1-1 fg 74 bg 28 2-2 fg dc bg 28 3-3 fg 28 bg 97 4-127 fg 97 bg 28' }],
   ['alternate screen', `main${CSI}?1049halt`, ['    alt'], [7, 0]],
   // The primary comes back with its lines in their order, after the
   // alternate scrolled.

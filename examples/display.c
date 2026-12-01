@@ -28,14 +28,14 @@ static const char message[] = "HELLO FRUCTUS";
 
 /* Sixteen bars from red through green to blue, in direct colours.  */
 static const uint8_t bars[16] = {
-  DISPLAY_RGB (5, 0, 0), DISPLAY_RGB (5, 2, 0), DISPLAY_RGB (5, 4, 0), DISPLAY_RGB (5, 6, 0),
-  DISPLAY_RGB (3, 6, 0), DISPLAY_RGB (1, 6, 0), DISPLAY_RGB (0, 6, 1), DISPLAY_RGB (0, 6, 3),
-  DISPLAY_RGB (0, 6, 4), DISPLAY_RGB (0, 4, 4), DISPLAY_RGB (0, 2, 4), DISPLAY_RGB (0, 0, 4),
-  DISPLAY_RGB (2, 0, 4), DISPLAY_RGB (4, 0, 4), DISPLAY_RGB (5, 0, 3), DISPLAY_RGB (2, 2, 2),
+  DISPLAY_RGB (5, 0, 0), DISPLAY_RGB (5, 2, 0), DISPLAY_RGB (5, 3, 0), DISPLAY_RGB (5, 5, 0),
+  DISPLAY_RGB (3, 5, 0), DISPLAY_RGB (1, 5, 0), DISPLAY_RGB (0, 5, 1), DISPLAY_RGB (0, 5, 4),
+  DISPLAY_RGB (0, 5, 5), DISPLAY_RGB (0, 3, 5), DISPLAY_RGB (0, 2, 5), DISPLAY_RGB (0, 0, 5),
+  DISPLAY_RGB (2, 0, 5), DISPLAY_RGB (4, 0, 5), DISPLAY_RGB (5, 0, 4), DISPLAY_RGB (2, 2, 2),
 };
-/* The sprite's colours 1-3: palette entries 1-3.  */
+/* The sprite's colours 1-3.  */
 static const uint8_t ball_colours[3] = {
-  DISPLAY_RGB (5, 6, 4), DISPLAY_RGB (5, 5, 0), DISPLAY_RGB (0, 0, 0),
+  DISPLAY_RGB (5, 5, 5), DISPLAY_RGB (5, 4, 0), DISPLAY_RGB (0, 0, 0),
 };
 
 /* Where things go in the buffer, as the processor addresses it.  */
@@ -64,7 +64,7 @@ static void draw (void)
       for (unsigned c = 0; c < sizeof letters - 1; c++)
         if (letters[c] == message[i - start]) code = c;
     CODES[i] = code;
-    INK[i] = DISPLAY_RGB (5, 6, 4);
+    INK[i] = DISPLAY_RGB (5, 5, 5);
   }
 
   for (unsigned n = 0; n < 480; n++) {
@@ -102,7 +102,7 @@ int main (void)
   make_ball (ball);
 
   display_set_pattern (0, ball);
-  display_set_palette (1, ball_colours, 3);
+  display_set_palette (DISPLAY_SPRITE_COLOUR (1), ball_colours, 3);
 
   /* B is shown at power-up, so A is the processor's.  */
   DISPLAY_MODE = DISPLAY_WRITETHRU;

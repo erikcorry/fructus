@@ -94,8 +94,8 @@ trick, systematized. Scrolling rewrites pointers and moves no text.
 
 A text line is 80 character codes and 80 foreground colours, one of each per
 8-pixel cell. A foreground colour is one byte in the [8-bit pixel
-format](#8-bit-pixel-format): 0x00–0x1F select a palette entry, and
-0x20–0xFF are direct colours, 0x20 being black.
+format](#8-bit-pixel-format): 0–39 select a palette entry, and 40–255
+are direct colours, 40 being black.
 
 **16-pixel fonts**: a mode bit gives the text generator 40 columns of
 16-pixel cells, each glyph row a 16-bit word, so each line is 40 codes and 40
@@ -209,12 +209,12 @@ two depths overlap and no addition is needed:
 
 | code | bpp | palette index | entries | pixels per word | bytes per line (width 1) |
 |---|---|---|---|---|---|
-| `000` | 1 | `1110p` | 28–29 | 16 | 80 |
-| `001` | 1 | `1111p` | 30–31 | 16 | 80 |
-| `010` | 2 | `110pp` | 24–27 | 8 | 160 |
-| `011` | 2 | `010pp` | 8–11 | 8 | 160 |
-| `100` | 3 | `10ppp` | 16–23 | 5, bit 15 unused | 256 |
-| `101` | 4 | `0pppp` | 0–15 | 4 | 320 |
+| `000` | 1 | `01110p` | 28–29 | 16 | 80 |
+| `001` | 1 | `01111p` | 30–31 | 16 | 80 |
+| `010` | 2 | `0110pp` | 24–27 | 8 | 160 |
+| `011` | 2 | `1000pp` | 32–35 | 8 | 160 |
+| `100` | 3 | `010ppp` | 16–23 | 5, bit 15 unused | 256 |
+| `101` | 4 | `00pppp` | 0–15 | 4 | 320 |
 | `110` | 8 | the byte itself | any | 2 | 640 |
 | `111` | spare | | | | |
 
@@ -225,11 +225,10 @@ into a fixed value per code, so no addition is needed.
 bpp can use one set of entries while the CPU rewrites the other, and the
 line table switches sets at an exact line. The CPU's deadline is the height
 of the band, not one line's horizontal blanking. The status register's
-current line is enough to know when a band has begun. 2 bpp's second set,
-8–11, is also the top half of 4 bpp's entries, which lets a 4 bpp picture
-share four colours with a 2 bpp band.
+current line is enough to know when a band has begun. No two depths share
+an entry, and 36–39 are reached only by a foreground or 8 bpp byte.
 
-A low-depth pixel so becomes the pixel-format byte `000xxxxx`, and every
+A low-depth pixel so becomes a pixel-format byte below 40, and every
 depth goes down one path from there. Wider pixels divide the byte count: a
 text mode is 8 bits per pixel, 8 wide, so 80 bytes per line, one background
 colour per cell. Width 3 gives 213 pixels and leaves the last screen column
@@ -399,7 +398,7 @@ background's cycles, against a reference built from this section.
 
 ```
 glyph bit ? foreground byte : background byte
-  → palette, if the top three bits are 000
+  → palette, if the byte is below 40
   → decode to the red, green and blue pin encodings
   → IO flops → DACs
 ```
@@ -425,8 +424,7 @@ palette and the decode:
   with the direct byte delayed alongside it, and one for the output
   register. HSYNC, VSYNC and visible are delayed to match, and the pins are
   0 when visible is not set.
-- **The unused direct codes**, `c[3:0] = 1111`, decode to black, as does a
-  palette entry whose own top bits are 000.
+- **A palette entry below 40** decodes to black.
 
 **The CPU and the display share one clock**, the 25.175 MHz pixel clock
 (25.125 from the PLL); the CPU's own limit is about 30 MHz. So a register the
@@ -535,12 +533,14 @@ built from this document.
 
 `rtl/video/sprites.sv`: sixteen 24×21 sprites at 2 bits per pixel, in the
 manner of the VIC-II but twice as many and at full horizontal resolution.
-Pixel value 0 is transparent and 1–3 take the sprite's three colours, each a
-palette entry (a colour of 0 is transparent too). A sprite pixel becomes the
-byte `0000pppp`, chosen in front of text and background, before the palette:
+Pixel value 0 is transparent and 1–3 take the sprite's three colours, each
+1–15 for palette entry 48 + c (a colour of 0 is transparent too). Entries
+49–63 are the sprites' own: no pixel byte reaches them, so sprites share no
+entries with text or background. The sprite is chosen in front of them as
+the palette is addressed:
 
 ```
-sprite pixel ≠ 0 ? 0000pppp : glyph bit ? foreground : background
+sprite pixel c ≠ 0 ? entry 48 + c : glyph bit ? foreground : background
 ```
 
 Sprite 0 is in front of sprite 1 and so on. **Sprite 0 is the mouse
@@ -633,37 +633,38 @@ blanking.
 ## 8-bit pixel format
 
 ```
- 7   5 4       0
-┌─────┬─────────┐
-│  t  │    c    │
-└─────┴─────────┘
+ 7       3 2 1 0
+┌─────────┬─┬─┬─┐
+│  5 + k  │r│g│b│
+└─────────┴─┴─┴─┘
 ```
 
-- `t = 000`: `c` indexes a 32-entry palette.
-- `t = 001..111`: direct colour. Green is `t - 1` (0–6), and `c` holds red
-  (0–5) and blue (0–4):
+- **0–39**: a palette entry, of 40 for bytes.
+- **40–255**: direct colour, 6 levels each of red, green and blue. Each level
+  is `2q + h`, with q 0–2 and h its low bit, and the byte is
 
   ```
-  blue = c[3:0] mod 5
-  red  = c[3:0] div 5 + 3·c[4]
+  40 + 8k + 4 h_red + 2 h_green + h_blue,    k = 9 q_red + 3 q_green + q_blue
   ```
 
-  `c[3:0]` runs 0–14, so red × blue = 6 × 5 = 30 of the 32 values of `c`. The
-  codes `01111` and `11111` are unused.
+  so the top five bits are 5 + k, 5–31, and the low three are the h bits.
 
-That is 7 × 6 × 5 = 210 colours, which is every colour the DACs can make.
+That is 6 × 6 × 6 = 216 colours, every colour the DACs can make, with true
+greys: 40 is black, 255 white, and 47, 144, 151 and 248 the greys between.
+`DISPLAY_RGB` in `fructus/display.h` makes a byte from levels.
 
 Palette entries are stored as 8-bit direct-format bytes and go through the
-same decoder as direct pixels. A palette entry with `t = 000` shows black.
+same decoder as direct pixels. A palette entry below 40 shows black.
 
-The palette lives in one `SB_RAM40_4K` (iCE40 LUTs can't be RAM). It is dual
-ported, so the CPU can rewrite entries mid-frame for colour cycling and
-flashing. The read is synchronous, so the direct path is delayed a cycle to
-match:
+The palette lives in one `SB_RAM40_4K` (iCE40 LUTs can't be RAM), 64 of its
+256 words: 0–39 for bytes and 49–63 for [sprites](#sprites), 40–48 unused.
+It is dual ported, so the CPU can rewrite entries mid-frame for colour
+cycling and flashing. The read is synchronous, so the direct path is delayed
+a cycle to match:
 
 ```
-byte ─┬─ EBR[c] ──┐
-      └─ delay ───┴─ select on t==000 ─ decode ─ IO flops ─ pins
+byte ─┬─ EBR[sprite ? 48 + c : byte] ──┐
+      └─ delay ────────────────────────┴─ select on sprite or < 40 ─ decode ─ IO flops ─ pins
 ```
 
 The nine DAC outputs are registered in the IO flops, so the decode logic's
@@ -671,15 +672,12 @@ glitches never reach the pins and all nine switch together.
 
 ### Decode
 
-| | LUT4s | layers |
-|---|---|---|
-| green: `t - 1`, then encode | 3 | 1 |
-| blue: `c[3:0] mod 5`, then encode | 3 | 1 |
-| red: `c[3:0] div 5` | 2 | 1 |
-| red: `+ 3·c[4]`, then encode | 3 | 2 |
-
-The encoding step is free: each output bit is a LUT whatever function it
-computes.
+Each channel is a 2-2-1 ladder, so a level `2q + h` is the weight-1 pin at h
+and the two weight-2 pins a thermometer code of q: 00, 01, 11. **The three
+weight-1 pins are the byte's low three bits, wired straight through**, and
+the six weight-2 pins are a 32-entry table of the top five bits: six
+functions of five inputs, about 15 LUT4s in two layers. Division by 36 and 6
+would be 8-input functions to the same end.
 
 ## DACs
 
@@ -696,46 +694,44 @@ each line in 75 Ω to ground.
 The pins are not binary weighted. The weights are chosen so that **all three
 pins high is exactly full scale (0.7 V)**. As a result:
 
-- No pin pattern overdrives the monitor, whatever the decoder outputs,
-  including for the unused `c` codes.
-- The worst pin current is about 5 mA, within the rated iCE40 drive. A binary
-  ladder for blue 0–4 would need about 12 mA from one pin.
+- No pin pattern overdrives the monitor, whatever the decoder outputs.
+- The worst pin current is about 4.3 mA, within the rated iCE40 drive.
 
 1% resistors. The ratios keep the steps even; the absolute values only set
-full scale.
+full scale. All three channels are the same:
 
 | channel | weights x[2] x[1] x[0] | R2 | R1 | R0 |
 |---|---|---|---|---|
-| green | 3 2 1 | 562 Ω | 845 Ω | 1.69 kΩ |
-| red | 2 2 1 | 698 Ω | 698 Ω | 1.4 kΩ |
-| blue | 2 1 1 | 562 Ω | 1.13 kΩ | 1.13 kΩ |
+| red, green, blue | 2 2 1 | 698 Ω | 698 Ω | 1.4 kΩ |
+
+**The board does not have these yet**: `board/gen-schematic.py` still has the
+7 × 6 × 5 ladders, green 3-2-1 (562 Ω, 845 Ω, 1.69 kΩ) and blue 2-1-1
+(562 Ω, 1.13 kΩ, 1.13 kΩ), which the new pin encodings would drive unevenly.
 
 ### Pin encodings
 
-| level | green `x[2:0]` | red `x[2:0]` | blue `x[2:0]` |
-|---|---|---|---|
-| 0 | 000 | 000 | 000 |
-| 1 | 001 | 001 | 001 |
-| 2 | 010 | 010 | 100 |
-| 3 | 100 | 011 | 101 |
-| 4 | 101 | 110 | 111 |
-| 5 | 110 | 111 | |
-| 6 | 111 | | |
+| level | `x[2:0]` |
+|---|---|
+| 0 | 000 |
+| 1 | 001 |
+| 2 | 010 |
+| 3 | 011 |
+| 4 | 110 |
+| 5 | 111 |
 
 ### Levels into 75 Ω
 
 Computed with the E96 values above.
 
-| level | green | red | blue |
-|---|---|---|---|
-| 0 | 0 | 0 | 0 |
-| 1 | 0.116 V | 0.139 V | 0.173 V |
-| 2 | 0.231 V | 0.280 V | 0.348 V |
-| 3 | 0.348 V | 0.419 V | 0.521 V |
-| 4 | 0.463 V | 0.559 V | 0.694 V |
-| 5 | 0.579 V | 0.698 V | |
-| 6 | 0.695 V | | |
-| worst pin current | 5.3 mA | 4.3 mA | 5.3 mA |
+| level | each channel |
+|---|---|
+| 0 | 0 |
+| 1 | 0.139 V |
+| 2 | 0.280 V |
+| 3 | 0.419 V |
+| 4 | 0.559 V |
+| 5 | 0.698 V |
+| worst pin current | 4.3 mA |
 
 ### No 75 Ω back-termination
 
@@ -965,7 +961,7 @@ cost 1.8 MHz before that.
 | 0x0484 | status | bit 15 vertical blank, bits 9:0 the current line | read, late |
 | 0x0490-0x0496 | `timing_h` | `struct timing`, 4 words, 10 bits each | write only |
 | 0x0498-0x049e | `timing_v` | `struct timing`, 4 words, 10 bits each | write only |
-| 0x04a0 | palette address | 5 bits | read late, and write |
+| 0x04a0 | palette address | 6 bits: 0–39 for bytes, 49–63 for sprites | read late, and write |
 | 0x04a2 | palette data | 8 bits, through the EBR's second port | write |
 | 0x04a4 | pattern address | 10 bits: 16 sprites × 64 words | read late, and write |
 | 0x04a6 | pattern data | 16 bits, through the block RAMs' second ports | write |
@@ -1033,7 +1029,8 @@ Black decodes as 7 and white as 249.
 
 **Addresses 4-7 are blanking** (`{vsync pulse, hsync pulse}`), so **a palette
 entry must not be 4-7**: it would send control codes in the visible area.
-`DISPLAY_RGB` never makes one. Other bytes of 0-31 still show black.
+`DISPLAY_RGB` never makes one. Other bytes of 0-39 still show black. Every
+channel has six levels, so the three lanes share one table of six symbols.
 
 **Driving the pins.** The UP5K has no differential outputs, so each pair is two
 pins with opposite data. They need series resistors on the board, about 270 ohms

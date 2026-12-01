@@ -28,24 +28,22 @@
 // `mem_rdata` the cycle after its read.
 //
 // THE PIXEL PATH.  The generators' outputs for column x arrive LATENCY cycles
-// after it.  A sprite pixel that is not 0 is palette entry 1-15, in front of
-// everything; otherwise the glyph bit picks the foreground colour or the
-// background.  The
-// byte goes to the palette, whose read is registered, and alongside it one
-// cycle to match; a byte whose top three bits are 000 takes the palette entry.
-// The decode to pin encodings is registered once more, so the pins show column
-// x at LATENCY + 2, and hsync, vsync and visible are delayed to the same.  The
-// pins are 0 whenever the delayed visible is not set.
+// after it.  A sprite pixel p that is not 0 is palette entry 48 + p, in front
+// of everything; otherwise the glyph bit picks the foreground colour or the
+// background byte, and a byte below 40 is palette entry 0-39.  The palette's
+// read is registered, and the byte and the choice go alongside it one cycle to
+// match.  So the sprites' entries, 49-63, are reached by no byte.  The decode
+// to pin encodings is registered once more, so the pins show column x at
+// LATENCY + 2, and hsync, vsync and visible are delayed to the same.  The pins
+// are 0 whenever the delayed visible is not set.
 //
-// DECODE, docs/vga.md "8-bit pixel format" and "Pin encodings":
-//
-//     t = byte[7:5], c = byte[4:0]
-//     t = 000                  black (a palette entry that is itself 000...)
-//     c[3:0] = 1111            black (the two unused direct codes)
-//     otherwise   green = t - 1,  red = c[3:0] div 5 + 3·c[4],  blue = c[3:0] mod 5
-//
-// with each level encoded for the weighted ladders, where all three pins high
-// is full scale.
+// DECODE, docs/vga.md "8-bit pixel format" and "Pin encodings": a direct
+// colour is 40 + 8k + {r0, g0, b0}, with each channel's level 2q + its low bit
+// and k = 9 q_red + 3 q_green + q_blue.  So byte[7:3] is 5 + k, and each
+// channel's 2-2-1 ladder takes its weight-1 pin straight from byte[2:0] and
+// its two weight-2 pins from a 32-entry table of byte[7:3], as a thermometer
+// code of q: 00, 01, 11.  A byte below 40 - a palette entry that is itself
+// one - is black.
 // =============================================================================
 
 module video #(
@@ -58,7 +56,7 @@ module video #(
     input  logic [14:0] font,        // the font's address; even for a 16-pixel font
 
     input  logic        pal_we,      // the CPU's palette write port
-    input  logic [4:0]  pal_addr,
+    input  logic [5:0]  pal_addr,
     input  logic [7:0]  pal_data,
 
     input  logic        spr_pat_we,  // the CPU's write ports to the sprites
@@ -152,60 +150,68 @@ module video #(
         .wrap(h_wrap), .target(v_vis ? n + 10'd1 : 10'd0), .active, .pixel(spr_pixel));
 
     // --- sprites, fg/bg, then the palette ------------------------------------------
-    wire [7:0] sel = spr_pixel != 4'd0 ? {4'b0000, spr_pixel}
-                   : fg_on            ? fg_color
-                   :                    bg_pixel;
+    wire       spr_on = spr_pixel != 4'd0;
+    wire [7:0] sel    = fg_on ? fg_color : bg_pixel;
 
     // no_rw_check: a CPU write in the cycle the display reads the same entry
     // gives that one pixel undefined data, as the block RAM does, rather than
-    // spending registers and comparators to make it the old value.
-    (* no_rw_check *) logic [7:0] palette [32];
+    // spending registers and comparators to make it the old value.  64 of the
+    // EBR's 256 words: 0-39 for bytes, 49-63 for sprites, 40-48 unused.
+    (* no_rw_check *) logic [7:0] palette [64];
     logic [7:0] pal_q, sel_q;
+    logic       use_pal;
     always_ff @(posedge clk) begin
         if (pal_we)
             palette[pal_addr] <= pal_data;
-        pal_q <= palette[sel[4:0]];
-        sel_q <= sel;
+        pal_q   <= palette[spr_on ? {2'b11, spr_pixel} : sel[5:0]];
+        sel_q   <= sel;
+        use_pal <= spr_on || sel < 8'd40;
     end
 
-    wire [7:0] px = sel_q[7:5] == 3'b000 ? pal_q : sel_q;
+    wire [7:0] px = use_pal ? pal_q : sel_q;
 
 `ifndef FRUCTUS_HDMI
     // --- decode ----------------------------------------------------------------
-    logic [2:0] g_pins, r_pins, b_pins;
-    logic [1:0] rdiv;                // c[3:0] div 5
-    logic [2:0] bmod;                // c[3:0] mod 5
+    // Each channel is a 2-2-1 ladder: {x[2], x[1]} the weight-2 pins as a
+    // thermometer of q, x[0] the weight-1 pin, the channel's bit of byte[2:0].
+    logic [5:0] hi;                  // {red, green, blue} thermometers
     always @* begin                  // not always_comb: iverilog rejects its part selects
-        case (px[7:5])               // green = t - 1, weights 3 2 1
-            3'd1: g_pins = 3'b000;
-            3'd2: g_pins = 3'b001;
-            3'd3: g_pins = 3'b010;
-            3'd4: g_pins = 3'b100;
-            3'd5: g_pins = 3'b101;
-            3'd6: g_pins = 3'b110;
-            3'd7: g_pins = 3'b111;
-            default: g_pins = 3'b000;
-        endcase
-        rdiv = px[3:0] < 4'd5 ? 2'd0 : px[3:0] < 4'd10 ? 2'd1 : 2'd2;
-        bmod = 3'(px[3:0] - 4'(rdiv) * 4'd5);
-        case (3'(rdiv) + (px[4] ? 3'd3 : 3'd0))  // red, weights 2 2 1
-            3'd0: r_pins = 3'b000;
-            3'd1: r_pins = 3'b001;
-            3'd2: r_pins = 3'b010;
-            3'd3: r_pins = 3'b011;
-            3'd4: r_pins = 3'b110;
-            default: r_pins = 3'b111;
-        endcase
-        case (bmod)                  // blue, weights 2 1 1
-            3'd0: b_pins = 3'b000;
-            3'd1: b_pins = 3'b001;
-            3'd2: b_pins = 3'b100;
-            3'd3: b_pins = 3'b101;
-            default: b_pins = 3'b111;
+        case (px[7:3])               // 5 + 9 q_red + 3 q_green + q_blue
+            5'd5 : hi = 6'b00_00_00;
+            5'd6 : hi = 6'b00_00_01;
+            5'd7 : hi = 6'b00_00_11;
+            5'd8 : hi = 6'b00_01_00;
+            5'd9 : hi = 6'b00_01_01;
+            5'd10: hi = 6'b00_01_11;
+            5'd11: hi = 6'b00_11_00;
+            5'd12: hi = 6'b00_11_01;
+            5'd13: hi = 6'b00_11_11;
+            5'd14: hi = 6'b01_00_00;
+            5'd15: hi = 6'b01_00_01;
+            5'd16: hi = 6'b01_00_11;
+            5'd17: hi = 6'b01_01_00;
+            5'd18: hi = 6'b01_01_01;
+            5'd19: hi = 6'b01_01_11;
+            5'd20: hi = 6'b01_11_00;
+            5'd21: hi = 6'b01_11_01;
+            5'd22: hi = 6'b01_11_11;
+            5'd23: hi = 6'b11_00_00;
+            5'd24: hi = 6'b11_00_01;
+            5'd25: hi = 6'b11_00_11;
+            5'd26: hi = 6'b11_01_00;
+            5'd27: hi = 6'b11_01_01;
+            5'd28: hi = 6'b11_01_11;
+            5'd29: hi = 6'b11_11_00;
+            5'd30: hi = 6'b11_11_01;
+            5'd31: hi = 6'b11_11_11;
+            default: hi = 6'b00_00_00;
         endcase
     end
+    wire [2:0] r_pins = {hi[5:4], px[2]};
+    wire [2:0] g_pins = {hi[3:2], px[1]};
+    wire [2:0] b_pins = {hi[1:0], px[0]};
 
-    wire black = px[7:5] == 3'b000 || px[3:0] == 4'b1111;
+    wire black = px[7:3] < 5'd5;
 `endif
 
     // --- syncs and blanking, delayed to the pixels ----------------------------------

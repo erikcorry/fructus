@@ -49,7 +49,7 @@ const mem = Array.from({ length: WORDS }, () => rand(0x10000));
 // --- the reference ----------------------------------------------------------
 // The mode word's depth codes: bits per pixel, and the value a smaller pixel is
 // ORed into to make its palette index.  111 is spare and runs as 8 bpp.
-const DEPTH = [[1, 0x1c], [1, 0x1e], [2, 0x18], [2, 0x08], [3, 0x10], [4, 0x00], [8, 0], [8, 0]];
+const DEPTH = [[1, 0x1c], [1, 0x1e], [2, 0x18], [2, 0x20], [3, 0x10], [4, 0x00], [8, 0], [8, 0]];
 
 const expected = (ptr, code, width) => {
   const [bpp, base] = DEPTH[code];

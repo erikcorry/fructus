@@ -244,11 +244,11 @@ wait3:  add  r3, r3, #-1
         st   r0, [r1, #0x26]
         ld   r3, [r1, #0x24]       ; 1: wrapped at 1024
         st   r3, [r4, #46]
-        mov  r0, #30
-        st   r0, [r1, #0x20]       ; the palette's address, 30
-        st8  r0, [r1, #0x22]       ; and two entries, by st8: 30, 31
+        mov  r0, #62
+        st   r0, [r1, #0x20]       ; the palette's address, 62
+        st8  r0, [r1, #0x22]       ; and two entries, by st8: 62, 63
         st8  r0, [r1, #0x22]
-        ld   r3, [r1, #0x20]       ; 0: wrapped at 32
+        ld   r3, [r1, #0x20]       ; 0: wrapped at 64
         st   r3, [r4, #48]
         mov  r0, #5
         st   r0, [r1, #0x28]       ; the attributes' address, 5

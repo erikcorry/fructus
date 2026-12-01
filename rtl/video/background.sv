@@ -10,13 +10,13 @@
 // for the fg/bg mux: an 8 bpp pixel is its byte, and a smaller one is a palette
 // index, the pixel ORed into a fixed value per code -
 //
-//     code  bpp  index   entries
-//     000    1   1110p   28-29
-//     001    1   1111p   30-31
-//     010    2   110pp   24-27
-//     011    2   010pp    8-11
-//     100    3   10ppp   16-23    even widths only
-//     101    4   0pppp    0-15
+//     code  bpp  index    entries
+//     000    1   01110p   28-29
+//     001    1   01111p   30-31
+//     010    2   0110pp   24-27
+//     011    2   1000pp   32-35
+//     100    3   010ppp   16-23    even widths only
+//     101    4   00pppp    0-15
 //     110    8   the byte itself
 //     111        spare; runs as 8 bpp
 //
@@ -67,19 +67,19 @@ module background #(
 
     // --- the line's mode, latched at line_start ---------------------------------
     logic [3:0] bpp;
-    logic [4:0] base;                // ORed into a palette index
+    logic [5:0] base;                // ORed into a palette index
     always @* case (word[10:8])      // not always_comb: iverilog rejects its part select
-        3'b000:  begin bpp = 4'd1; base = 5'b11100; end
-        3'b001:  begin bpp = 4'd1; base = 5'b11110; end
-        3'b010:  begin bpp = 4'd2; base = 5'b11000; end
-        3'b011:  begin bpp = 4'd2; base = 5'b01000; end
-        3'b100:  begin bpp = 4'd3; base = 5'b10000; end
-        3'b101:  begin bpp = 4'd4; base = 5'b00000; end
-        default: begin bpp = 4'd8; base = 5'b00000; end
+        3'b000:  begin bpp = 4'd1; base = 6'b011100; end
+        3'b001:  begin bpp = 4'd1; base = 6'b011110; end
+        3'b010:  begin bpp = 4'd2; base = 6'b011000; end
+        3'b011:  begin bpp = 4'd2; base = 6'b100000; end
+        3'b100:  begin bpp = 4'd3; base = 6'b010000; end
+        3'b101:  begin bpp = 4'd4; base = 6'b000000; end
+        default: begin bpp = 4'd8; base = 6'b000000; end
     endcase
 
     logic [3:0] bpp_q;
-    logic [4:0] base_q;
+    logic [5:0] base_q;
     logic [2:0] wmax;                // width - 1; width 8 wraps to 7
 
     wire [4:0] full = bpp_q == 4'd3 ? 5'd15 : 5'd16;
@@ -163,7 +163,7 @@ module background #(
                     : bpp_q == 4'd2 ? 5'b00011
                     : bpp_q == 4'd3 ? 5'b00111
                     :                  5'b01111;
-    wire [7:0] fmt  = bpp_q == 4'd8 ? sr[7:0] : {3'b000, base_q | sr[4:0] & mask};
+    wire [7:0] fmt  = bpp_q == 4'd8 ? sr[7:0] : {2'b00, base_q | {1'b0, sr[4:0] & mask}};
 
     logic [8 * D - 1:0] pipe;
     always_ff @(posedge clk)

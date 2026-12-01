@@ -11,10 +11,10 @@
 /* Eight bands of 60 lines, each a direct colour, at 8 bpp and width 8: one
    80-byte line per band at 0x8000 + 0x80 k.  */
 static const uint8_t band[8] = {
-  DISPLAY_RGB (5, 0, 0), DISPLAY_RGB (0, 6, 0), DISPLAY_RGB (0, 0, 4), DISPLAY_RGB (5, 6, 0),
-  DISPLAY_RGB (0, 6, 4), DISPLAY_RGB (5, 0, 4), DISPLAY_RGB (5, 6, 4), DISPLAY_RGB (2, 3, 2),
+  DISPLAY_RGB (5, 0, 0), DISPLAY_RGB (0, 5, 0), DISPLAY_RGB (0, 0, 5), DISPLAY_RGB (5, 5, 0),
+  DISPLAY_RGB (0, 5, 5), DISPLAY_RGB (5, 0, 5), DISPLAY_RGB (5, 5, 5), DISPLAY_RGB (2, 3, 1),
 };
-static const uint8_t colours[3] = { DISPLAY_RGB (5, 6, 4), 0, 0 };
+static const uint8_t colours[3] = { DISPLAY_RGB (5, 5, 5), 0, 0 };
 static const uint16_t square[63] = {
   /* rows 0-20, the first 8 pixels of each in colour 1 */
   0x5555, 0, 0, 0x5555, 0, 0, 0x5555, 0, 0, 0x5555, 0, 0, 0x5555, 0, 0, 0x5555, 0, 0,
@@ -25,7 +25,7 @@ static const uint16_t square[63] = {
 
 int main (void)
 {
-  display_set_palette (1, colours, 1);
+  display_set_palette (DISPLAY_SPRITE_COLOUR (1), colours, 1);
   display_set_pattern (2, square);
   display_set_sprite (0, 100, 100, 2, 0, 1, 0, 0);
 

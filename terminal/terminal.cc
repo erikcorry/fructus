@@ -22,12 +22,13 @@ constexpr Rows ALL_ROWS = ((Rows) 1 << ROWS) - 1;
 // --- colours ------------------------------------------------------------------
 
 // The display's 8-bit pixel format, as fructus/display.h's DISPLAY_RGB and
-// DISPLAY_RGB888 make it: red 0-5, green 0-6, blue 0-4, or 0-255 each.
+// DISPLAY_RGB888 make it: red, green and blue 0-5, or 0-255 each.
 constexpr uint8_t rgb(unsigned r, unsigned g, unsigned b) {
-  return (uint8_t) ((g + 1) << 5 | (((21 * r + 1) >> 2) + b));
+  return (uint8_t) (40 + 72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1)
+                    + 4 * (r & 1) + 2 * (g & 1) + (b & 1));
 }
 constexpr uint8_t rgb888(unsigned r, unsigned g, unsigned b) {
-  return rgb((r * 6) >> 8, (g * 7) >> 8, (b * 5) >> 8);
+  return rgb((r + 25) / 51, (g + 25) / 51, (b + 25) / 51);
 }
 
 // The 16 colours are the Linux console's, the VGA's: 170 for the first 8,
@@ -49,9 +50,10 @@ struct Pen {
   uint8_t flags;
 };
 
-// xterm's 6x6x6 cube, 16-231, and its 24 greys, 232-255.
-constexpr uint8_t level(unsigned c) { return c ? 55 + 40 * c : 0; }
-
+// xterm's 6x6x6 cube, 16-231, is the display's, a level for each of xterm's:
+// 0, 95, 135, 175, 215 and 255 show as 0, 51, ... 255, darker at the bottom but
+// all 216 distinct, where the nearest levels would merge 215 and 255.  Its 24
+// greys, 232-255, take the nearest of the display's six.
 uint8_t colour(uint16_t c, bool bold, uint8_t otherwise) {
   if (c == DEFAULT) return otherwise;
   if (c & DIRECT) return (uint8_t) c;
@@ -62,7 +64,7 @@ uint8_t colour(uint16_t c, bool bold, uint8_t otherwise) {
     return rgb888(v, v, v);
   }
   c -= 16;
-  return rgb888(level(c / 36), level(c / 6 % 6), level(c % 6));
+  return rgb(c / 36, c / 6 % 6, c % 6);
 }
 
 // --- what is not one cell -----------------------------------------------------

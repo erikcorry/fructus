@@ -60,8 +60,8 @@ check('the program halted', why === 'halted', why);
 check('the program\'s own checks', m.R[0] === 0, `check ${m.R[0]} failed`);
 
 // The bands as the program drew them: tests/display.c's DISPLAY_RGB values.
-const rgb = (r, g, b) => (g + 1) << 5 | Math.floor(r / 3) << 4 | (r % 3) * 5 + b;
-const BANDS = [[5, 0, 0], [0, 6, 0], [0, 0, 4], [5, 6, 0], [0, 6, 4], [5, 0, 4], [5, 6, 4], [2, 3, 2]];
+const rgb = (r, g, b) => 40 + 72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1) + 4 * (r & 1) + 2 * (g & 1) + (b & 1);
+const BANDS = [[5, 0, 0], [0, 5, 0], [0, 0, 5], [5, 5, 0], [0, 5, 5], [5, 0, 5], [5, 5, 5], [2, 3, 1]];
 for (let k = 0; k < 8; k++)
   check(`band ${k} in A`, A[0x80 * k] === rgb(...BANDS[k]) && A[0x80 * k + 79] === rgb(...BANDS[k]));
 check('WRITETHRU did not store to the processor\'s memory', m.mem[0x8000] === image[0x8000],
@@ -89,7 +89,7 @@ const f = frames.find((p) => p.buffer === 'A');
 check('a frame of A was drawn', f, `${frames.map((p) => p.buffer)}`);
 if (!f) { console.log('display-check: no frame of A'); process.exit(1); }
 const at = (x, y) => Array.from(f.rgb.subarray((y * f.width + x) * 3, (y * f.width + x) * 3 + 3));
-const want = ([r, g, b]) => [Math.round(r * 255 / 5), Math.round(g * 255 / 6), Math.round(b * 255 / 4)];
+const want = (l) => l.map((v) => v * 51);
 check('the frame is 640x480', f.width === 640 && f.height === 480, `${f.width}x${f.height}`);
 for (let k = 0; k < 8; k++)
   for (const [x, y] of [[0, 60 * k], [639, 60 * k + 59], [320, 60 * k + 30]])

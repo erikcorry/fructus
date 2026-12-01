@@ -333,7 +333,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     logic [3:0][9:0] v_len = {10'd480, 10'd33, 10'd2,  10'd10};
     // The arrays' addresses, each incremented by a write to its data register
     // and wrapping at its array's size.
-    logic [4:0] pal_i; logic [9:0] pat_i; logic [5:0] attr_i;
+    logic [5:0] pal_i; logic [9:0] pat_i; logic [5:0] attr_i;
     // The font's address: 0x6000, the 4 KB below the line tables, until
     // software says otherwise - room for 256 glyphs of 16 rows.  Its bit 15 is
     // ignored, like every pointer's.
@@ -361,10 +361,10 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             late_m <= wword_w[3] || wword_w[1:0] == 2'd2;
         end
         if (addr_w[7:0] == 8'h82) font <= wword_w[14:0];
-        if (addr_w[7:0] == 8'ha0) pal_i  <= wword_w[4:0];
+        if (addr_w[7:0] == 8'ha0) pal_i  <= wword_w[5:0];
         if (addr_w[7:0] == 8'ha4) pat_i  <= wword_w[9:0];
         if (addr_w[7:0] == 8'ha8) attr_i <= wword_w[5:0];
-        if (pal_we)  pal_i  <= pal_i  + 5'd1;
+        if (pal_we)  pal_i  <= pal_i  + 6'd1;
         if (pat_we)  pat_i  <= pat_i  + 10'd1;
         if (attr_we) attr_i <= attr_i + 6'd1;
     end
@@ -519,7 +519,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                    || dev_hit);
     assign io_word = !ra[7] ? cpu_word
                  : !ra[5] ? status : ra[3] ? {10'd0, attr_i}
-                 : ra[2] ? {6'd0, pat_i} : {11'd0, pal_i};
+                 : ra[2] ? {6'd0, pat_i} : {10'd0, pal_i};
 `elsif FRUCTUS_USB
     // The USB port's are the four bytes at B_DATA, the UART's with bit 4
     // set, so bit 4 picks between the two.
@@ -538,7 +538,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                    || dev_hit);
     assign io_word = !ra[7] ? cpu_word
                  : !ra[5] ? status : ra[3] ? {10'd0, attr_i}
-                 : ra[2] ? {6'd0, pat_i} : {11'd0, pal_i};
+                 : ra[2] ? {6'd0, pat_i} : {10'd0, pal_i};
 `elsif FRUCTUS_UART
     // The UART's two words are the four bytes at U_DATA, and bit 7 of the
     // address - 0 there, 1 for the GPU's - and bit 1 choose the word, so only
@@ -549,12 +549,12 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                    || ra[15:2] == U_DATA[15:2]);
     assign io_word = !ra[7] ? (ra[1] ? u_status : {8'd0, u_byte})
                  : !ra[5] ? status : ra[3] ? {10'd0, attr_i}
-                 : ra[2] ? {6'd0, pat_i} : {11'd0, pal_i};
+                 : ra[2] ? {6'd0, pat_i} : {10'd0, pal_i};
 `else
     assign io_q    = (ra[15:7] == 9'h009 && (ra[6:1] == 6'h02 || ra[6:1] == 6'h10
                                          || ra[6:1] == 6'h12 || ra[6:1] == 6'h14));
     assign io_word = !ra[5] ? status : ra[3] ? {10'd0, attr_i}
-                 : ra[2] ? {6'd0, pat_i} : {11'd0, pal_i};
+                 : ra[2] ? {6'd0, pat_i} : {10'd0, pal_i};
 `endif
     video vid (.clk, .h_len, .v_len, .font,
                .pal_we, .pal_addr(pal_i), .pal_data(wword_w[7:0]),

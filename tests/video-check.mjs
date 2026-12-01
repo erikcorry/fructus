@@ -67,7 +67,7 @@ for (let n = 0; n < LINES; n++) {
   // The tables are the top 4 KB of the buffer, the text generator's lowest.
   mem[0x3c00 + n] = t.bg; mem[0x3e00 + n] = t.mode; mem[0x3800 + n] = t.ch; mem[0x3a00 + n] = t.co;
 }
-const palette = Array.from({ length: 32 }, () => rand(256));
+const palette = Array.from({ length: 64 }, () => rand(256));
 
 // Sixteen sprite patterns of 64 words, eight 2-bit pixels to a word, about
 // half the pixels transparent.
@@ -184,7 +184,7 @@ module tb;
     reg  [3:0][9:0] h_len;
     reg  [3:0][9:0] v_len;
     reg         pal_we = 0;
-    reg  [4:0]  pal_addr;
+    reg  [5:0]  pal_addr;
     reg  [7:0]  pal_data;
     reg         spr_pat_we = 0, spr_attr_we = 0;
     reg  [9:0]  spr_pat_addr;
@@ -199,7 +199,7 @@ module tb;
     wire        vblank;
 
     reg [15:0] mem [0:${WORDS - 1}];
-    reg [7:0]  pal [0:31];
+    reg [7:0]  pal [0:63];
     reg [15:0] pat [0:1023];
 
     integer f, i, falls = 0;
@@ -252,7 +252,7 @@ ${eventWords(set).map((e) => `            if (dut.n == ${e.line} && kc == ${e.k}
         $readmemh("${dir}/pat.hex", pat);
 ${set.flatMap(attrWords).map((w, i) => `        attr[${i}] = 16'h${hex(w, 4)};`).join('\n')}
         f = $fopen("${dir}/out.txt", "w");
-        for (i = 0; i < 32; i = i + 1) begin
+        for (i = 0; i < 64; i = i + 1) begin
             @(negedge clk);
             pal_we = 1; pal_addr = i; pal_data = pal[i];
         end

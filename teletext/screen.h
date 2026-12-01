@@ -29,7 +29,7 @@
 //
 // FLASHING IS DRAWN, not a palette trick: a flashing cell shows its
 // background in the off phase, and any foreground can flash against any
-// background, 56 pairs, where the palette has 32 entries.  So the page is
+// background, 56 pairs, where the palette has 40 entries for bytes.  So the page is
 // drawn again when the phase changes; draw_page says whether it needs to.
 #ifndef TELETEXT_SCREEN_H
 #define TELETEXT_SCREEN_H

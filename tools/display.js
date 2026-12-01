@@ -19,14 +19,15 @@
 //
 //     word(i)     the frame buffer's 16-bit word i, 0 .. 0x3fff
 //     font        the font register; its bit 15 is ignored
-//     palette     32 bytes in the 8-bit pixel format
+//     palette     64 bytes in the 8-bit pixel format: 0-39 for pixel bytes,
+//                 48 + c for sprite colour c
 //     sprites     for line n: sprites(n), sixteen of { x, y, dh, p, c }, as
 //                 decodeSprites() makes them; or null for none
 //     patterns    1024 words, sixteen patterns of 64
 // =============================================================================
 
 // Background depth codes: bits per pixel and the palette prefix they OR into.
-export const DEPTH = [[1, 0x1c], [1, 0x1e], [2, 0x18], [2, 0x08], [3, 0x10], [4, 0x00], [8, 0], [8, 0]];
+export const DEPTH = [[1, 0x1c], [1, 0x1e], [2, 0x18], [2, 0x20], [3, 0x10], [4, 0x00], [8, 0], [8, 0]];
 
 const byteOf = (st, a) => (st.word((a & 0x7fff) >> 1) >> ((a & 1) * 8)) & 0xff;
 
@@ -75,8 +76,8 @@ export const decodeSprites = (attrs) => Array.from({ length: 16 }, (_, s) => {
            c: [w2 & 15, (w2 >> 4) & 15, (w2 >> 8) & 15] };
 });
 
-// The sprites' palette index at (x, n): the lowest-numbered sprite with a
-// colour that is not 0 there, or 0.  Positions wrap round the 1024-pixel line
+// The sprite colour at (x, n), 1-15 for palette entry 48 + c: the
+// lowest-numbered sprite with a colour that is not 0 there, or 0.  Positions wrap round the 1024-pixel line
 // buffer.  docs/vga.md, "Sprites".
 export const spritePixel = (st, set, n, x) => {
   for (const a of set) {
@@ -95,34 +96,34 @@ export const spritePixel = (st, set, n, x) => {
 // the palette: sprite, then glyph, then background.
 export const pixel = (st, t, set, n, x) => {
   const cp = set ? spritePixel(st, set, n, x) : 0;
-  let sel = cp;
-  if (!cp) { const fg = fgPixel(st, t, x); sel = fg.on ? fg.color : bgPixel(st, t, x); }
-  return sel >> 5 ? sel : st.palette[sel & 31];
+  if (cp) return st.palette[48 | cp];
+  const fg = fgPixel(st, t, x), sel = fg.on ? fg.color : bgPixel(st, t, x);
+  return sel < 40 ? st.palette[sel] : sel;
 };
 
-// A pixel byte's red (0-5), green (0-6) and blue (0-4) levels, or null for the
-// codes that show black: a palette entry with t = 000, and c[3:0] = 1111.
+// A pixel byte's red, green and blue levels, 0-5 each, or null for 0-39,
+// which show black: 40 + 8k + {r0, g0, b0}, k = 9 q_red + 3 q_green + q_blue,
+// each level 2q + its low bit.
 export const levels = (px) => {
-  const top = px >> 5, c = px & 15;
-  if (top === 0 || c === 15) return null;
-  return [Math.floor(c / 5) + 3 * ((px >> 4) & 1), top - 1, c % 5];
+  if (px < 40) return null;
+  const k = (px >> 3) - 5;
+  return [2 * Math.floor(k / 9) + (px >> 2 & 1), 2 * (Math.floor(k / 3) % 3) + (px >> 1 & 1),
+          2 * (k % 3) + (px & 1)];
 };
 
 // The nine DAC pins, red [8:6], green [5:3], blue [2:0], as the RTL drives
-// them.  docs/vga.md, "Pin encodings".
-const G = [0b000, 0b001, 0b010, 0b100, 0b101, 0b110, 0b111];
-const R = [0b000, 0b001, 0b010, 0b011, 0b110, 0b111];
-const B = [0b000, 0b001, 0b100, 0b101, 0b111];
+// them: each a 2-2-1 ladder.  docs/vga.md, "Pin encodings".
+const L = [0b000, 0b001, 0b010, 0b011, 0b110, 0b111];
 export const pins = (px) => {
   const l = levels(px);
-  return l ? R[l[0]] << 6 | G[l[1]] << 3 | B[l[2]] : 0;
+  return l ? L[l[0]] << 6 | L[l[1]] << 3 | L[l[2]] : 0;
 };
 
 // The DAC levels are evenly spaced up to 0.7 V, which a monitor shows as an
 // sRGB code in proportion.
 const RGB = Array.from({ length: 256 }, (_, px) => {
   const l = levels(px);
-  return l ? [Math.round(l[0] * 255 / 5), Math.round(l[1] * 255 / 6), Math.round(l[2] * 255 / 4)] : [0, 0, 0];
+  return l ? l.map((v) => v * 51) : [0, 0, 0];
 });
 
 // A whole frame, `width` x `height`, as packed RGB bytes, from the first

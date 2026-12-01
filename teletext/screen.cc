@@ -34,8 +34,8 @@ constexpr uint8_t BLOCK_ROW[3][BANDS] = {
 };
 
 constexpr uint8_t COLOURS_RGB[8] = {
-  DISPLAY_RGB(0, 0, 0), DISPLAY_RGB(5, 0, 0), DISPLAY_RGB(0, 6, 0), DISPLAY_RGB(5, 6, 0),
-  DISPLAY_RGB(0, 0, 4), DISPLAY_RGB(5, 0, 4), DISPLAY_RGB(0, 6, 4), DISPLAY_RGB(5, 6, 4),
+  DISPLAY_RGB(0, 0, 0), DISPLAY_RGB(5, 0, 0), DISPLAY_RGB(0, 5, 0), DISPLAY_RGB(5, 5, 0),
+  DISPLAY_RGB(0, 0, 5), DISPLAY_RGB(5, 0, 5), DISPLAY_RGB(0, 5, 5), DISPLAY_RGB(5, 5, 5),
 };
 
 uint16_t *line_mode(int line) { return DISPLAY_LINEMODE + line; }

@@ -6,8 +6,9 @@
 //
 // Sixteen 24×21 sprites at 2 bits per pixel, in the manner of the VIC-II but
 // twice as many and at full horizontal resolution.  Pixel value 0 is
-// transparent and 1-3 take the sprite's three colours, each a palette entry
-// 1-15 (a colour of 0 is transparent too).  Sprite 0 is in front of sprite 1
+// transparent and 1-3 take the sprite's three colours, each 1-15 for palette
+// entry 48 + c, which no pixel byte can reach (a colour of 0 is transparent
+// too).  Sprite 0 is in front of sprite 1
 // and so on, and all of them are in front of text and background; sprite 0 is
 // the mouse pointer.  A sprite may be doubled vertically, which costs no time;
 // there is no horizontal doubling, which would double the writes and leave no

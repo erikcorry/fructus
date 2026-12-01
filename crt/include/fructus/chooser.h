@@ -27,9 +27,9 @@
    layout.
 
    COLOURS are bytes in the 8-bit pixel format, docs/vga.md, as DISPLAY_RGB
-   makes them: 0x20 and up.  An icon is shown at 8 bpp, where 0x00 - 0x1f
-   would be palette lookups, and a look's colours go into the palette, where
-   0x00 - 0x1f shows black and 4 - 7 is blanking on HDMI.  */
+   makes them: 40 and up.  An icon is shown at 8 bpp, where 0 - 39 would be
+   palette lookups, and a look's colours go into the palette, where 0 - 39
+   shows black and 4 - 7 is blanking on HDMI.  */
 #ifndef _FRUCTUS_CHOOSER_H
 #define _FRUCTUS_CHOOSER_H
 

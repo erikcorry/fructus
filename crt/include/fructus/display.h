@@ -99,7 +99,7 @@ extern volatile struct display_registers __display;
 #define DISPLAY_1BPP_28    (0 << 8)    /* 1 bit per pixel, palette 28-29 */
 #define DISPLAY_1BPP_30    (1 << 8)    /*                  palette 30-31 */
 #define DISPLAY_2BPP_24    (2 << 8)    /* 2 bits, palette 24-27 */
-#define DISPLAY_2BPP_8     (3 << 8)    /*         palette 8-11 */
+#define DISPLAY_2BPP_32    (3 << 8)    /*         palette 32-35 */
 #define DISPLAY_3BPP       (4 << 8)    /* 3 bits, palette 16-23; even widths only */
 #define DISPLAY_4BPP       (5 << 8)    /* 4 bits, palette 0-15 */
 #define DISPLAY_8BPP       (6 << 8)    /* the byte itself, see DISPLAY_RGB */
@@ -108,38 +108,42 @@ extern volatile struct display_registers __display;
 #define DISPLAY_NARROW_FONT 0x8000     /* 128 cells of 5 pixels, a byte's low five bits */
 #define DISPLAY_NO_TEXT    0xc000      /* background only */
 
-/* A colour in the 8-bit pixel format: red 0-5, green 0-6, blue 0-4.  A byte
-   0-31 is a palette entry instead.  A constant expression, for tables, and
-   each argument is evaluated once.
+/* A colour in the 8-bit pixel format: red, green and blue 0-5 each, so
+   0, 0, 0 is 40 and 5, 5, 5 is 255.  A byte 0-39 is a palette entry
+   instead.  A constant expression, for tables.  The C++ function evaluates
+   each argument once, the C macro twice.
 
-   The byte is t:c, green + 1 in t.  c[3:0] is red and blue in base 5, red
-   0-2; red 3-5 sets c[4] and puts red - 3 there, so c is 5 red + blue, plus 1
-   from red 3 on, skipping c = 15.  (21 red + 1) >> 2 is 5 red + (red >= 3)
-   for every red 0-5, 0 5 10 16 21 26, with red used once and no division or
-   branch.  */
+   Each level is 2q + h, q 0-2 and h 0-1.  The byte is 40 + 8k + the three
+   h, red's at 4, green's 2 and blue's 1, with k = 9 q_red + 3 q_green +
+   q_blue: so 72 per q of red, 24 of green and 8 of blue.  */
 #ifdef __cplusplus
 constexpr uint8_t DISPLAY_RGB (unsigned r, unsigned g, unsigned b)
 {
-  return (uint8_t)((g + 1) << 5 | (((21 * r + 1) >> 2) + b));
+  return (uint8_t)(40 + 72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1)
+                   + 4 * (r & 1) + 2 * (g & 1) + (b & 1));
 }
 #else
 #define DISPLAY_RGB(r, g, b) \
-  ((uint8_t)(((g) + 1) << 5 | (((21 * (r) + 1) >> 2) + (b))))
+  ((uint8_t)(40 + 72 * ((r) >> 1) + 24 * ((g) >> 1) + 8 * ((b) >> 1) \
+             + 4 * ((r) & 1) + 2 * ((g) & 1) + ((b) & 1)))
 #endif
 
-/* The nearest colour to red, green and blue of 0-255 each.  A channel with
-   levels 0-L takes (v (L + 1)) >> 8: L + 1 equal ranges of v, so 0 is level
-   0, 255 is L, and the steps between are even.  A constant expression, each
-   argument evaluated once.  */
+/* The nearest colour to red, green and blue of 0-255 each.  The levels show
+   as 0, 51, 102, 153, 204 and 255, so a channel takes (v + 25) / 51, the
+   nearest: 85 is level 2 and 170 level 3.  A constant expression; as
+   DISPLAY_RGB, the C macro evaluates each argument twice.  */
 #ifdef __cplusplus
 constexpr uint8_t DISPLAY_RGB888 (unsigned r, unsigned g, unsigned b)
 {
-  return DISPLAY_RGB ((r * 6) >> 8, (g * 7) >> 8, (b * 5) >> 8);
+  return DISPLAY_RGB ((r + 25) / 51, (g + 25) / 51, (b + 25) / 51);
 }
 #else
 #define DISPLAY_RGB888(r, g, b) \
-  DISPLAY_RGB (((r) * 6) >> 8, ((g) * 7) >> 8, ((b) * 5) >> 8)
+  DISPLAY_RGB (((r) + 25) / 51, ((g) + 25) / 51, ((b) + 25) / 51)
 #endif
+
+/* The palette entry of sprite colour c, 1-15: see display_set_sprite.  */
+#define DISPLAY_SPRITE_COLOUR(c) (48 + (c))
 
 /* The line being drawn, 0-479 from the top, or -1 in the vertical blank.
 
@@ -173,14 +177,14 @@ static inline void display_sync (void)
 }
 
 /* Set palette entries first to first + n - 1 from bytes[0 .. n - 1].
-   first is 0-31, and the entries wrap from 31 to 0, so n of 32 sets the
-   whole palette.  Each byte is a colour in the 8-bit pixel format, as
-   DISPLAY_RGB makes from levels or DISPLAY_RGB888 from 0-255; a byte of 0-31
-   there shows black, but must not be 4-7, which on HDMI is blanking.  The
-   entries are used by sprite colours (1-15) and by
-   background pixels of fewer than 8 bits: 4 bpp 0-15, 2 bpp 8-11 or 24-27,
-   3 bpp 16-23, 1 bpp 28-29 or 30-31.  A foreground or 8 bpp byte of 0-31 is
-   an entry too.
+   first is 0-63, and the entries wrap from 63 to 0.  Each byte is a colour
+   in the 8-bit pixel format, as DISPLAY_RGB makes from levels or
+   DISPLAY_RGB888 from 0-255; a byte of 0-39 there shows black, but must not
+   be 4-7, which on HDMI is blanking.  Entries 0-39 are used by background
+   pixels of fewer than 8 bits: 4 bpp 0-15, 3 bpp 16-23, 2 bpp 24-27 or
+   32-35, 1 bpp 28-29 or 30-31; and a foreground or 8 bpp byte of 0-39 is
+   an entry too.  Entries 49-63 are the sprite colours 1-15,
+   DISPLAY_SPRITE_COLOUR (c), which no byte reaches; 36-48 are unused.
 
    The display reads the palette as it draws, so a change made mid-frame
    shows from that point down: call display_vblank first for a clean one.  */
@@ -195,8 +199,9 @@ static inline void display_set_palette (unsigned first, const uint8_t *bytes, un
    y -42 to 981, so it can slide off any edge; the visible screen is 0-639
    by 0-479.  pattern is 0-15, see display_set_pattern.  tall, 0 or 1,
    doubles its height to 42 lines.  Pixel value 0 is always transparent;
-   c1, c2 and c3 are the colours of pixel values 1, 2 and 3: palette entries
-   1-15, or 0 to make that value transparent too.
+   c1, c2 and c3 are the colours of pixel values 1, 2 and 3: 1-15 for
+   palette entry DISPLAY_SPRITE_COLOUR (c), 49-63, or 0 to make that value
+   transparent too.
 
    A sprite is read a line ahead, so moving it mid-frame can split it
    between its old place and its new: call display_vblank first.  */
