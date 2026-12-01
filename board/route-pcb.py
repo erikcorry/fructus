@@ -288,11 +288,53 @@ def stitch(board):
     return len(added) - len(loose)
 
 
+def tees(board):
+    """Splits a track where another of its net ends on its middle, on its
+    centre line: KiCad counts that a connection but the end as dangling,
+    its check wanting ends to meet.  How many it split."""
+    n = 0
+    again = True
+    while again:
+        again = False
+        tracks = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
+        for t in tracks:
+            for p in (t.GetStart(), t.GetEnd()):
+                for u in tracks:
+                    if u is t or u.GetNetCode() != t.GetNetCode() or u.GetLayer() != t.GetLayer():
+                        continue
+                    a, b = u.GetStart(), u.GetEnd()
+                    if min((p - a).EuclideanNorm(), (p - b).EuclideanNorm()) < pcbnew.FromMM(0.001):
+                        continue
+                    d = b - a
+                    length = d.EuclideanNorm()
+                    if not length:
+                        continue
+                    along = ((p.x - a.x) * d.x + (p.y - a.y) * d.y) / length
+                    off = abs((p.x - a.x) * d.y - (p.y - a.y) * d.x) / length
+                    if 0 < along < length and off < pcbnew.FromMM(0.001):
+                        locked = u.IsLocked()
+                        split(board, u, a, along)
+                        for w in board.GetTracks():  # the new piece keeps u's lock
+                            if w.Type() == pcbnew.PCB_TRACE_T and w.GetStart() == u.GetEnd() and w.GetEnd() == b:
+                                w.SetLocked(locked)
+                        n += 1
+                        again = True
+                        break
+                if again:
+                    break
+            if again:
+                break
+    return n
+
+
 def prune(board):
-    """Takes out what gen-pcb.py laid (locked) that the route left hanging:
-    an escape via the router didn't use, the pin reached another way, and
-    its stub.  A via is hanging with track on one layer only, a track with
-    an end that touches nothing of its net.  What it took out."""
+    """Takes out what hangs after the route: an escape via gen-pcb.py laid
+    that the router didn't use, the pin reached another way, and a stub the
+    router left.  A via is hanging with track on one layer only (a track
+    passing over it counts), a track with an end that touches nothing of its
+    net.  Nets with a zone are left alone: the fill joins their vias and
+    track ends.  What it took out."""
+    tees(board)
     gone = []
     zoned = {z.GetNetCode() for z in board.Zones()}  # a plane joins those vias
     while True:
@@ -312,13 +354,11 @@ def prune(board):
 
         dead = []
         for t in items:
-            if not t.IsLocked():
+            if t.GetNetCode() in zoned:
                 continue
             if t.Type() == pcbnew.PCB_VIA_T:
-                if t.GetNetCode() in zoned:
-                    continue
                 layers = {u.GetLayer() for u in items if u.Type() != pcbnew.PCB_VIA_T
-                          and u.GetNetCode() == t.GetNetCode() and t.HitTest(u.GetStart()) | t.HitTest(u.GetEnd())}
+                          and u.GetNetCode() == t.GetNetCode() and u.HitTest(t.GetPosition(), 0)}
                 if len(layers) < 2 and not any(q.GetNetCode() == t.GetNetCode() and q.HitTest(t.GetPosition())
                                                for q in pads):
                     dead.append(t)
@@ -395,6 +435,9 @@ def main():
     unbalanced = balance(board)
     if unbalanced:
         print('tombstone risks left:', ' '.join(unbalanced))
+    pruned = prune(board)  # what the balancing's splits left hanging
+    if pruned:
+        print('taken out after balancing:', ', '.join(pruned))
     print('ground stitching vias:', stitch(board))
     pcbnew.SaveBoard(pcb, board)
 

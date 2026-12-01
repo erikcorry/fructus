@@ -396,29 +396,15 @@ c.r('10k', '+3V3', 'EEDATA', dnp=True)
 
 x += W
 c = Column(x, 20, 'VGA')
-# The DAC's odd values, each as two basic parts: 698 is 680 + 22, 1.4k is
-# 1.2k + 200, 1.69k is 1k + 680 (series); 845 is 1k || 5.6k, 1.13k is
-# 1.2k || 20k (parallel); 562 is a single 560.  All within 0.6%.
-def dac(pin, net, v):
-    series = {'698': ('680', '22'), '1.4k': ('1.2k', '200'), '1.69k': ('1k', '680')}
-    parallel = {'845': ('1k', '5.6k'), '1.13k': ('1.2k', '20k')}
-    if v in series:
-        a, b = series[v]
-        c.r(a, pin, f'{pin.upper()}_M')
-        c.r(b, f'{pin.upper()}_M', net)
-    elif v in parallel:
-        for r in parallel[v]:
-            c.r(r, pin, net)
-    else:
-        c.r(v, pin, net)
-
-
-for n, v in [('red2', '698'), ('red1', '698'), ('red0', '1.4k')]:
-    dac(n, 'VGA_R', v)
-for n, v in [('green2', '560'), ('green1', '845'), ('green0', '1.69k')]:
-    dac(n, 'VGA_G', v)
-for n, v in [('blue2', '560'), ('blue1', '1.13k'), ('blue0', '1.13k')]:
-    dac(n, 'VGA_B', v)
+# The DAC, docs/vga.md: every channel 6 levels, its pins weighted 2 2 1:
+# 680, 680 and 1.36k, the last two 680s in series, so the ratio is exactly
+# 2 and the steps even.  All three high is 0.713 V into 75 ohms, 2% over the
+# 0.7 V of 698/1.4k; one basic value, four parts a channel.
+for colour, net in (('red', 'VGA_R'), ('green', 'VGA_G'), ('blue', 'VGA_B')):
+    c.r('680', f'{colour}2', net)
+    c.r('680', f'{colour}1', net)
+    c.r('680', f'{colour}0', f'{colour.upper()}0_M')
+    c.r('680', f'{colour.upper()}0_M', net)
 c.r('100', 'hsync_n', 'VGA_HS')
 c.r('100', 'vsync_n', 'VGA_VS')
 c = Column(x, 170, 'USB-A ports')
@@ -477,7 +463,7 @@ for n in ('VBUS_IN', '+5V', '5V_A', 'GND', 'VPP', 'VPHY', 'VPLL', 'USB1_VBUS', '
 # and CEC are not connected, as there are no pins for them.
 c = Column(x, c.y + 10, 'HDMI')
 # In the socket's pin order, which is the order of the board's row of them
-# (gen-pcb.py's series_row()): R65 to R72 read along it, under one label.
+# (gen-pcb.py's series_row()): their references read along it, under one label.
 for n in ('D2_P', 'D2_N', 'D1_P', 'D1_N', 'D0_P', 'D0_N', 'CLK_P', 'CLK_N'):
     c.r('270', f'TMDS_{n}', f'HDMI_{n}')
 c.row('D', 'Device:D_Schottky', 'B5819W', 'HDMI_5V', '+5V', 'Diode_SMD:D_SOD-123', 'C8598')

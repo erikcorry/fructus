@@ -9,12 +9,15 @@ doesn't have as the makers draw them.  Edit the scripts, not those files.
 
 `gen-pcb.py` builds a new `fructus.kicad_pcb` with the parts placed and no
 tracks, so running it throws the routing away: only the supply links from the
-chips to their decoupling on the back are laid.  It also places each part's
+chips to their decoupling on the back, and the USB-C socket's far VBUS pad to
+the ESD chip, are laid.  It also places each part's
 label on the silkscreen clear of pads, holes and the other labels, or, where
 the parts are packed too tightly for one, on the fab layer (the assembly
 drawing).  `route-pcb.py` then routes it with Freerouting, about three minutes
 at the Pi 4's 85 x 56 mm, balances the tracks into small parts' pads against
-tombstoning, and stitches the back's ground fill to layer 2's plane with vias.
+tombstoning, takes out the router's dead stubs and vias, splits tracks where
+another ends on their middle (KiCad calls those dangling), and stitches the
+back's ground fill to layer 2's plane with vias.
 
 The scripts need (`just install-board-deps` installs the first two):
 

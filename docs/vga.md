@@ -692,21 +692,21 @@ each line in 75 Ω to ground.
 ```
 
 The pins are not binary weighted. The weights are chosen so that **all three
-pins high is exactly full scale (0.7 V)**. As a result:
+pins high is full scale (0.71 V, 2% over the nominal 0.7 V)**. As a result:
 
 - No pin pattern overdrives the monitor, whatever the decoder outputs.
-- The worst pin current is about 4.3 mA, within the rated iCE40 drive.
+- The worst pin current is about 4.4 mA, within the rated iCE40 drive.
 
 1% resistors. The ratios keep the steps even; the absolute values only set
 full scale. All three channels are the same:
 
 | channel | weights x[2] x[1] x[0] | R2 | R1 | R0 |
 |---|---|---|---|---|
-| red, green, blue | 2 2 1 | 698 Ω | 698 Ω | 1.4 kΩ |
+| red, green, blue | 2 2 1 | 680 Ω | 680 Ω | 1.36 kΩ (680 + 680) |
 
-**The board does not have these yet**: `board/gen-schematic.py` still has the
-7 × 6 × 5 ladders, green 3-2-1 (562 Ω, 845 Ω, 1.69 kΩ) and blue 2-1-1
-(562 Ω, 1.13 kΩ, 1.13 kΩ), which the new pin encodings would drive unevenly.
+One JLC basic value, four resistors a channel: R0 is two 680s in series, so
+its ratio to R2 and R1 is exactly 2. (698, 698 and 1.4 kΩ give exactly
+0.70 V, but each is two parts at JLC: six a channel.)
 
 ### Pin encodings
 
@@ -721,21 +721,21 @@ full scale. All three channels are the same:
 
 ### Levels into 75 Ω
 
-Computed with the E96 values above.
+Computed with the values above.
 
 | level | each channel |
 |---|---|
 | 0 | 0 |
-| 1 | 0.139 V |
-| 2 | 0.280 V |
-| 3 | 0.419 V |
-| 4 | 0.559 V |
-| 5 | 0.698 V |
-| worst pin current | 4.3 mA |
+| 1 | 0.143 V |
+| 2 | 0.285 V |
+| 3 | 0.428 V |
+| 4 | 0.571 V |
+| 5 | 0.713 V |
+| worst pin current | 4.4 mA |
 
 ### No 75 Ω back-termination
 
-The source impedance is about 280 Ω. The monitor end is terminated, so
+The source impedance is about 270 Ω. The monitor end is terminated, so
 nothing reflects there and the source mismatch doesn't matter at 640×480
 (25 MHz) over a normal cable. Matching it would need a shunt to ground and
 much lower resistor values, pushing pin currents past what an iCE40 pin is

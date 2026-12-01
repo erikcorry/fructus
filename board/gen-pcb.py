@@ -101,7 +101,9 @@ def load(footprint):
 MOUTH = {'+y': (0, 1), '-y': (0, -1), '+x': (1, 0), '-x': (-1, 0)}
 EDGE_NORMAL = {'back': (0, -1), 'front': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
 AT_EDGE = {
-    'J1': ('back', 14 * SX, '+y', 4.2),     # USB-C: power and the FT2232H
+    # USB-C: power and the FT2232H; 1 mm short of 14, so a 23 mm HDMI plug
+    # beside its (12.35 mm) plug has 1.5 mm to spare
+    'J1': ('back', 14 * SX - 1, '+y', 4.2),
     'J6': ('back', 33 * SX, '+y', 3.5),     # HDMI, next to the FPGA
     'J3': ('back', 57.6 * PX, '+y', 13.71),  # VGA
     'J2': ('front', 17 * SX, '-x', 13.01),  # USB-A pair
@@ -143,7 +145,7 @@ ROW_GAP = 3.5
 FIXED = {
     'U1': (S(33, 21)[0], S(33, 21)[1] + FPGA_DY, 0),    # FPGA, behind HDMI's row
     'U2': (*S(14, 25), 0),    # FT2232H, behind USB-C
-    'U9': (*P(13.2, 11.5), 0),    # USB-C ESD
+    'U9': (P(13.2, 11.5)[0] - 1, P(13.2, 11.5)[1], 0),    # USB-C ESD, in front of J1's pins
     'U3': (*P(25.2, 33.5), 0),    # flash, below the FPGA
     'U4': (S(40, 34)[0], S(40, 34)[1] + 3, 0),    # 12 MHz, below the FPGA
     'U5': (*S(4, 44), 0),     # FT2232H EEPROM, not fitted
@@ -404,6 +406,45 @@ def escapes(board, placed, vias):
             board.Add(via)
             track(board, pad.GetNet(), pcbnew.F_Cu, p, v, STUB)
             vias.append(v)
+
+
+# USB-C's second VBUS pad, the far side of the data pins from the fuse: a
+# track straight down to the ESD chip's VBUS pin in front of it, with a via
+# on the way, so the router joins the via to the fuse's side on the back
+# rather than threading a power track between the data lines.  (pad, pin)
+VBUS_LINK = (('J1', '/VBUS_IN'), ('U9', '5'))
+VBUS_WIDTH = 0.5
+VBUS_VIA = (0.8, 0.4)
+
+
+def vbus_link(board, placed, vias):
+    (conn, net), (chip, num) = VBUS_LINK
+    pin = placed[chip].FindPadByNumber(num)
+    q = pin.GetPosition()
+    pads = [p for p in placed[conn].Pads() if p.GetNetname() == net]
+    pad = min(pads, key=lambda p: abs(p.GetPosition().x - q.x))
+    a = pad.GetPosition()
+    bottom = pad.GetBoundingBox().GetBottom()
+    corner = pcbnew.VECTOR2I(a.x, q.y)
+    v = pcbnew.VECTOR2I(a.x, (bottom + q.y) // 2)
+    n = pad.GetNet()
+    shapes = [pcbnew.SHAPE_SEGMENT(a, corner, mm(VBUS_WIDTH)), pcbnew.SHAPE_SEGMENT(corner, q, mm(VBUS_WIDTH))]
+    if not (clear(board, n, shapes, [pcbnew.F_Cu])
+            and clear(board, n, [pcbnew.SHAPE_CIRCLE(v, mm(VBUS_VIA[0] / 2))],
+                      [pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu])):
+        print(f'{conn} to {chip}.{num} left to the router: no clear link')
+        return
+    track(board, n, pcbnew.F_Cu, a, v, VBUS_WIDTH)
+    track(board, n, pcbnew.F_Cu, v, corner, VBUS_WIDTH)
+    track(board, n, pcbnew.F_Cu, corner, q, VBUS_WIDTH)
+    via = pcbnew.PCB_VIA(board)
+    via.SetPosition(v)
+    via.SetWidth(pcbnew.F_Cu, mm(VBUS_VIA[0]))
+    via.SetDrill(mm(VBUS_VIA[1]))
+    via.SetNet(n)
+    via.SetLocked(True)
+    board.Add(via)
+    vias.append(v)
 
 
 def ground_fill(board):
@@ -800,7 +841,7 @@ HDMI = [f'/{side}_{lane}_{s}' for side in ('TMDS', 'HDMI') for lane in ('CLK', '
 CLASSES = [  # name, track, clearance, via, via drill, nets
     ('Default', 0.15, 0.15, 0.45, 0.2, []),
     ('HDMI', 0.15, 0.15, 0.45, 0.2, HDMI),
-    ('Power5V', 0.8, 0.15, 0.8, 0.4, POWER_5V),
+    ('Power5V', 0.5, 0.15, 0.8, 0.4, POWER_5V),
     ('Power', 0.4, 0.15, 0.8, 0.4, POWER),
 ]
 
@@ -1048,6 +1089,7 @@ def main():
     ground_vias(board, placed, [(placed[ref], placed[ic]) for ref, (ic, _) in DECOUPLE.items()
                                 if ic in BACK], laid)
     escapes(board, placed, laid)
+    vbus_link(board, placed, laid)
     for chip, pad, cap in links:
         if not link(board, chip, pad, cap, laid):
             print(f'{cap.GetReference()} left to the router: no clear link')
@@ -1249,7 +1291,7 @@ def side_of(fp):
 def rows(board):
     """Runs of three or more like parts side by side in a line, outlines
     touching, the same way round, their references consecutive along it:
-    [(side, [footprint, ...] in order)], labelled as one ("R65-72")."""
+    [(side, [footprint, ...] in order)], labelled as one ("R67-74")."""
     out = []
     groups = {}
     for fp in board.GetFootprints():
