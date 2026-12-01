@@ -152,6 +152,9 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `ifdef FRUCTUS_SPI
             , output wire spi_cs0_n, spi_cs1_n
 `endif
+`ifdef FRUCTUS_AUDIO
+            , output logic audio_out, output logic amp_sd_n
+`endif
            );
 
 `ifdef FRUCTUS_HDMI
@@ -469,6 +472,17 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     assign flash_mosi = spi_on ? sb_mosi : s_mosi;
     assign spi_cs0_n  = ~s_sel[1];
     assign spi_cs1_n  = ~s_sel[2];
+`endif
+
+`ifdef FRUCTUS_AUDIO
+    // --- the sound engine, with FRUCTUS_AUDIO: rtl/audio.sv --------------------------
+    // A PROTOTYPE.  Its registers are 0x0440 - 0x047f, write-only: a load
+    // reads ram_lo's copy.  0x043c bit 0 is the amplifier's enable.
+    wire aw = we_w && mask_w[0];
+    audio snd (.clk, .wr(aw && addr_w[15:6] == 10'h011), .wr_addr(addr_w[5:1]),
+               .wr_data(wword_w), .audio_out);
+    initial amp_sd_n = 1'b0;
+    always_ff @(posedge clk) if (aw && addr_w[15:1] == 15'h021e) amp_sd_n <= wword_w[0];
 `endif
 
     // --- the registers the hardware changes, read -------------------------------

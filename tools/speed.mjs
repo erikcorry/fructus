@@ -50,14 +50,15 @@ const UART = SYSTEM && args.includes('--uart');
 const USB = SYSTEM && args.includes('--usb');
 const SPI = SYSTEM && args.includes('--spi');
 const HDMI = SYSTEM && args.includes('--hdmi');
+const AUDIO = SYSTEM && args.includes('--audio');
 const PLAN = SYSTEM ? 'tools/fpga-system.py' : args.includes('--floorplan') ? 'tools/fpga-top.py' : null;
 const JOBS = args.includes('--jobs') ? Number(args[args.indexOf('--jobs') + 1]) : Infinity;
 const SEEDS = Number(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--jobs') ?? 16);
-const OUT = SYSTEM && (UART || USB || SPI || HDMI)
-  ? `build/speed${UART ? '-uart' : ''}${USB ? '-usb' : ''}${SPI ? '-spi' : ''}${HDMI ? '-hdmi' : ''}`
+const OUT = SYSTEM && (UART || USB || SPI || HDMI || AUDIO)
+  ? `build/speed${UART ? '-uart' : ''}${USB ? '-usb' : ''}${SPI ? '-spi' : ''}${HDMI ? '-hdmi' : ''}${AUDIO ? '-audio' : ''}`
   : SYSTEM ? 'build/speed-system' : 'build/speed';
 const MODULES = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare',
-  ...(UART ? ['uart'] : []), ...(USB ? ['usb'] : []), ...(SPI ? ['spi'] : []),
+  ...(UART ? ['uart'] : []), ...(USB ? ['usb'] : []), ...(SPI ? ['spi'] : []), ...(AUDIO ? ['audio'] : []),
   ...(HDMI ? ['video/tmds', 'video/tmds_rom'] : []),
   ...(SYSTEM ? ['spiboot', 'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'] : [])];
 
@@ -89,7 +90,7 @@ const files = [...MODULES.map((m) => `rtl/${m}.sv`), SYSTEM ? 'tools/fpga-system
 const ABC9 = '&scorr;&sweep;&dc2;&dch,-r;&ps;&if,-W,250,-v;&mfs';
 process.stdout.write('synthesising ... ');
 await run('yosys', ['-q', '-p',
-  `read_verilog -sv ${SYSTEM ? '-DFRUCTUS_BLIT ' : ''}${UART ? '-DFRUCTUS_UART ' : ''}${USB ? '-DFRUCTUS_USB ' : ''}${SPI ? '-DFRUCTUS_SPI ' : ''}${HDMI ? '-DFRUCTUS_HDMI ' : ''}${files.join(' ')}; `
+  `read_verilog -sv ${SYSTEM ? '-DFRUCTUS_BLIT ' : ''}${UART ? '-DFRUCTUS_UART ' : ''}${USB ? '-DFRUCTUS_USB ' : ''}${SPI ? '-DFRUCTUS_SPI ' : ''}${HDMI ? '-DFRUCTUS_HDMI ' : ''}${AUDIO ? '-DFRUCTUS_AUDIO ' : ''}${files.join(' ')}; `
   + `synth_ice40 -top top -run :map_luts; `
   + `read_verilog -D ICE40_HX -icells -lib -specify +/ice40/abc9_model.v; abc9 -W 250 -script +${ABC9}; `
   + `ice40_wrapcarry -unwrap; techmap -map +/ice40/ff_map.v; clean; opt_lut -tech ice40; `
