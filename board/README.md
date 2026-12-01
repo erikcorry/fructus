@@ -1,7 +1,9 @@
 # The board
 
 `gen-schematic.py` writes `fructus.kicad_sch` and `fructus-jlc-bom.csv`, the BOM
-for JLC's assembly: fitted parts only, matched by LCSC number.
+for JLC's assembly: fitted parts only, matched by LCSC number.  `BOM.md` is the
+same list to read, with links to each part at LCSC and JLC, and the parts not
+fitted.
 `gen-footprints.py` writes `lib/fructus.pretty`, the footprints KiCad's library
 doesn't have as the makers draw them.  Edit the scripts, not those files.
 

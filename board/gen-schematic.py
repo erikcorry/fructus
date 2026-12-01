@@ -126,7 +126,7 @@ def title(text, x, y):
                  f'(effects (font (size 2.54 2.54) (bold yes)) (justify left bottom)) (uuid "{uid()}"))')
 
 
-parts = []  # (ref, value, footprint, LCSC, dnp), for the JLC BOM
+parts = []  # (ref, value, footprint, LCSC, dnp, symbol, group), for the BOMs
 # The schematic section a part is drawn in, as a hidden "Group" field: the
 # layout script, gen-pcb.py, places each group's small parts together.
 group = ''
@@ -135,7 +135,7 @@ group = ''
 def place(ref, lib_id, value, x, y, nets, fp='', lcsc='', rot=0, dnp=False, unit_dx=0):
     """nets: pin number -> net; a pin not named gets a no-connect mark."""
     if not ref.startswith('#'):
-        parts.append((ref, value, fp, lcsc, dnp))
+        parts.append((ref, value, fp, lcsc, dnp, lib_id, group))
     _, pins = symbol(lib_id)
     x, y = round(x / 2.54) * 2.54, round(y / 2.54) * 2.54  # pins land on the connection grid
     assert all(n in pins for n in nets), (ref, [n for n in nets if n not in pins])
@@ -451,7 +451,9 @@ for s in ('TIP', 'RING'):
     c.r('33', 'OP_OUT', f'{s}_P')
     c.row('C', 'Device:C_Polarized', '100u 16V', f'{s}_P', s, CP63, 'C970684')
     c.r('10k', s, 'GND')
-    c.row('D', 'Device:D_TVS', 'TVS', s, 'GND', 'Diode_SMD:D_SOD-323', '', True)
+    # ESD at the jack, the connector plugged blind: bidirectional, as the
+    # signal swings either side of 0 V past the capacitor; 5 V standoff
+    c.row('D', 'Device:D_TVS', 'PESD5V0S1BA', s, 'GND', 'Diode_SMD:D_SOD-323', 'C19224')
 c = Column(x, 95, 'Audio: amp')
 c.r('100k', 'JACK_SW', 'GND')
 c.c('0.22u', 'JACK_SW', 'AMP_A')
@@ -591,7 +593,7 @@ with open(f'{HERE}/fructus.kicad_sch', 'w', encoding='utf-8') as f:
 
 # --- JLC's BOM: one row per part, fitted parts only ---------------------------------
 # JLC's assembly reads the columns by name and matches parts by "JLCPCB Part #".
-missing = [r for r, v, fp, lcsc, dnp in parts if not dnp and not lcsc]
+missing = [r for r, v, fp, lcsc, dnp, *_ in parts if not dnp and not lcsc]
 assert not missing, f'fitted parts with no LCSC number: {missing}'
 
 
@@ -601,7 +603,7 @@ def natural(ref):
 
 
 groups = {}
-for r, v, fp, lcsc, dnp in parts:
+for r, v, fp, lcsc, dnp, *_ in parts:
     if not dnp:
         groups.setdefault((v, fp.split(':')[-1], lcsc), []).append(r)
 rows = sorted(groups.items(), key=lambda kv: natural(min(kv[1], key=natural)))
@@ -610,3 +612,57 @@ with open(f'{HERE}/fructus-jlc-bom.csv', 'w', encoding='utf-8', newline='') as f
     w.writerow(['Comment', 'Designator', 'Footprint', 'JLCPCB Part #'])
     for (v, fp, lcsc), refs in rows:
         w.writerow([v, ','.join(sorted(refs, key=natural)), fp, lcsc])
+
+# --- BOM.md: the same, to read, with links -------------------------------------------
+KINDS = {'Device:R': 'resistor', 'Device:C': 'capacitor', 'Device:C_Polarized': 'electrolytic capacitor',
+         'Device:LED': 'LED', 'Device:D': 'diode', 'Device:D_Schottky': 'Schottky diode',
+         'Device:D_TVS': 'TVS diode', 'Device:L': 'inductor', 'Device:FerriteBead': 'ferrite bead',
+         'Device:Polyfuse': 'polyfuse', 'Device:Fuse': 'fuse'}
+
+
+def kind(lib_id):
+    return KINDS.get(lib_id) or lib_id.split(':')[-1].replace('_', ' ')
+
+
+def table(fitted):
+    """Markdown rows: one per part, as in the CSV."""
+    groups = {}
+    for r, v, fp, lcsc, dnp, lib_id, grp in parts:
+        if dnp != fitted:
+            e = groups.setdefault((v, fp.split(':')[-1], lcsc, kind(lib_id)), ([], []))
+            e[0].append(r)
+            if grp and grp not in e[1]:
+                e[1].append(grp)
+    out = ['| qty | value | part | references | footprint | for | LCSC | JLC |',
+           '|---:|---|---|---|---|---|---|---|']
+    for (v, fp, lcsc, k), (refs, grps) in sorted(groups.items(),
+                                                 key=lambda kv: natural(min(kv[1][0], key=natural))):
+        refs = sorted(refs, key=natural)
+        links = ((f'[{lcsc}](https://www.lcsc.com/product-detail/{lcsc}.html)',
+                  f'[part](https://jlcpcb.com/partdetail/{lcsc})') if lcsc else ('-', '-'))
+        out.append(f'| {len(refs)} | {v} | {k} | {", ".join(refs)} | {fp} | {"; ".join(grps)} '
+                   f'| {links[0]} | {links[1]} |')
+    return out, sum(len(refs) for refs, _ in groups.values()), len(groups)
+
+
+fitted, n, kinds = table(True)
+unfitted, m, _ = table(False)
+with open(f'{HERE}/BOM.md', 'w', encoding='utf-8') as f:
+    f.write('\n'.join([
+        '# Fructus Model A: bill of materials',
+        '',
+        'Written by `gen-schematic.py`, from the schematic it writes: edit the',
+        'script, not this file.  JLC assembles from `fructus-jlc-bom.csv`, the same',
+        'parts.  LCSC is the parts\' shop; JLC\'s page says whether a part is a basic',
+        'one (no loading fee) or extended.',
+        '',
+        f'## Fitted: {n} parts of {kinds} kinds',
+        '',
+        *fitted,
+        '',
+        f'## Not fitted: {m} parts',
+        '',
+        'Footprints on the board, left off by JLC: options.',
+        '',
+        *unfitted,
+        '']))
