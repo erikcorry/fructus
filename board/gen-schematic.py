@@ -181,8 +181,9 @@ def place(ref, lib_id, value, x, y, nets, fp='', lcsc='', rot=0, dnp=False, unit
 
 
 # --- footprints --------------------------------------------------------------------
-R0805 = 'Resistor_SMD:R_0805_2012Metric'
+R0402 = 'Resistor_SMD:R_0402_1005Metric'
 R0603 = 'Resistor_SMD:R_0603_1608Metric'
+C0402 = 'Capacitor_SMD:C_0402_1005Metric'
 C0603 = 'Capacitor_SMD:C_0603_1608Metric'
 C0805 = 'Capacitor_SMD:C_0805_2012Metric'
 CP5 = 'Capacitor_SMD:CP_Elec_5x5.4'
@@ -196,23 +197,31 @@ SOT236 = 'Package_TO_SOT_SMD:SOT-23-6'
 FUSE = 'Fuse:Fuse_1812_4532Metric'
 
 # value -> (footprint, LCSC).  All JLC basic parts, which need no loading fee:
-# odd values are made from pairs of them.
+# odd values are made from pairs of them.  Resistors are 0603.
 RES = {
-    '22': (R0805, 'C17561'), '33': (R0805, 'C17634'), '100': (R0805, 'C17408'),
-    '200': (R0805, 'C17540'), '560': (R0805, 'C28636'), '680': (R0805, 'C17798'),
-    '1k': (R0805, 'C17513'), '1.2k': (R0805, 'C17379'), '2.2k': (R0805, 'C17520'),
-    '5.1k': (R0805, 'C27834'), '5.6k': (R0805, 'C4382'), '10k': (R0805, 'C17414'),
-    '12k': (R0805, 'C17444'), '15k': (R0805, 'C17475'), '20k': (R0805, 'C4328'),
-    '0': (R0805, 'C17477'), '270': (R0603, 'C22966'),
-    '8.2k': (R0603, 'C25981'), '18k': (R0603, 'C25810'), '22k': (R0603, 'C31850'),
+    '0': (R0603, 'C21189'), '22': (R0603, 'C23345'), '33': (R0603, 'C23140'),
+    '100': (R0603, 'C22775'), '200': (R0603, 'C8218'), '270': (R0603, 'C22966'),
+    '560': (R0603, 'C23204'), '680': (R0603, 'C23228'), '1k': (R0603, 'C21190'),
+    '1.2k': (R0603, 'C22765'), '2k': (R0603, 'C22975'), '2.2k': (R0603, 'C4190'),
+    '5.1k': (R0603, 'C23186'), '5.6k': (R0603, 'C23189'), '8.2k': (R0603, 'C25981'),
+    '10k': (R0603, 'C25804'), '12k': (R0603, 'C22790'), '15k': (R0603, 'C22809'),
+    '18k': (R0603, 'C25810'), '20k': (R0603, 'C4184'), '22k': (R0603, 'C31850'),
     '100k': (R0603, 'C25803'),
-    '2k': (R0805, ''),
 }
 CAP = {
     '0.1u': (C0603, 'C14663'), '4.7u': (C0603, 'C19666'), '1u': (C0603, 'C15849'),
     '10u': (C0603, 'C19702'), '10u 25V': (C0805, 'C15850'), '0.22u': (C0805, 'C5378'),
     '2.2n C0G': (C0805, 'C28260'), '220p': (C0603, 'C1603'), '1n': (C0603, ''),
 }
+# Round the 0.5 mm-pitch chips, where the decoupling has to reach the pins and
+# the tracks crowd, these sections' small parts are 0402: the 0.1 uF, and
+# each resistor whose value JLC has as a basic 0402 (270 it has not, as an
+# extended part only).  The 4.7 uF stay 0603: the
+# smaller the case, the more of its capacitance a ceramic loses at 3.3 V.
+SMALL = {'FPGA supplies', 'FT2232H supplies', 'Flash and FT2232H', 'HDMI'}
+RES_SMALL = {'100': (R0402, 'C25076'), '1k': (R0402, 'C11702'), '10k': (R0402, 'C25744'),
+             '12k': (R0402, 'C25752'), '15k': (R0402, 'C25756')}
+CAP_SMALL = {'0.1u': (C0402, 'C1525'), '4.7u': (C0402, 'C23733')}
 
 counters = {}
 
@@ -236,10 +245,12 @@ class Column:
         self.y += 7.62
 
     def r(self, value, a, b, dnp=False):
-        self.row('R', 'Device:R', value, a, b, *RES[value], dnp)
+        part = RES_SMALL.get(value) if group in SMALL else None
+        self.row('R', 'Device:R', value, a, b, *(part or RES[value]), dnp)
 
     def c(self, value, a, b='GND', dnp=False):
-        self.row('C', 'Device:C', value, a, b, *CAP[value], dnp)
+        part = CAP_SMALL.get(value) if group in SMALL else None
+        self.row('C', 'Device:C', value, a, b, *(part or CAP[value]), dnp)
 
     def bead(self, a, b, big=True):
         self.row('FB', 'Device:FerriteBead', 'GZ2012D601TF' if big else 'BLM18PG121SN1D', a, b,
@@ -268,8 +279,12 @@ fpga = {
     '44': 'blue2', '45': 'blue1', '46': 'blue0', '28': 'hsync_n', '10': 'vsync_n',
     # HDMI, tools/fpga-hdmi.pcf: a bitstream drives these or VGA's, never both.
     # Each pair is package neighbours; all eight are on the die's top edge.
-    '31': 'tmds_d0_p', '32': 'tmds_d0_n', '34': 'tmds_d1_p', '35': 'tmds_d1_n',
-    '36': 'tmds_d2_p', '37': 'tmds_d2_n', '42': 'tmds_clk_p', '43': 'tmds_clk_n',
+    # In capitals, unlike the pcf's names: KiCad (and pcb-maker) take a
+    # pair's nets as one only by _P and _N.
+    # Lane by lane in the socket's order round the package, for traces that
+    # don't cross.
+    '35': 'TMDS_D0_P', '34': 'TMDS_D0_N', '37': 'TMDS_D1_P', '36': 'TMDS_D1_N',
+    '43': 'TMDS_D2_P', '42': 'TMDS_D2_N', '32': 'TMDS_CLK_P', '31': 'TMDS_CLK_N',
     '6': 'din', '9': 'irq', '12': 'uart_rx', '13': 'uart_tx',
     '18': 'usb1_dp', '19': 'usb1_dm', '21': 'usb2_dp', '23': 'usb2_dm',
     '2': 'audio_out', '3': 'amp_sd_n', '38': 'spi_cs0_n', '11': 'spi_cs1_n',
@@ -459,8 +474,10 @@ for n in ('VBUS_IN', '+5V', '5V_A', 'GND', 'VPP', 'VPHY', 'VPLL', 'USB1_VBUS', '
 # the FPGA.  +5V through a Schottky, so a monitor can't feed the board; DDC
 # and CEC are not connected, as there are no pins for them.
 c = Column(x, c.y + 10, 'HDMI')
-for n in ('d0_p', 'd0_n', 'd1_p', 'd1_n', 'd2_p', 'd2_n', 'clk_p', 'clk_n'):
-    c.r('270', f'tmds_{n}', f'HDMI_{n.upper()}')
+# In the socket's pin order, which is the order of the board's row of them
+# (gen-pcb.py's series_row()): R65 to R72 read along it, under one label.
+for n in ('D2_P', 'D2_N', 'D1_P', 'D1_N', 'D0_P', 'D0_N', 'CLK_P', 'CLK_N'):
+    c.r('270', f'TMDS_{n}', f'HDMI_{n}')
 c.row('D', 'Device:D_Schottky', 'B5819W', 'HDMI_5V', '+5V', 'Diode_SMD:D_SOD-123', 'C8598')
 # Hot plug detect: the monitor's, up to 5.3 V, divided by 0.6 for pin 41, which
 # may not take 5 V.  A sink's usual 5 V through 1k reads about 2.8 V, over the

@@ -6,8 +6,21 @@ for JLC's assembly: fitted parts only, matched by LCSC number.
 doesn't have as the makers draw them.  Edit the scripts, not those files.
 
 `gen-pcb.py` builds a new `fructus.kicad_pcb` with the parts placed and no
-tracks, so running it throws the routing away.  `route-pcb.py` then routes it
-with Freerouting, which takes about an hour at the Pi 4's 85 x 56 mm.
+tracks, so running it throws the routing away: only the supply links from the
+chips to their decoupling on the back are laid.  It also places each part's
+label on the silkscreen clear of pads, holes and the other labels, or, where
+the parts are packed too tightly for one, on the fab layer (the assembly
+drawing).  `route-pcb.py` then routes it with Freerouting, about three minutes
+at the Pi 4's 85 x 56 mm, balances the tracks into small parts' pads against
+tombstoning, and stitches the back's ground fill to layer 2's plane with vias.
+
+The scripts need (`just install-board-deps` installs the first two):
+
+| what | for | from |
+|---|---|---|
+| KiCad 9 | `kicad-cli` and Python's `pcbnew` module, in every script.  KiCad 9 cannot open a board KiCad 10 has saved | apt, `kicad` |
+| Java 25 | Freerouting; `route-pcb.py` runs `/usr/lib/jvm/java-25-openjdk-amd64/bin/java` | apt, `openjdk-25-jre-headless` |
+| Freerouting 2.6.0 | the router; `route-pcb.py` runs `~/bin/freerouting-2.6.0.jar` | <https://github.com/freerouting/freerouting/releases/tag/v2.6.0> |
 
 Parts are chosen partly for their documentation: a full drawing from the
 maker, ideally with a footprint in KiCad's library made from it.

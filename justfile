@@ -26,6 +26,17 @@ install-deps:
     @echo
     @echo "Not from apt: node (nvm here), and customasm (cargo install customasm)."
 
+# Install what the board scripts in board/ need (see board/README.md).
+install-board-deps:
+    @sudo apt-get install -y kicad openjdk-25-jre-headless
+    @echo
+    @echo "kicad gives kicad-cli and Python's pcbnew module; the board files are"
+    @echo "KiCad 9's, which is trixie's.  Java runs Freerouting, for route-pcb.py."
+    @echo
+    @echo "Not from apt: Freerouting 2.6.0, as ~/bin/freerouting-2.6.0.jar:"
+    @echo "  curl -L -o ~/bin/freerouting-2.6.0.jar \\"
+    @echo "    https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar"
+
 # ---------------------------------------------------------------- toolchain --
 
 # Regenerate the binutils sources that come from isa/fructus.toml.

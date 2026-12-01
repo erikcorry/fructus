@@ -1,0 +1,33 @@
+(version 1)
+
+(rule "skew TMDS_CLK"
+  (condition "A.inDiffPair('/TMDS_CLK')")
+  (constraint skew (max 10mm)))
+
+(rule "skew TMDS_D0"
+  (condition "A.inDiffPair('/TMDS_D0')")
+  (constraint skew (max 10mm)))
+
+(rule "skew TMDS_D1"
+  (condition "A.inDiffPair('/TMDS_D1')")
+  (constraint skew (max 10mm)))
+
+(rule "skew TMDS_D2"
+  (condition "A.inDiffPair('/TMDS_D2')")
+  (constraint skew (max 10mm)))
+
+(rule "skew HDMI_CLK"
+  (condition "A.inDiffPair('/HDMI_CLK')")
+  (constraint skew (max 10mm)))
+
+(rule "skew HDMI_D0"
+  (condition "A.inDiffPair('/HDMI_D0')")
+  (constraint skew (max 10mm)))
+
+(rule "skew HDMI_D1"
+  (condition "A.inDiffPair('/HDMI_D1')")
+  (constraint skew (max 10mm)))
+
+(rule "skew HDMI_D2"
+  (condition "A.inDiffPair('/HDMI_D2')")
+  (constraint skew (max 10mm)))

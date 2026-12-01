@@ -27,3 +27,28 @@ BELS = {"ram_lo_RAM": "X0/Y0/spram_1", "ram_hi_RAM": "X0/Y0/spram_2",
 for name, cell in ctx.cells:
     if name in BELS:
         cell.setAttr("BEL", BELS[name])
+
+# THE HDMI LANES' SECOND BITS BESIDE THEIR PINS (FRUCTUS_HDMI).  A lane's d1
+# and d1n reach their pin's D_OUT_1 in half a serial cycle, 4 ns at 126 MHz;
+# from any tile but the one just inside the pad the route alone took 3 ns
+# (two tiles across, or two rows in), and the serial clock failed at 110 MHz
+# in some seeds (rtl/video/tmds.sv).  Each gets a cell of that tile, from
+# the top (lc7) down, where carry chains, which start at lc0, are not; as a
+# region of that one tile the placer sometimes found it full.
+cells = {}
+for name, cell in ctx.cells:  # (a comprehension can't iterate nextpnr's maps)
+    cells[name] = cell
+used = {}
+for lane in "bgrc":
+    for flop, pad in (("d1", "p_pad"), ("d1n", "n_pad")):
+        io = cells.get(f"hdmi.{lane}.{pad}")
+        if io is None or "BEL" not in io.attrs:
+            continue
+        x, y = (int(v[1:]) for v in str(io.attrs["BEL"]).split("/")[:2])
+        x, y = (1 if x == 0 else 24 if x == 25 else x), (1 if y == 0 else 30 if y == 31 else y)
+        for name, cell in cells.items():
+            if cell.type == "ICESTORM_LC" and name.startswith(f"hdmi.{lane}.{flop}_"):
+                k = used.get((x, y), 7)
+                used[(x, y)] = k - 1
+                cell.setAttr("BEL", f"X{x}/Y{y}/lc{k}")
+                print(f"fpga-system.py: {name} at X{x}/Y{y}/lc{k}, beside {io.attrs['BEL']}")

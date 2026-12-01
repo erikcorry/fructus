@@ -8,8 +8,9 @@ file is edited in KiCad (or by the router) and this script is not run again.
 The board: front edge (y = DEPTH) has the USB-A pair, the headphone jack, the
 buttons and LEDs; the back (y = 0) USB-C, HDMI and VGA; the Pmod socket on the
 right side with the power header beside it, the Qwiic socket on the left.
-Parts on the top side only, for JLC's single-sided assembly.  Units mm; x right,
-y towards the front.
+Parts on the top, but for the FPGA's and the FT2232H's decoupling capacitors,
+on the back under the chips (BACK): JLC assembles both sides.  Units mm; x
+right, y towards the front.
 """
 
 import glob
@@ -24,20 +25,30 @@ import tempfile
 import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WIDTH, DEPTH = 85, 56  # a Raspberry Pi 4's size
-# Most positions were set for a 90 x 65 board and are scaled from it.  The
-# placement is chaotic, each small part taking the first free place, so these
-# stay exact: rounding them to 0.01 mm moves parts by up to 28 mm.
-SX, SY = 85 / 90, 56 / 65
+# The size: a Raspberry Pi 4's.  With the chips' decoupling on the back it
+# routes at that; FRUCTUS_BOARD=100x70 (or any WxD) for a try at another.
+WIDTH, DEPTH = (float(v) for v in os.environ.get('FRUCTUS_BOARD', '85x56').split('x'))
+# Positions are given on the 85 x 56 board (P) or the 90 x 65 one before it
+# (S), and scaled to the board's size.  The placement is chaotic, each small
+# part taking the first free place, so they stay exact: rounding them to
+# 0.01 mm moves parts by up to 28 mm.
+PX, PY = WIDTH / 85, DEPTH / 56
+SX, SY = PX * 85 / 90, PY * 56 / 65
+
+
+def P(x, y):
+    return x * PX, y * PY
 
 
 def S(x, y):
     return x * SX, y * SY
+
+
 ORIGIN = (100, 100)  # where the board's corner sits on KiCad's page
 HOLE_INSET = 3.5     # M3 mounting holes, from each corner
 # The name on the silkscreen: (text, x, y of its centre, orientation, height),
 # in the strip between the VGA socket's flange and the power header.
-LABEL = ('Fructus Model A\nV0.1', 78.9, 12.3, 90, 0.8)
+LABEL = ('Fructus Model A\nV0.1', *P(78.9, 12.3), 90, 0.8)
 
 mm = pcbnew.FromMM
 
@@ -91,10 +102,10 @@ EDGE_NORMAL = {'back': (0, -1), 'front': (0, 1), 'left': (-1, 0), 'right': (1, 0
 AT_EDGE = {
     'J1': ('back', 14 * SX, '+y', 4.2),     # USB-C: power and the FT2232H
     'J6': ('back', 33 * SX, '+y', 3.5),     # HDMI, next to the FPGA
-    'J3': ('back', 57.6, '+y', 13.71),  # VGA
+    'J3': ('back', 57.6 * PX, '+y', 13.71),  # VGA
     'J2': ('front', 17 * SX, '-x', 13.01),  # USB-A pair
     'J4': ('front', 74 * SX, '+y', 3.5),    # headphones
-    'J7': ('right', 33.1, '-x', 12.57),  # Pmod
+    'J7': ('right', 33.1 * PY, '-x', 12.57),  # Pmod
     'J8': ('left', 52 * SY, '+y', 3.275),   # Qwiic: its tabs 0.5 inside the edge
 }
 
@@ -117,22 +128,31 @@ def place_at_edge(fp, edge, along, mouth, offset):
     fp.SetPosition(at(ex - n[0] * offset, ey - n[1] * offset))
 
 
+# Room for the HDMI lanes.  The resistors' row (0603: 10.9 mm wide, twice
+# the socket's 5.5 mm of TMDS pins) needs about 2.7 mm of depth to fan out
+# to from the socket, and as much again to gather in to the FPGA's corner
+# past the escape vias.  With the FPGA 6 mm further back and the row 3.5 mm
+# from the socket's pads, the router lays all 16 lanes, skews under 3 mm; at
+# 0, 3 and 4.5 mm it left lanes open or 10-17 mm apart.  (No 270 ohm array
+# or 0402 is a JLC basic part, to make the row narrower.)
+FPGA_DY = 6
+ROW_GAP = 3.5
+
 # Single parts: (x, y, orientation).
 FIXED = {
-    'U1': (*S(33, 21), 0),    # FPGA, behind HDMI
+    'U1': (S(33, 21)[0], S(33, 21)[1] + FPGA_DY, 0),    # FPGA, behind HDMI's row
     'U2': (*S(14, 25), 0),    # FT2232H, behind USB-C
-    'U9': (13.2, 11.5, 0),    # USB-C ESD
-    'U3': (25.2, 30.5, 0),    # flash
-    'U4': (*S(40, 34), 0),    # 12 MHz
+    'U9': (*P(13.2, 11.5), 0),    # USB-C ESD
+    'U3': (*P(25.2, 33.5), 0),    # flash, below the FPGA
+    'U4': (S(40, 34)[0], S(40, 34)[1] + 3, 0),    # 12 MHz, below the FPGA
     'U5': (*S(4, 44), 0),     # FT2232H EEPROM, not fitted
-    'U6': (44.4, 19, 0), 'U7': (44.4, 23, 0),  # 3.3 V and 1.2 V
+    'U6': (*P(44.4, 19), 0), 'U7': (*P(44.4, 23), 0),  # 3.3 V and 1.2 V
     'U8': (*S(58, 40), 0),    # the audio rail's 3.3 V
-    'U10': (*S(33, 48), 0), 'U11': (*S(33, 54), 0),  # USB-A ESD
-    'U12': (*S(56, 50), 0), 'U13': (*S(62, 50), 0), 'U14': (69, 40, 0),  # audio
-    'J5': (80.2, 39.9, 0),    # speaker
+    'U12': (*S(56, 50), 0), 'U13': (*S(62, 50), 0), 'U14': (*P(69, 40), 0),  # audio
+    'J5': (*P(80.2, 39.9), 0),    # speaker
     'SW1': (*S(39, 61), 0), 'SW2': (*S(48, 61), 0),
     'D2': (*S(55, 62), 0), 'D3': (*S(59, 62), 0),
-    'J9': (82.5, 9, 0),  # power for jumper wires, beside the Pmod socket; pins run frontwards
+    'J9': (*P(82.5, 9), 0),  # power for jumper wires, beside the Pmod socket; pins run frontwards
 }
 
 # Groups of small parts: each gathers round an anchor, every part at the
@@ -144,14 +164,14 @@ ANCHORS = {
     'Unfitted: EEPROM parts': S(4, 40),
     'Clock': S(40, 37),
     'HDMI': S(44, 9),  # beside the socket, off the TMDS pairs' way to the FPGA
-    'FPGA supplies': S(33, 21),
+    'FPGA supplies': (S(33, 21)[0], S(33, 21)[1] + FPGA_DY),
     'Regulators': S(47, 24),
     'VGA': S(52, 21),
     'SPI header': S(72, 30),
     'USB-A ports': S(20, 42),
     'Audio: filter': S(52, 44),
     'Audio: output': S(66, 52),
-    'Audio: amp': (67, 36),
+    'Audio: amp': P(67, 36),
     'Soft and hard boot, and the unused irq input': S(43, 55),
     'Status': S(56, 58),
 }
@@ -162,7 +182,306 @@ EDGE_MARGIN = 0.5  # small parts keep this far inside the outline
 FANOUT = {'U1': 3.5, 'U2': 3.0}  # of 2.5, 3.0 and 3.5 tried, 3.5 routed best
 # Kept clear for tracks: (x0, y0, x1, y1).  The TMDS pairs' way from the
 # FPGA to the HDMI socket behind it.
-CORRIDORS = [(*S(27, 0), *S(39, 18))]
+CORRIDORS = [(*S(27, 0), S(39, 18)[0], S(39, 18)[1] + FPGA_DY)]
+
+# Decoupling: each capacitor at the supply pin it serves, placed before the
+# groups, at the nearest free place to the pin.  A pin of a FANOUT chip gets
+# a slot through the band in front of it, SLOT either side of the pin: a
+# supply pin's track goes to its capacitor, not out, so the capacitor only
+# takes the room that pin would have used.
+#
+# In the order they need to be near.  Where supply pins are neighbours (the
+# FPGA's 29, 30 and 33) the first placed takes the place at the pins and
+# pushes the next out, so the order is the priority:
+#   1. cores and PLLs: the lowest voltages and the fastest current steps, or
+#      analog, where supply noise is clock jitter;
+#   2. fast I/O and clocks: the FPGA's banks (VCCIO_0 drives HDMI at 252
+#      Mbit/s), the FT2232H's, the oscillator, the flash, the class-D amp;
+#   3. slow parts, and the regulators' own capacitors, which keep the LDOs
+#      stable a few mm away as well;
+#   4. bulk, near their pins where room is left.
+DECOUPLE = {
+    # 1: the FPGA's core at both its pins and its PLL; the FT2232H's core,
+    # USB PHY and PLL
+    'C11': ('U1', '5'), 'C12': ('U1', '30'), 'C9': ('U1', '29'),
+    'C25': ('U2', '12'), 'C26': ('U2', '37'), 'C27': ('U2', '64'),
+    'C18': ('U2', '4'), 'C20': ('U2', '9'),
+    # 2: the FPGA's I/O banks, VCCIO_0 first; the FT2232H's VCCIO; the
+    # oscillator, the flash, the amp
+    'C15': ('U1', '33'), 'C13': ('U1', '1'), 'C14': ('U1', '22'),
+    'C21': ('U2', '14'), 'C22': ('U2', '20'), 'C23': ('U2', '31'), 'C24': ('U2', '42'),
+    'C28': ('U2', '56'),
+    'C32': ('U4', '6'), 'C31': ('U3', '8'), 'C47': ('U14', '6'),
+    # 3: the regulators' input and output; the audio buffer and op-amp; the
+    # USB-A ports' ESD
+    'C4': ('U7', '5'), 'C3': ('U7', '1'), 'C2': ('U6', '5'), 'C1': ('U6', '1'),
+    'C6': ('U8', '5'), 'C7': ('U8', '5'), 'C5': ('U8', '1'),
+    'C41': ('U12', '5'), 'C42': ('U13', '5'), 'C34': ('U10', '5'), 'C36': ('U11', '5'),
+    # 4: bulk
+    'C10': ('U1', '29'), 'C8': ('U1', '24'), 'C16': ('U1', '33'),
+    'C29': ('U2', '49'), 'C30': ('U2', '50'), 'C17': ('U2', '4'), 'C19': ('U2', '9'),
+    'C48': ('U14', '6'),
+}
+SLOT = 0.9
+
+# Decoupling on the back, under the chip (as the UPduino does): the chip's
+# capacitors in DECOUPLE go to the board's back, each on its supply pin's side
+# of the chip, its axis pointing at the chip's centre, the supply pad out
+# towards the pin's via and the ground pad in, on the back's ground fill.  The front's band round the pins is then the signals' alone.
+# ref: (the capacitors' centres from the chip's centre, mm; ground vias
+# under the chip where it has no exposed pad's: grid side, pitch).
+BACK = {'U1': (3.0, None), 'U2': (4.2, (2, 2.0))}
+BACK_ROW = 1.2   # mm further out for a second row, where the first is full
+GND = '/GND'
+
+
+def box_back(fp):
+    """A back-side part's courtyard, board coordinates."""
+    fp.BuildCourtyardCaches()
+    c = fp.GetCourtyard(pcbnew.B_CrtYd)
+    b = c.BBox() if not c.IsEmpty() else fp.GetBoundingBox(False)
+    return (pcbnew.ToMM(b.GetLeft()) - ORIGIN[0], pcbnew.ToMM(b.GetTop()) - ORIGIN[1],
+            pcbnew.ToMM(b.GetRight()) - ORIGIN[0], pcbnew.ToMM(b.GetBottom()) - ORIGIN[1])
+
+
+def under(fp, chip, pad, r, taken):
+    """Puts capacitor fp on the back under chip, on pad's side, r from the
+    centre (a row further out if that is full), as near in line with the pad
+    as the capacitors placed before it allow, ground pad inwards."""
+    fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+    c, p = chip.GetPosition(), pad.GetPosition()
+    cx, cy = pcbnew.ToMM(c.x) - ORIGIN[0], pcbnew.ToMM(c.y) - ORIGIN[1]
+    dx, dy = pcbnew.ToMM(p.x - c.x), pcbnew.ToMM(p.y - c.y)
+    n = ((1 if dx > 0 else -1), 0) if abs(dx) > abs(dy) else (0, (1 if dy > 0 else -1))
+    t = (-n[1], n[0])
+    s = dx * t[0] + dy * t[1]
+    for row in range(3):
+        radial = r + row * BACK_ROW
+        for k in range(25):
+            off = (k + 1) // 2 * 0.25 * (1 if k % 2 else -1)
+            along = s + off
+            if abs(along) > radial - 0.5:
+                continue
+            x, y = cx + n[0] * radial + t[0] * along, cy + n[1] * radial + t[1] * along
+            for rot in (0, 90, 180, 270):
+                fp.SetOrientationDegrees(rot)
+                fp.SetPosition(at(x, y))
+                g = [q for q in fp.Pads() if q.GetNetname() == GND][0].GetPosition()
+                if (pcbnew.ToMM(g.x) - ORIGIN[0] - x) * n[0] + (pcbnew.ToMM(g.y) - ORIGIN[1] - y) * n[1] < -0.1:
+                    break
+            b = box_back(fp)
+            if not any(overlaps(b, o) for o in taken):
+                taken.append(b)
+                return row
+    print(f'no room under {chip.GetReference()} for {fp.GetReference()}')
+
+
+# The link from a supply pin to its capacitor under the chip, laid before
+# routing (locked, so the router keeps it): out from the pin on the front,
+# STUB wide, to a via just past the pins' tips (or up to 1 mm further out or
+# to the side, the nearest place that keeps clear),
+# then on the back to the capacitor's supply pad: along the via's line and
+# in, in and along, or straight, whichever keeps clear first.  A via in
+# the band is the router's hardest small task; these are fixed by the
+# placement anyway.  Second-row capacitors are left to the router: their
+# ground pad lies between the via and their supply pad.
+STUB, LINK = 0.25, 0.3   # track widths, front and back
+LINK_VIA = (0.45, 0.2)
+
+
+def track(board, net, layer, a, b, width):
+    t = pcbnew.PCB_TRACK(board)
+    t.SetLayer(layer)
+    t.SetNet(net)
+    t.SetWidth(mm(width))
+    t.SetStart(a)
+    t.SetEnd(b)
+    t.SetLocked(True)
+    board.Add(t)
+
+
+def clear(board, net, shapes, layers):
+    """Whether shapes (on layers) keep 0.15 mm from every other net's
+    copper there."""
+    gap = mm(0.15)
+    items = list(board.GetTracks()) + list(board.GetPads())
+    for u in items:
+        if u.GetNetCode() == net.GetNetCode():
+            continue
+        for layer in layers:
+            if not u.IsOnLayer(layer):
+                continue
+            other = u.GetEffectiveShape(layer)
+            if any(other.Collide(sh, gap) for sh in shapes):
+                return False
+    return True
+
+
+def link(board, chip, pad, cap, vias):
+    """Lays pad's link to cap's supply pad, if it keeps clear of what is
+    there; vias holds the link vias placed so far (board units), which a new
+    one keeps 0.6 mm from.  Whether it was laid."""
+    c, p = chip.GetPosition(), pad.GetPosition()
+    dx, dy = p.x - c.x, p.y - c.y
+    n = ((1 if dx > 0 else -1), 0) if abs(dx) > abs(dy) else (0, (1 if dy > 0 else -1))
+    pb = pad.GetBoundingBox()
+    tip = (pb.GetRight() - p.x if n[0] > 0 else p.x - pb.GetLeft() if n[0] < 0
+           else pb.GetBottom() - p.y if n[1] > 0 else p.y - pb.GetTop())
+    net = pad.GetNet()
+    q = [x for x in cap.Pads() if x.GetNetCode() == pad.GetNetCode()][0].GetPosition()
+    first = tip + mm(0.15 + LINK_VIA[0] / 2)
+    t = (-n[1], n[0])
+    spots = sorted(((first + mm(o), mm(a)) for o in (0, 0.5, 1.0) for a in (0, 0.5, -0.5, 1.0, -1.0)),
+                   key=lambda e: (e[0] - first) ** 2 + e[1] ** 2)
+    for out, side in spots:
+        v = pcbnew.VECTOR2I(p.x + n[0] * out + t[0] * side, p.y + n[1] * out + t[1] * side)
+        if any((v - w).EuclideanNorm() < mm(LINK_VIA[0] + 0.15) for w in vias):
+            continue
+        if not (clear(board, net, [pcbnew.SHAPE_CIRCLE(v, mm(LINK_VIA[0] / 2))],
+                      [pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu])
+                and clear(board, net, [pcbnew.SHAPE_SEGMENT(p, v, mm(STUB))], [pcbnew.F_Cu])):
+            continue
+        # on the back: along the via's line (across the pins' direction) to
+        # the pad's column and in; in to the pad's line and along; straight
+        along = pcbnew.VECTOR2I(q.x, v.y) if n[0] == 0 else pcbnew.VECTOR2I(v.x, q.y)
+        inward = pcbnew.VECTOR2I(v.x, q.y) if n[0] == 0 else pcbnew.VECTOR2I(q.x, v.y)
+        for corner in (along, inward, None):
+            straight = corner is None or corner == v or corner == q
+            back = [(v, q)] if straight else [(v, corner), (corner, q)]
+            if clear(board, net, [pcbnew.SHAPE_SEGMENT(a, b, mm(LINK)) for a, b in back],
+                     [pcbnew.B_Cu]):
+                break
+        else:
+            continue
+        break
+    else:
+        return False
+    vias.append(v)
+    via = pcbnew.PCB_VIA(board)
+    via.SetPosition(v)
+    via.SetWidth(pcbnew.F_Cu, mm(LINK_VIA[0]))
+    via.SetDrill(mm(LINK_VIA[1]))
+    via.SetNet(net)
+    via.SetLocked(True)
+    board.Add(via)
+    track(board, net, pcbnew.F_Cu, p, v, STUB)
+    for a, b in back:
+        track(board, net, pcbnew.B_Cu, a, b, LINK)
+    return True
+
+
+# Pins boxed in on the top by the HDMI lanes: on the FPGA's top edge 38 to 41
+# lie between D2 (43, 42) and D1 (37, 36), whose traces both fan out to the
+# resistors' row.  Each gets a stub out and a via, laid before routing, so it
+# leaves on another layer; the vias alternate near and far, the pins being
+# 0.5 mm apart.  (No other pins can carry the lanes: 39 to 41 are the LED
+# drivers' and every other pair on the die's top edge is used.)
+ESCAPES = {'U1': ['38', '39', '40', '41']}
+
+
+def escapes(board, placed, vias):
+    for ref, nums in ESCAPES.items():
+        chip = placed[ref]
+        for k, num in enumerate(nums):
+            pad = chip.FindPadByNumber(num)
+            c, p = chip.GetPosition(), pad.GetPosition()
+            dx, dy = p.x - c.x, p.y - c.y
+            n = ((1 if dx > 0 else -1), 0) if abs(dx) > abs(dy) else (0, (1 if dy > 0 else -1))
+            pb = pad.GetBoundingBox()
+            tip = (pb.GetRight() - p.x if n[0] > 0 else p.x - pb.GetLeft() if n[0] < 0
+                   else pb.GetBottom() - p.y if n[1] > 0 else p.y - pb.GetTop())
+            out = tip + mm(0.15 + LINK_VIA[0] / 2 + (0.6 if k % 2 else 0))
+            v = pcbnew.VECTOR2I(p.x + n[0] * out, p.y + n[1] * out)
+            via = pcbnew.PCB_VIA(board)
+            via.SetPosition(v)
+            via.SetWidth(pcbnew.F_Cu, mm(LINK_VIA[0]))
+            via.SetDrill(mm(LINK_VIA[1]))
+            via.SetNet(pad.GetNet())
+            via.SetLocked(True)
+            board.Add(via)
+            track(board, pad.GetNet(), pcbnew.F_Cu, p, v, STUB)
+            vias.append(v)
+
+
+def ground_fill(board):
+    """The back's spare copper as ground: the capacitors' ground pads on
+    it, and through their vias and route-pcb.py's stitching, layer 2's
+    plane.  Layer 2 stays the solid plane, 0.2 mm under the top's signals;
+    this one is cut by the back's tracks and parts."""
+    z = pcbnew.ZONE(board)
+    z.SetLayer(pcbnew.B_Cu)
+    z.SetNet(board.FindNet(GND))
+    z.SetLocalClearance(mm(0.25))
+    z.SetMinThickness(mm(0.2))
+    # thermal reliefs (a solid joint would heat the ground pad far more than
+    # the supply pad's track), narrow enough that two spokes reach every pad
+    # between the tracks under the chips
+    z.SetThermalReliefGap(mm(0.25))
+    z.SetThermalReliefSpokeWidth(mm(0.3))
+    z.SetZoneName('GND on the back')
+    outline = z.Outline()
+    outline.NewOutline()
+    for x, y in [(0, 0), (WIDTH, 0), (WIDTH, DEPTH), (0, DEPTH)]:
+        outline.Append(at(x, y).x, at(x, y).y)
+    board.Add(z)
+
+
+def ground_vias(board, placed, caps, vias):
+    """Each capacitor's ground pad under a chip gets its own via to layer 2's
+    plane, beside the pad, inwards first: its return current goes straight
+    down, whatever the router runs across the pour.  vias as link()'s."""
+    gnd = board.FindNet(GND)
+    for cap, chip in caps:
+        g = [q for q in cap.Pads() if q.GetNetname() == GND][0]
+        s = [q for q in cap.Pads() if q.GetNetname() != GND][0]
+        p = g.GetPosition()
+        d = p - s.GetPosition()  # along the capacitor, inwards
+        n = (1 if d.x > 0 else -1, 0) if abs(d.x) > abs(d.y) else (0, 1 if d.y > 0 else -1)
+        t = (-n[1], n[0])
+        half = (g.GetBoundingBox().GetWidth() if n[0] else g.GetBoundingBox().GetHeight()) // 2
+        first = half + mm(0.15 + LINK_VIA[0] / 2)
+        spots = [(first, 0), (first + mm(0.3), 0), (0, first), (0, -first),
+                 (first, mm(0.5)), (first, -mm(0.5)), (0, first + mm(0.3)), (0, -first - mm(0.3))]
+        for o, a in spots:
+            v = pcbnew.VECTOR2I(p.x + n[0] * o + t[0] * a, p.y + n[1] * o + t[1] * a)
+            if any((v - w).EuclideanNorm() < mm(LINK_VIA[0] + 0.15) for w in vias):
+                continue
+            others = [w.GetPosition() for w in board.GetTracks() if w.Type() == pcbnew.PCB_VIA_T]
+            if any((v - w).EuclideanNorm() < mm(0.6) for w in others):
+                continue
+            if (clear(board, gnd, [pcbnew.SHAPE_CIRCLE(v, mm(LINK_VIA[0] / 2))],
+                      [pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu])
+                    and clear(board, gnd, [pcbnew.SHAPE_SEGMENT(p, v, mm(LINK))], [pcbnew.B_Cu])):
+                via = pcbnew.PCB_VIA(board)
+                via.SetPosition(v)
+                via.SetWidth(pcbnew.F_Cu, mm(LINK_VIA[0]))
+                via.SetDrill(mm(LINK_VIA[1]))
+                via.SetNet(gnd)
+                via.SetLocked(True)
+                board.Add(via)
+                track(board, gnd, pcbnew.B_Cu, p, v, LINK)
+                vias.append(v)
+                break
+        else:
+            print(f'{cap.GetReference()}: no room for its ground via')
+
+
+def vias_under(board, chip, n, pitch):
+    c = chip.GetPosition()
+    for i in range(n):
+        for j in range(n):
+            v = pcbnew.PCB_VIA(board)
+            v.SetPosition(pcbnew.VECTOR2I(c.x + mm((i - (n - 1) / 2) * pitch),
+                                          c.y + mm((j - (n - 1) / 2) * pitch)))
+            v.SetWidth(pcbnew.F_Cu, mm(THERMAL_VIA[0]))
+            v.SetDrill(mm(THERMAL_VIA[1]))
+            v.SetNet(board.FindNet(GND))
+            board.Add(v)
+
+# Protection at the connector it protects: ESD parts and TVS diodes, placed
+# first of all, at the nearest free place to the connector's pins on their
+# nets.  USB-C's, U9, is fixed beside its socket.
+PROTECT = {'U10': 'J2', 'U11': 'J2', 'D4': 'J4', 'D5': 'J4'}
 
 
 def fanout_bands(fp, m):
@@ -175,6 +494,31 @@ def fanout_bands(fp, m):
     return [(x0, y0 - m, x1, y1 + m), (x0 - m, y0, x1 + m, y1)]
 
 
+def minus(b, hole):
+    """Box b with hole taken out, as up to four boxes."""
+    if not overlaps(b, hole):
+        return [b]
+    x0, y0, x1, y1 = b
+    hx0, hy0, hx1, hy1 = max(hole[0], x0), max(hole[1], y0), min(hole[2], x1), min(hole[3], y1)
+    out = [(x0, y0, x1, hy0), (x0, hy1, x1, y1), (x0, hy0, hx0, hy1), (hx1, hy0, x1, hy1)]
+    return [o for o in out if o[2] - o[0] > 0.01 and o[3] - o[1] > 0.01]
+
+
+def slot(fp, pad, m):
+    """The band's box in front of fp's pad: m deep beyond the pad, SLOT
+    either side of it."""
+    c = fp.GetPosition()
+    p = pad.GetPosition()
+    pb = pad.GetBoundingBox()
+    px, py = pcbnew.ToMM(p.x) - ORIGIN[0], pcbnew.ToMM(p.y) - ORIGIN[1]
+    l, t = pcbnew.ToMM(pb.GetLeft()) - ORIGIN[0], pcbnew.ToMM(pb.GetTop()) - ORIGIN[1]
+    r, b = pcbnew.ToMM(pb.GetRight()) - ORIGIN[0], pcbnew.ToMM(pb.GetBottom()) - ORIGIN[1]
+    dx, dy = p.x - c.x, p.y - c.y
+    if abs(dx) > abs(dy):  # a pin on the left or right side
+        return (r, py - SLOT, r + m, py + SLOT) if dx > 0 else (l - m, py - SLOT, l, py + SLOT)
+    return (px - SLOT, b, px + SLOT, b + m) if dy > 0 else (px - SLOT, t - m, px + SLOT, t)
+
+
 def box(fp):
     """The courtyard, board coordinates: (x0, y0, x1, y1)."""
     fp.BuildCourtyardCaches()
@@ -184,8 +528,11 @@ def box(fp):
             pcbnew.ToMM(b.GetRight()) - ORIGIN[0], pcbnew.ToMM(b.GetBottom()) - ORIGIN[1])
 
 
+TOUCH = 0.0001  # mm: courtyards may touch, to rounding, but not overlap
+
+
 def overlaps(a, b):
-    return a[0] < b[2] - 0.01 and b[0] < a[2] - 0.01 and a[1] < b[3] - 0.01 and b[1] < a[3] - 0.01
+    return a[0] < b[2] - TOUCH and b[0] < a[2] - TOUCH and a[1] < b[3] - TOUCH and b[1] < a[3] - TOUCH
 
 
 # Nets a part's pads need no track along the board for: ground, a via to the
@@ -286,10 +633,67 @@ def thermal_vias(board, placed):
                 board.Add(v)
 
 
+# The HDMI lanes' series resistors as one row between the socket and the
+# FPGA, in the order of the socket's pins (which tools/fpga-hdmi.pcf follows
+# round the package), each its HDMI pad towards the socket: then the lanes'
+# traces reach both ends without crossing, all on the top layer.
+ROW = ('J6', 'U1')
+
+
+def series_row(placed, taken, keep_out):
+    """Places the row; the courtyards go into taken.  keep_out: taken's
+    boxes the row may lie in (the FPGA's fan-out band, the TMDS corridor)."""
+    sock, chip = placed[ROW[0]], placed[ROW[1]]
+    pins = sorted((p for p in sock.Pads() if p.GetNetname() in HDMI),
+                  key=lambda p: (p.GetPosition().x, p.GetPosition().y))
+    res = {}
+    for fp in placed.values():
+        if re.fullmatch(r'R\d+', fp.GetReference()):
+            for q in fp.Pads():
+                res[q.GetNetname()] = fp
+    row = [res[p.GetNetname()] for p in pins]
+    sy = pcbnew.ToMM(pins[0].GetPosition().y) - ORIGIN[1]
+    d = 1 if chip.GetPosition().y > pins[0].GetPosition().y else -1
+    ends = [pcbnew.ToMM(p.GetPosition().x) - ORIGIN[0] for p in pins]
+    ends += [pcbnew.ToMM(q.GetPosition().x) - ORIGIN[0] for q in chip.Pads() if q.GetNetname() in HDMI]
+    cx = sum(ends) / len(ends)
+    for fp in row:  # its axis across the row, the HDMI pad towards the socket
+        for rot in (0, 90, 180, 270):
+            fp.SetOrientationDegrees(rot)
+            fp.SetPosition(at(cx, sy))
+            h = [q for q in fp.Pads() if q.GetNetname() in HDMI and q.GetNetname().startswith('/HDMI')][0]
+            o = [q for q in fp.Pads() if q is not h][0]
+            if abs(h.GetPosition().x - o.GetPosition().x) < 10 and (o.GetPosition().y - h.GetPosition().y) * d > 0:
+                break
+    b = box(row[0])
+    w, half = b[2] - b[0], (b[3] - b[1]) / 2
+    rest = [t for t in taken if t not in keep_out]
+    for k in range(80):
+        y = sy + d * (ROW_GAP + half + k * 0.25)
+        boxes = []
+        for i, fp in enumerate(row):
+            fp.SetPosition(at(cx + (i - (len(row) - 1) / 2) * w, y))
+            boxes.append(box(fp))
+        if not any(overlaps(a, t) for a in boxes for t in rest):
+            taken += boxes
+            return [fp.GetReference() for fp in row]
+    print('no room for the HDMI resistors\' row')
+    return []
+
+
+def partner_net(n):
+    """A differential pair's other net (_P for _N), or None."""
+    m = re.fullmatch(r'(.*)_([PN])', n)
+    return m and f'{m.group(1)}_{"N" if m.group(2) == "P" else "P"}'
+
+
 # Resistor pairs standing in for one odd value (gen-schematic.py's dac()):
 # in series, through a middle net named *_M, or in parallel, on the same two
 # nets.  The second of a pair goes next to the first, as one part would sit:
-# end to end along its axis, the middle pads facing, or side by side.
+# end to end along its axis, the middle pads facing, or side by side.  And
+# a differential pair's series resistors (the TMDS lanes'), one in each wire:
+# side by side the same way round, so the pair's two wires leave and reach
+# them together, as a lane's pins on the FPGA and the socket lie.
 def pairs(nets):
     pads = {}
     for (ref, pin), n in nets.items():
@@ -303,15 +707,18 @@ def pairs(nets):
             shared = set(pa.values()) & set(pb.values())
             if set(pa.values()) == set(pb.values()):
                 out[a], out[b] = (b, 'parallel', None), (a, 'parallel', None)
+            elif {partner_net(n) for n in pa.values()} == set(pb.values()):
+                out[a], out[b] = (b, 'parallel', None), (a, 'parallel', None)
             elif len(shared) == 1 and shared.pop().endswith('_M'):
                 m = (set(pa.values()) & set(pb.values())).pop()
                 out[a], out[b] = (b, 'series', m), (a, 'series', m)
     return out
 
 
-def beside(first, fp, kind, mid, taken, commit=True):
+def beside(first, fp, kind, mid, taken, commit=True, targets=None):
     """Places fp against first as the pair's kind has it; False if no room.
-    Without commit, only says whether it would fit."""
+    Without commit, only says whether it would fit.  Of the places that fit,
+    the one whose pads lie nearest targets (net: [(x, y)]) on their nets."""
     fb = box(first)
     rot = first.GetOrientationDegrees()
     fp.SetOrientationDegrees(rot)
@@ -339,6 +746,8 @@ def beside(first, fp, kind, mid, taken, commit=True):
                     or b[3] > DEPTH - EDGE_MARGIN or any(overlaps(b, t) for t in taken)):
                 continue
             gap = 0
+            for n, px, py in pads_at(fp) if targets else []:
+                gap += min((abs(px - tx) + abs(py - ty) for tx, ty in targets.get(n, [])), default=0)
             if mid:  # the middle pads as near as they go
                 p = [q for q in fp.Pads() if q.GetNetname() == mid][0].GetPosition()
                 gap = abs(pcbnew.ToMM(p.x) - mx) + abs(pcbnew.ToMM(p.y) - my)
@@ -366,6 +775,7 @@ POWER = ['/+3V3', '/+1V2', '/A3V3', '/VCCPLL', '/VCORE', '/VPHY', '/VPLL', '/VPP
 # +3V3 fills the rest of it.  The router doesn't see that fill (route-pcb.py
 # takes it out for the export), so it routes +3V3 as a net like any other;
 # the fill, poured round the tracks afterwards, joins up what it routed.
+# The back is a ground fill the same way (ground_fill()), stitched to layer 2.
 PLANES = {pcbnew.In1_Cu: '/GND'}
 POURS = {pcbnew.In2_Cu: '/+3V3'}
 
@@ -374,9 +784,19 @@ RULES = {  # board setup, mm
     'min_clearance': 0.127, 'min_track_width': 0.127, 'min_via_diameter': 0.45,
     'min_through_hole_diameter': 0.2, 'min_hole_clearance': 0.25,
     'min_copper_edge_clearance': 0.3, 'min_hole_to_hole': 0.25,
+    # One thermal spoke is enough: under the chips the router's tracks on the
+    # back leave some capacitors' ground pads one way into the pour, and a
+    # solid joint instead would heat the ground pad far more than the supply
+    # pad at reflow.
+    'min_resolved_spokes': 1,
 }
+# The HDMI lanes, FPGA to resistor to socket: Default's sizes, but a class
+# of their own (route-pcb.py's LAYERS can keep it to the top layer).
+HDMI = [f'/{side}_{lane}_{s}' for side in ('TMDS', 'HDMI') for lane in ('CLK', 'D0', 'D1', 'D2')
+        for s in 'PN']
 CLASSES = [  # name, track, clearance, via, via drill, nets
-    ('Default', 0.15, 0.15, 0.6, 0.3, []),
+    ('Default', 0.15, 0.15, 0.45, 0.2, []),
+    ('HDMI', 0.15, 0.15, 0.45, 0.2, HDMI),
     ('Power5V', 0.8, 0.15, 0.8, 0.4, POWER_5V),
     ('Power', 0.4, 0.15, 0.8, 0.4, POWER),
 ]
@@ -405,6 +825,25 @@ def rules(board):
     ns.RecomputeEffectiveNetclasses()
     for layer in PLANES:
         board.SetLayerType(layer, pcbnew.LT_POWER)
+
+
+# Custom rules, which KiCad keeps beside the project in fructus.kicad_dru.
+# The two wires of each HDMI pair within SKEW of each other's length, on
+# each side of the series resistors.  At 640 x 480 (252 Mbit/s a lane) a
+# source may skew a pair by 0.15 of a bit, about 90 mm of track: 10 mm is to
+# catch a lopsided route, not a limit of the link.
+SKEW = 10
+PAIRS = [f'{side}_{lane}' for side in ('TMDS', 'HDMI') for lane in ('CLK', 'D0', 'D1', 'D2')]
+
+
+def custom_rules():
+    out = ['(version 1)', '']
+    for name in PAIRS:
+        out += [f'(rule "skew {name}"',
+                f'  (condition "A.inDiffPair(\'/{name}\')")',
+                f'  (constraint skew (max {SKEW}mm)))', '']
+    with open(f'{HERE}/fructus.kicad_dru', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(out))
 
 
 def project():
@@ -520,8 +959,9 @@ def main():
 
     taken = [box(fp) for fp in list(placed.values()) + holes if fp.GetReference() in AT_EDGE
              or fp.GetReference() in FIXED or fp in holes]
-    for ref, m in FANOUT.items():
-        taken += fanout_bands(placed[ref], m)
+    bands = {ref: fanout_bands(placed[ref], m) for ref, m in FANOUT.items()}
+    for b in bands.values():
+        taken += b
     taken += CORRIDORS
     # the bigger parts first, while there is room near the anchors
     order = sorted(((g, fp) for g, fps in groups.items() for fp in fps),
@@ -532,6 +972,46 @@ def main():
             for n, x, y in pads_at(fp):
                 targets.setdefault(n, []).append((x, y))
     partner, done = pairs(nets), set()
+    for ref in series_row(placed, taken, [b for bs in bands.values() for b in bs] + CORRIDORS):
+        for n, x, y in pads_at(placed[ref]):
+            targets.setdefault(n, []).append((x, y))
+        done.add(ref)
+    for ref, conn in PROTECT.items():
+        fp = placed[ref]
+        mine = {n for n, _, _ in pads_at(fp)}
+        pins = [(n, x, y) for n, x, y in pads_at(placed[conn]) if n in mine]
+        near = {}
+        for n, x, y in pins:
+            near.setdefault(n, []).append((x, y))
+        settle(fp, (sum(x for _, x, _ in pins) / len(pins), sum(y for _, _, y in pins) / len(pins)),
+               taken, near)
+        for n, x, y in pads_at(fp):
+            targets.setdefault(n, []).append((x, y))
+        done.add(ref)
+    back, links = [], []  # the back's courtyards; the supply links to lay
+    for ref, (ic, num) in DECOUPLE.items():
+        fp, pad = placed[ref], placed[ic].FindPadByNumber(num)
+        if ic in BACK:
+            if under(fp, placed[ic], pad, BACK[ic][0], back) == 0:
+                links.append((placed[ic], pad, fp))
+            for n_, px, py in pads_at(fp):
+                targets.setdefault(n_, []).append((px, py))
+            done.add(ref)
+            continue
+        x = pcbnew.ToMM(pad.GetPosition().x) - ORIGIN[0]
+        y = pcbnew.ToMM(pad.GetPosition().y) - ORIGIN[1]
+        view = list(taken)
+        if ic in bands:  # the band, with the slot in front of this pin
+            hole = slot(placed[ic], pad, FANOUT[ic])
+            view = [t for t in taken if t not in bands[ic]]
+            view += [piece for b in bands[ic] for piece in minus(b, hole)]
+        n = len(view)
+        settle(fp, (x, y), view, {pad.GetNetname(): [(x, y)]})
+        if len(view) > n:
+            taken.append(view[-1])
+        for n_, px, py in pads_at(fp):
+            targets.setdefault(n_, []).append((px, py))
+        done.add(ref)
     for g, fp in order:
         ref = fp.GetReference()
         if ref in done:
@@ -547,7 +1027,7 @@ def main():
         done.add(ref)
         if ref in partner:
             second = placed[other]
-            if not beside(fp, second, kind, mid, taken):
+            if not beside(fp, second, kind, mid, taken, targets=targets):
                 print(f'{other} not beside {ref}: placed apart')
                 settle(second, ANCHORS[g], taken, targets)
             else:
@@ -556,15 +1036,247 @@ def main():
             done.add(other)
 
     thermal_vias(board, placed)
+    ground_fill(board)
+    for ref, (r, vias) in BACK.items():
+        if vias:
+            vias_under(board, placed[ref], *vias)
+    laid = []
+    ground_vias(board, placed, [(placed[ref], placed[ic]) for ref, (ic, _) in DECOUPLE.items()
+                                if ic in BACK], laid)
+    escapes(board, placed, laid)
+    for chip, pad, cap in links:
+        if not link(board, chip, pad, cap, laid):
+            print(f'{cap.GetReference()} left to the router: no clear link')
     rules(board)
     for layer, net in {**PLANES, **POURS}.items():
         plane(board, layer, net)
     # planes are filled later, on the saved board: filling this one crashes
     check(board)
+    sent = labels(board)
+    if sent:
+        print(f'{len(sent)} labels on the fab layer, no room on the silkscreen:', ' '.join(sent))
     pcbnew.SaveBoard(out, board)
     project()
+    custom_rules()
     if os.path.abspath(out) != f'{HERE}/fructus.kicad_pcb':
-        shutil.copy(f'{HERE}/fructus.kicad_pro', out[:-len('.kicad_pcb')] + '.kicad_pro')
+        for ext in ('.kicad_pro', '.kicad_dru'):
+            shutil.copy(f'{HERE}/fructus{ext}', out[:-len('.kicad_pcb')] + ext)
+
+
+# --- the parts' labels -------------------------------------------------------------
+# Each reference on its side's silkscreen, at the first place clear of pads,
+# holes, silkscreen lines, the other labels and the outline: inside the
+# outline of a part big enough, else beside it, each side's middle first;
+# off other parts' outlines where it can be (a label on a part is hidden
+# once the part is on), then on them.  1 mm text, else 0.8.  With no such
+# place the reference goes to the fab layer: in the assembly drawing, not on
+# the board.
+LABEL_SIZES = (1.0, 0.8)
+LABEL_GAP = 0.15   # mm from what it must clear (JLC: 0.15 silk to pad)
+LABEL_EDGE = 0.3   # mm inside the outline
+CELL = 2.0         # mm, the obstacle grid's
+
+
+def labels(board):
+    """Places them; the references sent to the fab layer."""
+    gap = mm(LABEL_GAP)
+    edge = board.GetBoardEdgesBoundingBox()
+    edge.Inflate(-mm(LABEL_EDGE))
+    sides = {pcbnew.F_Cu: (pcbnew.F_SilkS, pcbnew.F_CrtYd, pcbnew.F_Fab),
+             pcbnew.B_Cu: (pcbnew.B_SilkS, pcbnew.B_CrtYd, pcbnew.B_Fab)}
+
+    def cells(b):
+        c = mm(CELL)
+        for i in range(b.GetLeft() // c, b.GetRight() // c + 1):
+            for j in range(b.GetTop() // c, b.GetBottom() // c + 1):
+                yield i, j
+
+    hard = {s: {} for s in sides}   # side: cell: [(bbox, shape)]
+    soft = {s: [] for s in sides}   # side: [(courtyard bbox, ref)]
+
+    def add(side, b, shape):
+        b = pcbnew.BOX2I(b.GetPosition(), b.GetSize())
+        b.Inflate(gap)
+        for k in cells(b):
+            hard[side].setdefault(k, []).append((b, shape))
+
+    for fp in board.GetFootprints():
+        fp.BuildCourtyardCaches()
+        for side, (silk, crt, _) in sides.items():
+            for pad in fp.Pads():
+                if pad.IsOnLayer(side):
+                    add(side, pad.GetBoundingBox(), pad.GetEffectiveShape(side))
+                elif pad.GetDrillSize().x:  # a hole, plated or not
+                    add(side, pad.GetBoundingBox(), pad.GetEffectiveHoleShape())
+            if fp.GetLayer() == side:
+                c = fp.GetCourtyard(crt)
+                if not c.IsEmpty():
+                    soft[side].append((c.BBox(), fp.GetReference()))
+        for g in fp.GraphicalItems():
+            for side, (silk, _, _) in sides.items():
+                if g.GetLayer() == silk and g.Type() == pcbnew.PCB_SHAPE_T:
+                    add(side, g.GetBoundingBox(), g.GetEffectiveShape(silk))
+    for d in board.GetDrawings():
+        for side, (silk, _, _) in sides.items():
+            if d.GetLayer() == silk:
+                add(side, d.GetBoundingBox(), None)
+
+    def clear(side, b):
+        if not edge.Contains(b.GetOrigin()) or not edge.Contains(b.GetEnd()):
+            return False
+        rect = pcbnew.SHAPE_RECT(b)
+        for k in cells(b):
+            for ob, shape in hard[side].get(k, []):
+                if ob.Intersects(b) and (shape is None or shape.Collide(rect, gap)):
+                    return False
+        return True
+
+    def spots(cb):
+        """(angle, centre or (side, along, out)) to try, in order."""
+        mid = cb.GetCenter()
+        yield 0, mid
+        yield 90, mid
+        for out in (0, 0.5, 1.0):  # beside the outline, then a little off it
+            for k in range(0, 13):  # slid along the side, 0.25 mm steps, both ways
+                for s in ((0, 1, -1) if k == 0 else (1, -1)):
+                    d = mm(0.25 * k) * s
+                    yield 0, ('below', mid.x + d, out)
+                    yield 0, ('above', mid.x + d, out)
+                    yield 90, ('right', mid.y + d, out)
+                    yield 90, ('left', mid.y + d, out)
+
+    def outline(fp):
+        c = fp.GetCourtyard(sides[side_of(fp)][1])
+        return c.BBox() if not c.IsEmpty() else fp.GetBoundingBox(False)
+
+    def to_fab(fp):
+        f = fp.Reference()
+        f.SetLayer(sides[side_of(fp)][2])
+        f.SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
+        f.SetTextThickness(mm(0.12))
+        f.SetTextAngleDegrees(0)
+        f.SetPosition(outline(fp).GetCenter())
+
+    # the labels to place: (text item, side, outline, the parts it names);
+    # a row's parts' own references go to the fab layer
+    items = []
+    named = set()
+    for side, members in rows(board):
+        first, last = members[0].GetReference(), members[-1].GetReference()
+        t = pcbnew.PCB_TEXT(board)
+        t.SetText(f'{first}-{re.sub(r"[A-Z]+", "", last)}')
+        t.SetLayer(sides[side][0])
+        if side == pcbnew.B_Cu:
+            t.SetMirrored(True)
+        board.Add(t)
+        cb = outline(members[0])
+        for fp in members[1:]:
+            cb.Merge(outline(fp))
+        items.append((t, side, cb, members))
+        for fp in members:
+            to_fab(fp)
+            named.add(fp.GetReference())
+    for fp in board.GetFootprints():
+        f = fp.Reference()
+        if not f.IsVisible() or fp.GetReference().startswith('H') or fp.GetReference() in named:
+            continue
+        items.append((f, side_of(fp), outline(fp), [fp]))
+
+    # every clear place of every label, then the labels with the fewest
+    # places first, each at its best: a part boxed in gets the one place it
+    # has before a neighbour with many takes it
+    places = {}
+    for k, (f, side, cb, members) in enumerate(items):
+        own = {fp.GetReference() for fp in members}
+        found = []
+        for z, size in enumerate(LABEL_SIZES):
+            f.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size)))
+            f.SetTextThickness(mm(0.15 if size >= 1 else 0.12))
+            for n, (angle, where) in enumerate(spots(cb)):
+                f.SetTextAngleDegrees(angle)
+                f.SetPosition(cb.GetCenter())
+                tb = f.GetBoundingBox()
+                w, h = tb.GetWidth(), tb.GetHeight()
+                if isinstance(where, tuple):
+                    kind, along, out = where
+                    o = gap + mm(out)
+                    pos = {'below': pcbnew.VECTOR2I(along, cb.GetBottom() + o + h // 2),
+                           'above': pcbnew.VECTOR2I(along, cb.GetTop() - o - h // 2),
+                           'right': pcbnew.VECTOR2I(cb.GetRight() + o + w // 2, along),
+                           'left': pcbnew.VECTOR2I(cb.GetLeft() - o - w // 2, along)}[kind]
+                else:
+                    pos = where
+                f.SetPosition(pos)
+                tb = f.GetBoundingBox()
+                if not clear(side, tb):
+                    continue
+                on = any(ob.Intersects(tb) for ob, ref in soft[side] if ref not in own)
+                tb = pcbnew.BOX2I(tb.GetPosition(), tb.GetSize())
+                tb.Inflate(gap // 2)
+                found.append(((on, z, n), size, angle, pos, tb))
+        places[k] = sorted(found, key=lambda e: e[0])
+    sent = []
+    while places:
+        k = min(places, key=lambda r: (len(places[r]), r))
+        found = places.pop(k)
+        f, side, cb, members = items[k]
+        if not found:
+            if f.Type() == pcbnew.PCB_TEXT_T:  # a row's: its parts stay on the fab layer
+                board.Delete(f)
+            else:
+                to_fab(members[0])
+            sent += [fp.GetReference() for fp in members]
+            continue
+        _, size, angle, pos, tb = found[0]
+        f.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size)))
+        f.SetTextThickness(mm(0.15 if size >= 1 else 0.12))
+        f.SetTextAngleDegrees(angle)
+        f.SetPosition(pos)
+        for r in places:
+            if items[r][1] == side:
+                places[r] = [e for e in places[r] if not e[4].Intersects(tb)]
+    return sorted(sent)
+
+
+def side_of(fp):
+    return pcbnew.B_Cu if fp.GetLayer() == pcbnew.B_Cu else pcbnew.F_Cu
+
+
+def rows(board):
+    """Runs of three or more like parts side by side in a line, outlines
+    touching, the same way round, their references consecutive along it:
+    [(side, [footprint, ...] in order)], labelled as one ("R65-72")."""
+    out = []
+    groups = {}
+    for fp in board.GetFootprints():
+        m = re.fullmatch(r'([A-Z]+)(\d+)', fp.GetReference())
+        if m and fp.Reference().IsVisible():
+            key = (side_of(fp), m.group(1), str(fp.GetFPID().GetUniStringLibItemName()),
+                   round(fp.GetOrientationDegrees()) % 180)
+            groups.setdefault(key, []).append((int(m.group(2)), fp))
+    for (side, _, _, _), parts in groups.items():
+        for axis in (0, 1):  # along x, then along y
+            lines = {}
+            for n, fp in parts:
+                p = fp.GetPosition()
+                lines.setdefault((p.y, p.x)[axis], []).append(((p.x, p.y)[axis], n, fp))
+            for line in lines.values():
+                line.sort(key=lambda e: e[0])
+                run = [line[0]]
+                for e in line[1:] + [None]:
+                    prev = run[-1]
+                    if e is not None:
+                        a, b = prev[2].GetBoundingBox(False), e[2].GetBoundingBox(False)
+                        a.Inflate(mm(0.3))
+                        step = e[1] - prev[1]
+                        if a.Intersects(b) and abs(step) == 1 and (len(run) == 1 or step == run[1][1] - run[0][1]):
+                            run.append(e)
+                            continue
+                    if len(run) >= 3:
+                        out.append((side, [fp for _, _, fp in run]))
+                    if e is not None:
+                        run = [e]
+    return out
 
 
 def check(board):
@@ -573,16 +1285,17 @@ def check(board):
     boxes = []
     for fp in board.GetFootprints():
         fp.BuildCourtyardCaches()
-        c = fp.GetCourtyard(pcbnew.F_CrtYd)
+        side = pcbnew.B_CrtYd if fp.GetLayer() == pcbnew.B_Cu else pcbnew.F_CrtYd
+        c = fp.GetCourtyard(side)
         b = c.BBox() if not c.IsEmpty() else fp.GetBoundingBox(False)
         x0, y0 = pcbnew.ToMM(b.GetLeft()) - ORIGIN[0], pcbnew.ToMM(b.GetTop()) - ORIGIN[1]
         x1, y1 = pcbnew.ToMM(b.GetRight()) - ORIGIN[0], pcbnew.ToMM(b.GetBottom()) - ORIGIN[1]
-        boxes.append((fp.GetReference(), x0, y0, x1, y1))
+        boxes.append((fp.GetReference(), side, x0, y0, x1, y1))
         if fp.GetReference() not in AT_EDGE and (x0 < 0 or y0 < 0 or x1 > WIDTH or y1 > DEPTH):
             print(f'{fp.GetReference()} is off the board')
-    for i, (a, ax0, ay0, ax1, ay1) in enumerate(boxes):
-        for b, bx0, by0, bx1, by1 in boxes[i + 1:]:
-            if ax0 < bx1 - 0.01 and bx0 < ax1 - 0.01 and ay0 < by1 - 0.01 and by0 < ay1 - 0.01:
+    for i, (a, aside, ax0, ay0, ax1, ay1) in enumerate(boxes):
+        for b, bside, bx0, by0, bx1, by1 in boxes[i + 1:]:
+            if aside == bside and overlaps((ax0, ay0, ax1, ay1), (bx0, by0, bx1, by1)):
                 print(f'overlap: {a} {b}')
 
 
