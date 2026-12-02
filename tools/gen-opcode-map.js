@@ -359,11 +359,15 @@ if (process.argv.includes('--svg')) {
     { f: SANS, s: 11, c: FAINT });
   const H = keyBottom + 46;
 
-  process.stdout.write(
+  // EXIT ONLY ONCE THE WRITE HAS DRAINED.  Into a pipe - gen-manual.js reads
+  // this through execFileSync - stdout is asynchronous, and exiting straight
+  // after write() cut the map off at the pipe's 64 KiB, so the manual's map
+  // stopped part way down at random.
+  await new Promise((done) => process.stdout.write(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
     `viewBox="0 0 ${W} ${H}" role="img" aria-label="Fructus opcode map"` +
     ` font-family="${MONO}" fill="${INK}">\n` +
-    `<rect width="${W}" height="${H}" fill="#ffffff"/>\n` + g.join('\n') + `\n</svg>\n`);
+    `<rect width="${W}" height="${H}" fill="#ffffff"/>\n` + g.join('\n') + `\n</svg>\n`, done));
   process.exit(0);
 }
 
