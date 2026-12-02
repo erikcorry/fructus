@@ -19,7 +19,7 @@ instructions take one cycle, whatever their length, in a three-stage pipeline.
 Full barrel shifter and a 16×16 multiply, either half, in two of the iCE40's DSPs,
 and a dynamic branch predictor in one block RAM, but no cache.
 
-![The Fructus opcode map: 159 assigned first bytes in an eight-column grid, coloured by addressing mode, with a key](docs/opcodes.svg)
+![The Fructus opcode map: 169 assigned first bytes in an eight-column grid, coloured by addressing mode, with a key](docs/opcodes.svg)
 
 The [instruction set reference](docs/fructus-isa.pdf) (PDF) has a page for every
 instruction: each of its encodings in hex and drawn bit by bit, its cycle
