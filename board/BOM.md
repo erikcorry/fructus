@@ -5,7 +5,7 @@ script, not this file.  JLC assembles from `fructus-jlc-bom.csv`, the same
 parts.  LCSC is the parts' shop; JLC's page says whether a part is a basic
 one (no loading fee) or extended.
 
-## Fitted: 166 parts of 61 kinds
+## Fitted: 168 parts of 61 kinds
 
 | qty | value | part | references | footprint | for | LCSC | JLC |
 |---:|---|---|---|---|---|---|---|
@@ -55,7 +55,7 @@ one (no loading fee) or extended.
 | 1 | 22k | resistor | R47 | R_0603_1608Metric | Audio: filter | [C31850](https://www.lcsc.com/product-detail/C31850.html) | [part](https://jlcpcb.com/partdetail/C31850) |
 | 1 | 8.2k | resistor | R48 | R_0603_1608Metric | Audio: filter | [C25981](https://www.lcsc.com/product-detail/C25981.html) | [part](https://jlcpcb.com/partdetail/C25981) |
 | 4 | 100k | resistor | R49, R50, R51, R57 | R_0603_1608Metric | Audio: filter; Audio: amp | [C25803](https://www.lcsc.com/product-detail/C25803.html) | [part](https://jlcpcb.com/partdetail/C25803) |
-| 1 | 0 | resistor | R52 | R_0603_1608Metric | Audio: filter | [C21189](https://www.lcsc.com/product-detail/C21189.html) | [part](https://jlcpcb.com/partdetail/C21189) |
+| 3 | 0 | resistor | R52, R80, R81 | R_0603_1608Metric | Audio: filter; Supply links | [C21189](https://www.lcsc.com/product-detail/C21189.html) | [part](https://jlcpcb.com/partdetail/C21189) |
 | 2 | 18k | resistor | R58, R59 | R_0603_1608Metric | Audio: amp | [C25810](https://www.lcsc.com/product-detail/C25810.html) | [part](https://jlcpcb.com/partdetail/C25810) |
 | 13 | 270 | resistor | R61, R62, R63, R64, R65, R66, R67, R68, R71, R72, R73, R74, R75 | R_0603_1608Metric | HDMI; SPI header | [C22966](https://www.lcsc.com/product-detail/C22966.html) | [part](https://jlcpcb.com/partdetail/C22966) |
 | 1 | 15k | resistor | R70 | R_0402_1005Metric | HDMI | [C25756](https://www.lcsc.com/product-detail/C25756.html) | [part](https://jlcpcb.com/partdetail/C25756) |

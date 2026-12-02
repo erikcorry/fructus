@@ -13,7 +13,9 @@ chips to their decoupling on the back, and the USB-C socket's far VBUS pad to
 the ESD chip, are laid.  It also places each part's
 label on the silkscreen clear of pads, holes and the other labels, or, where
 the parts are packed too tightly for one, on the fab layer (the assembly
-drawing).  `route-pcb.py` then routes it with Freerouting, about three minutes
+drawing).  On the back's silkscreen it puts `art/opcode-artwork.png`, a
+stylised opcode map, 0.2 mm a pixel, where it covers no part, pad or hole: it
+stops if a change of layout puts one under it.  `route-pcb.py` then routes it with Freerouting, about three minutes
 at the Pi 4's 85 x 56 mm, balances the tracks into small parts' pads against
 tombstoning, takes out the router's dead stubs and vias, splits tracks where
 another ends on their middle (KiCad calls those dangling), and stitches the

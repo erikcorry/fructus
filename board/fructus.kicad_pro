@@ -408,6 +408,14 @@
       },
       {
         "netclass": "Power",
+        "pattern": "/3V3_REG"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/1V2_REG"
+      },
+      {
+        "netclass": "Power",
         "pattern": "/A3V3"
       },
       {

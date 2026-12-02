@@ -132,9 +132,10 @@ parts = []  # (ref, value, footprint, LCSC, dnp, symbol, group), for the BOMs
 group = ''
 
 
-def place(ref, lib_id, value, x, y, nets, fp='', lcsc='', rot=0, dnp=False, unit_dx=0):
-    """nets: pin number -> net; a pin not named gets a no-connect mark."""
-    if not ref.startswith('#'):
+def place(ref, lib_id, value, x, y, nets, fp='', lcsc='', rot=0, dnp=False, unit_dx=0, bom=True):
+    """nets: pin number -> net; a pin not named gets a no-connect mark.  bom=False:
+    copper only, nothing to buy or place (a test pad)."""
+    if not ref.startswith('#') and bom:
         parts.append((ref, value, fp, lcsc, dnp, lib_id, group))
     _, pins = symbol(lib_id)
     x, y = round(x / 2.54) * 2.54, round(y / 2.54) * 2.54  # pins land on the connection grid
@@ -165,7 +166,7 @@ def place(ref, lib_id, value, x, y, nets, fp='', lcsc='', rot=0, dnp=False, unit
         two = len(pins) == 2
         o = 3.81 if two else 0
         lines = [f'(symbol (lib_id "{lib_id}") (at {xu} {yu} {rot}) (unit {unit}) (exclude_from_sim no) '
-                 f'(in_bom yes) (on_board yes) (dnp {"yes" if dnp else "no"}) (uuid "{uid()}")',
+                 f'(in_bom {"yes" if bom else "no"}) (on_board yes) (dnp {"yes" if dnp else "no"}) (uuid "{uid()}")',
                  prop('Reference', ref, 0, -o - 0.5 if two else -3),
                  prop('Value', value, 0, o - 1 if two else 3),
                  prop('Footprint', fp, h=hide), prop('Datasheet', '~', h=hide),
@@ -259,6 +260,12 @@ class Column:
     def fuse(self, value, a, b, lcsc):
         self.row('F', 'Device:Polyfuse', value, a, b, FUSE, lcsc)
 
+    def probe(self, net):
+        """A test pad: a plated 1 mm hole, for a probe's tip or hook or a wire."""
+        place(ref('TP'), 'Connector:TestPoint', net.lstrip('+'), self.x, self.y, {'1': net},
+              'TestPoint:TestPoint_THTPad_D2.0mm_Drill1.0mm', bom=False)
+        self.y += 7.62
+
     def flag(self, net):
         place(ref('#FLG'), 'power:PWR_FLAG', 'PWR_FLAG', self.x, self.y, {'1': net}, rot=0)
         self.y += 7.62
@@ -269,6 +276,7 @@ class Column:
 # =============================================================================
 
 W = 88.9  # a column of rows
+SPARE_X, SPARE_Y = 420, 200  # an empty part of the sheet, for the late additions
 
 # --- FPGA: pins as board/fructus.pcf ------------------------------------------------
 fpga = {
@@ -327,9 +335,9 @@ c.r('5.1k', 'USBC_CC1', 'GND')
 c.r('5.1k', 'USBC_CC2', 'GND')
 c = Column(x, 60, 'Regulators')
 c.c('4.7u', '+5V')
-c.c('4.7u', '+3V3')
+c.c('4.7u', '3V3_REG')
 c.c('4.7u', '+5V')
-c.c('4.7u', '+1V2')
+c.c('4.7u', '1V2_REG')
 c.bead('+5V', '5V_A')
 c.c('4.7u', '5V_A')
 c.c('4.7u', 'A3V3')
@@ -493,14 +501,30 @@ c.c('0.1u', '+3V3')
 # bus's own pull-ups make its highs.
 c.r('2.2k', '+3V3', 'i2c_sda')
 c.r('2.2k', '+3V3', 'i2c_scl')
+# For diagnosing a dead board.  Each regulator feeds its rail through a 0 ohm
+# link: take the link off and a short shows on one side of it, the regulator's
+# or the load's, and an ammeter across its pads reads the rail's current.
+# Last of the resistors, so the others keep their numbers.
+c = Column(SPARE_X, SPARE_Y, 'Supply links')
+c.r('0', '3V3_REG', '+3V3')
+c.r('0', '1V2_REG', '+1V2')
+# Test pads, plated holes with no part in them, each with a ground beside it
+# for a scope probe's short ground lead: the FPGA's core supply, which only
+# its capacitors on the back reach otherwise, and the 12 MHz both chips run on.
+c = Column(SPARE_X, c.y + 10, 'Test pads: 1.2 V')
+c.probe('+1V2')
+c.probe('GND')
+c = Column(SPARE_X, c.y + 10, 'Test pads: clock')
+c.probe('CLK')
+c.probe('GND')
 
 # --- regulators, ESD, audio ICs, connectors -------------------------------------------
 group = ''  # placed one by one in the layout
 x, dy = 50, 345
 title('Regulators', x - 15, dy + 20)
 reg = 'Regulator_Linear:AP2127K-'
-place('U6', reg + '3.3', 'AP2127K-3.3TRG1', x, dy + 40, {'1': '+5V', '2': 'GND', '3': '+5V', '5': '+3V3'}, SOT235, 'C156285')
-place('U7', reg + '1.2', 'AP2127K-1.2TRG1', x, dy + 65, {'1': '+5V', '2': 'GND', '3': '+5V', '5': '+1V2'}, SOT235, 'C151376')
+place('U6', reg + '3.3', 'AP2127K-3.3TRG1', x, dy + 40, {'1': '+5V', '2': 'GND', '3': '+5V', '5': '3V3_REG'}, SOT235, 'C156285')
+place('U7', reg + '1.2', 'AP2127K-1.2TRG1', x, dy + 65, {'1': '+5V', '2': 'GND', '3': '+5V', '5': '1V2_REG'}, SOT235, 'C151376')
 place('U8', reg + '3.3', 'AP2127K-3.3TRG1', x, dy + 90, {'1': '5V_A', '2': 'GND', '3': '5V_A', '5': 'A3V3'}, SOT235, 'C156285')
 x += 75
 title('USB ESD', x - 15, dy + 20)

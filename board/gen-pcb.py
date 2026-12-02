@@ -171,6 +171,9 @@ ANCHORS = {
     'HDMI': S(44, 9),  # beside the socket, off the TMDS pairs' way to the FPGA
     'FPGA supplies': (S(33, 21)[0], S(33, 21)[1] + FPGA_DY),
     'Regulators': S(47, 24),
+    'Supply links': S(47, 24),
+    'Test pads: 1.2 V': S(47, 24),
+    'Test pads: clock': S(40, 37),
     'VGA': S(52, 21),
     'SPI header': S(72, 30),
     'USB-A ports': S(20, 42),
@@ -811,7 +814,7 @@ def beside(first, fp, kind, mid, taken, commit=True, targets=None):
 # tracks and gaps pass between the 0.5 mm-pitch pins of the FPGA, the
 # FT2232H and the HDMI socket.
 POWER_5V = ['/VBUS_IN', '/+5V', '/5V_A', '/USB1_VBUS', '/USB2_VBUS']  # up to 1.1 A
-POWER = ['/+3V3', '/+1V2', '/A3V3', '/VCCPLL', '/VCORE', '/VPHY', '/VPLL', '/VPP',
+POWER = ['/+3V3', '/+1V2', '/3V3_REG', '/1V2_REG', '/A3V3', '/VCCPLL', '/VCORE', '/VPHY', '/VPLL', '/VPP',
          '/AMP_VDD', '/HDMI_5V', '/AMP_OUTP', '/AMP_OUTN', '/SPK_P', '/SPK_N']
 # Layer 2 is all ground, a plane the router reaches with vias and does not
 # route on: the return path under every signal.  Layer 3 carries signals as
@@ -1098,6 +1101,7 @@ def main():
         plane(board, layer, net)
     # planes are filled later, on the saved board: filling this one crashes
     check(board)
+    art(board)
     sent = labels(board)
     if sent:
         print(f'{len(sent)} labels on the fab layer, no room on the silkscreen:', ' '.join(sent))
@@ -1121,6 +1125,73 @@ LABEL_SIZES = (1.0, 0.8)
 LABEL_GAP = 0.15   # mm from what it must clear (JLC: 0.15 silk to pad)
 LABEL_EDGE = 0.3   # mm inside the outline
 CELL = 2.0         # mm, the obstacle grid's
+
+
+# Artwork on the back's silkscreen: art/opcode-artwork.png, a stylised opcode
+# map, 8 columns by 32 rows.  Its white is silkscreen; black and transparent
+# are bare solder mask.  A pixel is 0.2 mm, JLC's least for a gap in
+# silkscreen (its single-pixel holes); its top left corner, as seen from the
+# back, is ART_AT from the board's corner that is then top left.  There it
+# covers no back part, pad or hole: art() stops the build if a change of
+# layout ever puts one under it.
+ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'art', 'opcode-artwork.png')
+ART_PIXEL = 0.2
+ART_AT = (21.8, 15.8)
+ART_CLEAR = 0.15   # mm from exposed copper and holes, as JLC trims it
+
+
+def art(board):
+    from PIL import Image
+    im = Image.open(ART)
+    w, h = im.size
+    px = im.load()
+    white = 2 if im.mode == 'P' else 255   # the palette's white, or a greyscale's
+    u0, v0 = ART_AT
+    p = ART_PIXEL
+    shape = pcbnew.SHAPE_POLY_SET()
+    for y in range(h):       # each row's runs of white, one rectangle each
+        x = 0
+        while x < w:
+            if px[x, y] != white:
+                x += 1
+                continue
+            x1 = x
+            while x < w and px[x, y] == white:
+                x += 1
+            # seen from the back, so mirrored on the board: u from the right
+            c = pcbnew.SHAPE_LINE_CHAIN()
+            for bx, by in ((WIDTH - (u0 + x * p), v0 + y * p), (WIDTH - (u0 + x1 * p), v0 + y * p),
+                           (WIDTH - (u0 + x1 * p), v0 + (y + 1) * p), (WIDTH - (u0 + x * p), v0 + (y + 1) * p)):
+                c.Append(at(bx, by))
+            c.SetClosed(True)
+            shape.AddOutline(c)
+    shape.Simplify()
+    keep_out, cut = pcbnew.SHAPE_POLY_SET(), pcbnew.SHAPE_POLY_SET()
+    for fp in board.GetFootprints():
+        if fp.GetLayer() == pcbnew.B_Cu:
+            fp.BuildCourtyardCaches()
+            keep_out.Append(fp.GetCourtyard(pcbnew.B_CrtYd))
+        for pad in fp.Pads():
+            if pad.IsOnLayer(pcbnew.B_Cu) or pad.GetDrillSizeX():
+                pad.TransformShapeToPolygon(keep_out, pcbnew.B_Cu, 0, mm(0.01), pcbnew.ERROR_INSIDE)
+                pad.TransformShapeToPolygon(cut, pcbnew.B_Cu, mm(ART_CLEAR), mm(0.01),
+                                            pcbnew.ERROR_OUTSIDE)
+    keep_out.Simplify()
+    over = pcbnew.SHAPE_POLY_SET(shape)
+    over.BooleanIntersection(keep_out)
+    if over.Area() > 0:
+        sys.exit(f'the artwork covers {over.Area() / 1e12:.2f} mm2 of back parts, pads or '
+                 f'holes: move ART_AT')
+    cut.Simplify()
+    shape.BooleanSubtract(cut)
+    shape.Fracture()
+    for k in range(shape.OutlineCount()):
+        s = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_POLY)
+        s.SetLayer(pcbnew.B_SilkS)
+        s.SetFilled(True)
+        s.SetWidth(0)
+        s.SetPolyShape(pcbnew.SHAPE_POLY_SET(shape.Outline(k)))
+        board.Add(s)
 
 
 def labels(board):
@@ -1226,6 +1297,13 @@ def labels(board):
         f = fp.Reference()
         if not f.IsVisible() or fp.GetReference().startswith('H') or fp.GetReference() in named:
             continue
+        if fp.GetReference().startswith('TP'):
+            # a test pad is labelled with what it carries, its value ("1V2",
+            # "CLK"), and its reference goes to the assembly drawing
+            to_fab(fp)
+            f = fp.Value()
+            f.SetLayer(sides[side_of(fp)][0])
+            f.SetVisible(True)
         items.append((f, side_of(fp), outline(fp), [fp]))
 
     # every clear place of every label, then the labels with the fewest
@@ -1269,6 +1347,8 @@ def labels(board):
         if not found:
             if f.Type() == pcbnew.PCB_TEXT_T:  # a row's: its parts stay on the fab layer
                 board.Delete(f)
+            elif members[0].GetReference().startswith('TP'):  # its value
+                f.SetLayer(sides[side][2])
             else:
                 to_fab(members[0])
             sent += [fp.GetReference() for fp in members]
