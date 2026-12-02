@@ -450,6 +450,139 @@ def vbus_link(board, placed, vias):
     vias.append(v)
 
 
+# USB-C's data pair to the FT2232H (480 Mbit/s), laid here rather than left
+# to the router, which takes D+ and D- as two unrelated nets.  The socket has
+# each line twice, interleaved (B6 D+, A7 D-, A6 D+, B7 D-), and the ESD
+# chip each twice, joined inside it (D+ on 1 and 6, D- on 3 and 4): so D+
+# stays on the top, its two pads joined under D-'s vias and run down to the
+# middle of the chip's D+ row; D- takes vias at both its pads, joins them on
+# the back and comes up below the chip's D- row.  From the chip's pins 1 and
+# 3 the two run as a pair, USB_W wide and USB_GAP apart over layer 2's
+# ground (about 90 ohm differential on JLC's 0.21 mm prepreg), round the
+# FT2232H's band to its pins 7 and 8 from the side, at their own 0.5 mm.
+USB_PAIR = ('J1', 'U9', 'U2', '/USBC_DP', '/USBC_DM')
+USB_W, USB_GAP = 0.3, 0.2
+USB_NECK = 0.2      # mm, the tracks among the socket's and the chip's pads
+USB_VIA = (0.45, 0.2)
+USB_CLEAR = 0.15
+
+
+def usb_plan(placed):
+    """The pair's copper, mm on KiCad's page: ([(layer, net, a, b, width)],
+    [(net, centre)]), or None where the parts aren't laid out as assumed."""
+    conn, esd, chip, dp, dm = USB_PAIR
+    xy = lambda p: (pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y))
+    jp = {p.GetNumber(): p for p in placed[conn].Pads()}
+    b6, a7, a6, b7 = (xy(jp[n]) for n in ('B6', 'A7', 'A6', 'B7'))
+    e = {n: placed[esd].FindPadByNumber(n) for n in '123456'}
+    p1, p3, p4, p6 = (xy(e[n]) for n in '1346')
+    q7, q8 = xy(placed[chip].FindPadByNumber('7')), xy(placed[chip].FindPadByNumber('8'))
+    pitch = USB_W + USB_GAP
+    xd = (p1[0] + p6[0]) / 2
+    if not (b6[0] < a7[0] < a6[0] < b7[0] and a7[0] < xd < b7[0] and p1[0] < p6[0]
+            and abs(p1[1] - p6[1]) < 1e-3 and abs(p3[1] - p4[1]) < 1e-3 and p1[1] < p3[1]
+            and abs(q7[0] - q8[0]) < 1e-3 and abs(q8[1] - q7[1] - pitch) < 1e-3
+            and q7[0] < pcbnew.ToMM(placed[chip].GetPosition().x)):
+        return None
+    F, B = pcbnew.F_Cu, pcbnew.B_Cu
+    segs, vias = [], []
+
+    def s(layer, net, a, b, w=USB_NECK):
+        segs.append((layer, net, a, b, w))
+    r = USB_VIA[0] / 2
+    yb = pcbnew.ToMM(jp['A6'].GetBoundingBox().GetBottom())
+    yv = yb + USB_CLEAR + r                     # D-'s vias
+    yj = yv + r + USB_CLEAR + USB_NECK / 2      # D+'s join, under them
+    y1, y3 = p1[1], p3[1]
+    xm = (b6[0] + a6[0]) / 2
+    for pad in (b6, a6):
+        s(F, dp, pad, (pad[0], yj))
+    s(F, dp, (b6[0], yj), (xm, yj))
+    s(F, dp, (xm, yj), (a6[0], yj))
+    s(F, dp, (xm, yj), (xm, y1))
+    s(F, dp, p1, (xm, y1))
+    s(F, dp, (xm, y1), p6)
+    for pad in (a7, b7):
+        s(F, dm, pad, (pad[0], yv))
+        vias.append((dm, (pad[0], yv)))
+    s(B, dm, (a7[0], yv), (xd, yv))
+    s(B, dm, (xd, yv), (b7[0], yv))
+    yu = pcbnew.ToMM(e['3'].GetBoundingBox().GetBottom()) + USB_CLEAR + r + 0.05
+    s(B, dm, (xd, yv), (xd, yu))
+    vias.append((dm, (xd, yu)))
+    s(F, dm, (xd, yu), (xd, y3))
+    s(F, dm, p3, (xd, y3))
+    s(F, dm, (xd, y3), p4)
+    # out: D- along its row from pin 3; D+ from pin 1 past pin 2's end and
+    # down at 45 degrees to its place above D-
+    y_dp = y3 - pitch
+    xk = pcbnew.ToMM(e['1'].GetBoundingBox().GetLeft()) - 0.1
+    x0 = xk - (y_dp - y1)
+    s(F, dp, p1, (xk, y1))
+    s(F, dp, (xk, y1), (x0, y_dp))
+    s(F, dm, p3, (x0, y3), USB_W)
+    # the pair's centre line: left, down outside the FT2232H's band, and in
+    # to pins 7 and 8 from the side; D- on its left hand, so inside each turn
+    band = pcbnew.ToMM(placed[chip].FindPadByNumber('7').GetBoundingBox().GetLeft()) - FANOUT[chip]
+    cx = band - 0.1 - USB_W / 2 - pitch / 2
+    yc, ye, k = (y_dp + y3) / 2, (q7[1] + q8[1]) / 2, 1.0
+    centre = [(x0, yc), (cx, yc), (cx, ye - k), (cx + k, ye), (q7[0], ye)]
+
+    def offset(d):
+        heads = []
+        for (ax, ay), (bx, by) in zip(centre, centre[1:]):
+            n = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+            heads.append(((by - ay) / n, -(bx - ax) / n))   # the left hand's normal
+        out = [(centre[0][0] + d * heads[0][0], centre[0][1] + d * heads[0][1])]
+        for v, n1, n2 in zip(centre[1:-1], heads, heads[1:]):
+            f = d / (1 + n1[0] * n2[0] + n1[1] * n2[1])
+            out.append((v[0] + f * (n1[0] + n2[0]), v[1] + f * (n1[1] + n2[1])))
+        out.append((centre[-1][0] + d * heads[-1][0], centre[-1][1] + d * heads[-1][1]))
+        return out
+    for net, d in ((dm, pitch / 2), (dp, -pitch / 2)):
+        line = offset(d)
+        for a, b in zip(line, line[1:]):
+            s(F, net, a, b, USB_W)
+    return segs, vias
+
+
+def usb_corridors(plan):
+    """Room for the pair's top copper, kept from the small parts: boxes,
+    board coordinates."""
+    out = []
+    for layer, _, a, b, w in plan[0]:
+        if layer == pcbnew.F_Cu:
+            m = w / 2 + 0.3
+            out.append((min(a[0], b[0]) - m - ORIGIN[0], min(a[1], b[1]) - m - ORIGIN[1],
+                        max(a[0], b[0]) + m - ORIGIN[0], max(a[1], b[1]) + m - ORIGIN[1]))
+    return out
+
+
+def usb_pair(board, plan, laid):
+    """Lays the plan, all of it if all of it keeps clear, or none."""
+    pt = lambda p: pcbnew.VECTOR2I(mm(p[0]), mm(p[1]))
+    net = lambda n: board.FindNet(n)
+    every = [pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu]
+    for layer, n, a, b, w in plan[0]:
+        if not clear(board, net(n), [pcbnew.SHAPE_SEGMENT(pt(a), pt(b), mm(w))], [layer]):
+            return f'{n} at {a} blocked'
+    for n, c in plan[1]:
+        if not clear(board, net(n), [pcbnew.SHAPE_CIRCLE(pt(c), mm(USB_VIA[0] / 2))], every):
+            return f'{n} via at {c} blocked'
+    for layer, n, a, b, w in plan[0]:
+        track(board, net(n), layer, pt(a), pt(b), w)
+    for n, c in plan[1]:
+        via = pcbnew.PCB_VIA(board)
+        via.SetPosition(pt(c))
+        via.SetWidth(pcbnew.F_Cu, mm(USB_VIA[0]))
+        via.SetDrill(mm(USB_VIA[1]))
+        via.SetNet(net(n))
+        via.SetLocked(True)
+        board.Add(via)
+        laid.append(pt(c))
+    return None
+
+
 def ground_fill(board):
     """The back's spare copper as ground: the capacitors' ground pads on
     it, and through their vias and route-pcb.py's stitching, layer 2's
@@ -1011,6 +1144,11 @@ def main():
     for b in bands.values():
         taken += b
     taken += CORRIDORS
+    usb = usb_plan(placed)
+    if usb:
+        taken += usb_corridors(usb)
+    else:
+        print('USB pair left to the router: the parts are not where usb_plan() expects')
     # the bigger parts first, while there is room near the anchors
     order = sorted(((g, fp) for g, fps in groups.items() for fp in fps),
                    key=lambda e: (-(lambda b: (b[2] - b[0]) * (b[3] - b[1]))(box(e[1])), key(e[1])))
@@ -1092,6 +1230,10 @@ def main():
     ground_vias(board, placed, [(placed[ref], placed[ic]) for ref, (ic, _) in DECOUPLE.items()
                                 if ic in BACK], laid)
     escapes(board, placed, laid)
+    if usb:
+        why = usb_pair(board, usb, laid)
+        if why:
+            print('USB pair left to the router:', why)
     vbus_link(board, placed, laid)
     for chip, pad, cap in links:
         if not link(board, chip, pad, cap, laid):
