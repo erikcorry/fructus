@@ -4,6 +4,8 @@
 for JLC's assembly: fitted parts only, matched by LCSC number.  `BOM.md` is the
 same list to read, with links to each part at LCSC and JLC, and the parts not
 fitted.
+`RUN-SIZE.md` lists the choices made because the board is made a few at a time,
+which a larger run would make differently.
 `gen-footprints.py` writes `lib/fructus.pretty`, the footprints KiCad's library
 doesn't have as the makers draw them.  Edit the scripts, not those files.
 
@@ -20,6 +22,11 @@ at the Pi 4's 85 x 56 mm, balances the tracks into small parts' pads against
 tombstoning, takes out the router's dead stubs and vias, splits tracks where
 another ends on their middle (KiCad calls those dangling), and stitches the
 back's ground fill to layer 2's plane with vias.
+
+`gen-jlc.py` then writes JLC's order files into `build/jlc/`:
+`fructus-gerbers.zip` (gerbers and drill files) and `fructus-cpl.csv` (the
+placements of the BOM's parts).  With `fructus-jlc-bom.csv` those are the
+three files an assembled order takes.
 
 The scripts need (`just install-board-deps` installs the first two):
 
@@ -44,7 +51,8 @@ maker, ideally with a footprint in KiCad's library made from it.
 | `XL-C1988108.pdf` | 12 MHz oscillator, Renesas `XLH736012.000000I`, 7 x 5 mm; a family sheet, the part name gives the frequency | <https://www.lcsc.com/product-detail/C1988108.html> |
 | `SG-210STF-C17319711.pdf` | not on the board: the 12 MHz oscillator first chosen, sold by the 8, `SG-210STF 12.0000MS3`; a family sheet, the part name gives the frequency | <https://www.lcsc.com/product-detail/C17319711.html> |
 | `W25Q32JV-DTR-C6000508.pdf` | flash | <https://www.lcsc.com/product-detail/C6000508.html> |
-| `AP2127-C156285.pdf` | 3.3 V and 1.2 V regulators, `AP2127K-3.3TRG1`, `AP2127K-1.2TRG1` | <https://www.lcsc.com/product-detail/C156285.html> |
+| `AP2127-C156285.pdf` | 1.2 V regulator, `AP2127K-1.2TRG1` (C151376); the sheet covers the family | <https://www.lcsc.com/product-detail/C156285.html> |
+| `AMS1117-C6186.pdf` | 3.3 V regulators, `AMS1117-3.3`, SOT-223; regulates above 10 mA (note 5), 22 µF on the output | <https://www.lcsc.com/product-detail/C6186.html> |
 | `TYPE-C-31-M-12-C165948.pdf` | USB-C socket | <https://www.lcsc.com/product-detail/C165948.html> |
 | `C428493.pdf` | HDMI socket, Amphenol `10029449-001RLF`, type A, SMD right angle; page 1 the part, page 3 the PCB layout.  KiCad's `HDMI_A_Amphenol_10029449-x01xLF_Horizontal` matches it | <https://www.lcsc.com/product-detail/C428493.html> |
 | `C3197848.pdf` | dual USB-A socket, CUI `UJ2-ADH-1-TH`.  KiCad's `USB_A_CUI_UJ2-ADH-TH_Horizontal_Stacked` matches it | <https://www.lcsc.com/product-detail/C3197848.html> |

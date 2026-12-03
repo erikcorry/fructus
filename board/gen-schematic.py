@@ -212,7 +212,7 @@ RES = {
 CAP = {
     '0.1u': (C0603, 'C14663'), '4.7u': (C0603, 'C19666'), '1u': (C0603, 'C15849'),
     '10u': (C0603, 'C19702'), '10u 25V': (C0805, 'C15850'), '0.22u': (C0805, 'C5378'),
-    '2.2n C0G': (C0805, 'C28260'), '220p': (C0603, 'C1603'), '1n': (C0603, ''),
+    '2.2n C0G': (C0805, 'C28260'), '22u': (C0805, 'C45783'), '220p': (C0603, 'C1603'), '1n': (C0603, ''),
 }
 # Round the 0.5 mm-pitch chips, where the decoupling has to reach the pins and
 # the tracks crowd, these sections' small parts are 0402: the 0.1 uF, and
@@ -334,13 +334,13 @@ c.fuse('SMD1812P110TF', 'VBUS_IN', '+5V', 'C3102')
 c.r('5.1k', 'USBC_CC1', 'GND')
 c.r('5.1k', 'USBC_CC2', 'GND')
 c = Column(x, 60, 'Regulators')
-c.c('4.7u', '+5V')
-c.c('4.7u', '3V3_REG')
+c.c('10u 25V', '+5V')
+c.c('22u', '3V3_REG')
 c.c('4.7u', '+5V')
 c.c('4.7u', '1V2_REG')
 c.bead('+5V', '5V_A')
-c.c('4.7u', '5V_A')
-c.c('4.7u', 'A3V3')
+c.c('10u 25V', '5V_A')
+c.c('22u', 'A3V3')
 c.c('0.1u', 'A3V3')
 c = Column(x, 135, 'FPGA supplies')
 c.row('D', 'Device:D', '1N4148W', 'VPP', '+3V3', 'Diode_SMD:D_SOD-123', 'C81598')
@@ -517,15 +517,33 @@ c.probe('GND')
 c = Column(SPARE_X, c.y + 10, 'Test pads: clock')
 c.probe('CLK')
 c.probe('GND')
+# The audio rail's AMS1117 regulates only above 10 mA (its sheet's note 5);
+# the buffer and op-amp draw a milliamp or two, so this load makes up the rest:
+# 12 mA, 40 mW.  RUN-SIZE.md.
+c = Column(SPARE_X, c.y + 10, 'Audio rail load')
+c.r('270', 'A3V3', 'GND')
+# The boot buttons on riser pins, for a case's own buttons: pins 1-2 are soft
+# boot, 3-4 hard boot.  Pin 1 is 3.3 V through 1k, so a wire to the case
+# shorted to ground costs 3 mA, not the rail; pressed, din sees 3.0 V.  The
+# same header as J9, so no new part in the order.
+c = Column(SPARE_X, c.y + 10, 'Boot buttons for a case')
+c.r('1k', '+3V3', 'SOFT_BOOT_V')
 
 # --- regulators, ESD, audio ICs, connectors -------------------------------------------
 group = ''  # placed one by one in the layout
 x, dy = 50, 345
 title('Regulators', x - 15, dy + 20)
 reg = 'Regulator_Linear:AP2127K-'
-place('U6', reg + '3.3', 'AP2127K-3.3TRG1', x, dy + 40, {'1': '+5V', '2': 'GND', '3': '+5V', '5': '3V3_REG'}, SOT235, 'C156285')
+# The 3.3 V rails on AMS1117s, a JLC basic part: the main rail's 0.3 W
+# (1.7 V across, about 170 mA, most of it the FT2232H's) would heat an
+# SOT-23-5 by about 75 C, the SOT-223's tab by a third of that.  The audio
+# rail's is the same part only to spare the AP2127K-3.3's extended-part fee:
+# RUN-SIZE.md.  Each wants 22 uF on its output.
+AMS = ('Regulator_Linear:AMS1117-3.3', 'AMS1117-3.3')
+SOT223 = 'Package_TO_SOT_SMD:SOT-223-3_TabPin2'
+place('U6', *AMS, x, dy + 40, {'1': 'GND', '2': '3V3_REG', '3': '+5V'}, SOT223, 'C6186')
 place('U7', reg + '1.2', 'AP2127K-1.2TRG1', x, dy + 65, {'1': '+5V', '2': 'GND', '3': '+5V', '5': '1V2_REG'}, SOT235, 'C151376')
-place('U8', reg + '3.3', 'AP2127K-3.3TRG1', x, dy + 90, {'1': '5V_A', '2': 'GND', '3': '5V_A', '5': 'A3V3'}, SOT235, 'C156285')
+place('U8', *AMS, x, dy + 90, {'1': 'GND', '2': 'A3V3', '3': '5V_A'}, SOT223, 'C6186')
 x += 75
 title('USB ESD', x - 15, dy + 20)
 esd = 'Power_Protection:USBLC6-2SC6'
@@ -590,6 +608,9 @@ place('J8', 'Connector_Generic_MountingPin:Conn_01x04_MountingPin', 'Qwiic', x +
 place('J9', 'Connector_Generic:Conn_01x04', 'Power', x + 400, dy + 200,
       {'1': '+5V', '2': '+3V3', '3': 'GND', '4': 'GND'},
       'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', 'C2691448')
+place('J10', 'Connector_Generic:Conn_01x04', 'Boot', x + 400, dy + 225,
+      {'1': 'SOFT_BOOT_V', '2': 'din', '3': 'HARD_BOOT', '4': 'GND'},
+      'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', 'C2691448')
 
 # --- write ---------------------------------------------------------------------------
 out = ['(kicad_sch (version 20250114) (generator "gen-schematic") (generator_version "9.0") '
@@ -612,16 +633,21 @@ def natural(ref):
     return m.group(1), int(m.group(2))
 
 
+# One line a part number: JLC matches a part to only one line, and leaves
+# any other line with the same number (J9 and J10, say) unmatched.
 groups = {}
 for r, v, fp, lcsc, dnp, *_ in parts:
     if not dnp:
-        groups.setdefault((v, fp.split(':')[-1], lcsc), []).append(r)
-rows = sorted(groups.items(), key=lambda kv: natural(min(kv[1], key=natural)))
+        g = groups.setdefault((fp.split(':')[-1], lcsc), ([], []))
+        g[0].append(r)
+        if v not in g[1]:
+            g[1].append(v)
+rows = sorted(groups.items(), key=lambda kv: natural(min(kv[1][0], key=natural)))
 with open(f'{HERE}/fructus-jlc-bom.csv', 'w', encoding='utf-8', newline='') as f:
     w = csv.writer(f)
     w.writerow(['Comment', 'Designator', 'Footprint', 'JLCPCB Part #'])
-    for (v, fp, lcsc), refs in rows:
-        w.writerow([v, ','.join(sorted(refs, key=natural)), fp, lcsc])
+    for (fp, lcsc), (refs, values) in rows:
+        w.writerow(['/'.join(values), ','.join(sorted(refs, key=natural)), fp, lcsc])
 
 # --- BOM.md: the same, to read, with links -------------------------------------------
 KINDS = {'Device:R': 'resistor', 'Device:C': 'capacitor', 'Device:C_Polarized': 'electrolytic capacitor',

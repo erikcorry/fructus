@@ -176,6 +176,31 @@ def widen(board, copper, pad, t, width):
     return False
 
 
+def through(board, parts):
+    """Splits each track that runs across one of the parts' pads, neither end
+    on it, at the point nearest the pad's centre: the halves then end on the
+    pad, where balance() sees them.  How many it split."""
+    n = 0
+    for fp in parts:
+        for pad in fp.Pads():
+            c = pad.GetPosition()
+            for t in list(board.GetTracks()):
+                if (t.Type() != pcbnew.PCB_TRACE_T or t.GetNetCode() != pad.GetNetCode()
+                        or on_rect(pad, t, t.GetStart()) or on_rect(pad, t, t.GetEnd())):
+                    continue
+                a, b = t.GetStart(), t.GetEnd()
+                d = b - a
+                L = d.EuclideanNorm()
+                if L == 0:
+                    continue
+                k = max(0, min(L, ((c.x - a.x) * d.x + (c.y - a.y) * d.y) / L))
+                m = a + d.Resize(int(k)) if k else a
+                if 0 < k < L and on_rect(pad, t, m):
+                    split(board, t, a, k)
+                    n += 1
+    return n
+
+
 def balance(board):
     """Necks and widens the tracks at small parts' pads; the parts left
     unbalanced."""
@@ -192,13 +217,16 @@ def balance(board):
     parts = [fp for fp in board.GetFootprints()
              if len(fp.Pads()) == 2 and any(s in fp.GetFPIDAsString() for s in SMALL)
              and all(p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD for p in fp.Pads())]
+    through(board, parts)
 
     def into(pad):
+        """The tracks that leave the pad: one end on it.  A piece with both
+        ends on it, left by a split, carries no heat away."""
         box = pad.GetBoundingBox()
         box.Inflate(pcbnew.FromMM(1))
         return [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T
                 and t.GetNetCode() == pad.GetNetCode() and box.Intersects(t.GetBoundingBox())
-                and (on_rect(pad, t, t.GetStart()) or on_rect(pad, t, t.GetEnd()))]
+                and on_rect(pad, t, t.GetStart()) != on_rect(pad, t, t.GetEnd())]
 
     def sums(fp):
         ins = [into(p) for p in fp.Pads()]
@@ -336,6 +364,10 @@ def prune(board):
     track ends.  What it took out."""
     tees(board)
     gone = []
+    for t in list(board.GetTracks()):  # a split's leftover, a point long
+        if t.Type() == pcbnew.PCB_TRACE_T and t.GetStart() == t.GetEnd():
+            gone.append(f'track {t.GetNetname()}')
+            board.Delete(t)
     zoned = {z.GetNetCode() for z in board.Zones()}  # a plane joins those vias
     while True:
         items = list(board.GetTracks())

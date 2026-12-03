@@ -5,11 +5,13 @@ script, not this file.  JLC assembles from `fructus-jlc-bom.csv`, the same
 parts.  LCSC is the parts' shop; JLC's page says whether a part is a basic
 one (no loading fee) or extended.
 
-## Fitted: 168 parts of 61 kinds
+## Fitted: 171 parts of 63 kinds
 
 | qty | value | part | references | footprint | for | LCSC | JLC |
 |---:|---|---|---|---|---|---|---|
-| 6 | 4.7u | capacitor | C1, C2, C3, C4, C5, C6 | C_0603_1608Metric | Regulators | [C19666](https://www.lcsc.com/product-detail/C19666.html) | [part](https://jlcpcb.com/partdetail/C19666) |
+| 3 | 10u 25V | capacitor | C1, C5, C48 | C_0805_2012Metric | Regulators; Audio: amp | [C15850](https://www.lcsc.com/product-detail/C15850.html) | [part](https://jlcpcb.com/partdetail/C15850) |
+| 2 | 22u | capacitor | C2, C6 | C_0805_2012Metric | Regulators | [C45783](https://www.lcsc.com/product-detail/C45783.html) | [part](https://jlcpcb.com/partdetail/C45783) |
+| 2 | 4.7u | capacitor | C3, C4 | C_0603_1608Metric | Regulators | [C19666](https://www.lcsc.com/product-detail/C19666.html) | [part](https://jlcpcb.com/partdetail/C19666) |
 | 7 | 0.1u | capacitor | C7, C32, C34, C36, C41, C42, C51 | C_0603_1608Metric | Regulators; Clock; USB-A ports; Audio: filter; SPI header | [C14663](https://www.lcsc.com/product-detail/C14663.html) | [part](https://jlcpcb.com/partdetail/C14663) |
 | 7 | 4.7u | capacitor | C8, C10, C16, C17, C19, C29, C30 | C_0402_1005Metric | FPGA supplies; FT2232H supplies | [C23733](https://www.lcsc.com/product-detail/C23733.html) | [part](https://jlcpcb.com/partdetail/C23733) |
 | 17 | 0.1u | capacitor | C9, C11, C12, C13, C14, C15, C18, C20, C21, C22, C23, C24, C25, C26, C27, C28, C31 | C_0402_1005Metric | FPGA supplies; FT2232H supplies; Flash and FT2232H | [C1525](https://www.lcsc.com/product-detail/C1525.html) | [part](https://jlcpcb.com/partdetail/C1525) |
@@ -19,7 +21,6 @@ one (no loading fee) or extended.
 | 1 | 10u | capacitor | C39 | C_0603_1608Metric | Audio: filter | [C19702](https://www.lcsc.com/product-detail/C19702.html) | [part](https://jlcpcb.com/partdetail/C19702) |
 | 2 | 100u 16V | electrolytic capacitor | C43, C44 | CP_Elec_6.3x5.4 | Audio: output | [C970684](https://www.lcsc.com/product-detail/C970684.html) | [part](https://jlcpcb.com/partdetail/C970684) |
 | 2 | 0.22u | capacitor | C45, C46 | C_0805_2012Metric | Audio: amp | [C5378](https://www.lcsc.com/product-detail/C5378.html) | [part](https://jlcpcb.com/partdetail/C5378) |
-| 1 | 10u 25V | capacitor | C48 | C_0805_2012Metric | Audio: amp | [C15850](https://www.lcsc.com/product-detail/C15850.html) | [part](https://jlcpcb.com/partdetail/C15850) |
 | 2 | 220p | capacitor | C49, C50 | C_0603_1608Metric | Audio: amp | [C1603](https://www.lcsc.com/product-detail/C1603.html) | [part](https://jlcpcb.com/partdetail/C1603) |
 | 1 | 1N4148W | diode | D1 | D_SOD-123 | FPGA supplies | [C81598](https://www.lcsc.com/product-detail/C81598.html) | [part](https://jlcpcb.com/partdetail/C81598) |
 | 1 | KT-0603R | LED | D2 | LED_0603_1608Metric | Status | [C2286](https://www.lcsc.com/product-detail/C2286.html) | [part](https://jlcpcb.com/partdetail/C2286) |
@@ -39,6 +40,7 @@ one (no loading fee) or extended.
 | 1 | Pmod SPI | Conn 02x06 Odd Even | J7 | PinSocket_2x06_P2.54mm_Horizontal |  | [C2936003](https://www.lcsc.com/product-detail/C2936003.html) | [part](https://jlcpcb.com/partdetail/C2936003) |
 | 1 | Qwiic | Conn 01x04 MountingPin | J8 | JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal |  | [C160404](https://www.lcsc.com/product-detail/C160404.html) | [part](https://jlcpcb.com/partdetail/C160404) |
 | 1 | Power | Conn 01x04 | J9 | PinHeader_1x04_P2.54mm_Vertical |  | [C2691448](https://www.lcsc.com/product-detail/C2691448.html) | [part](https://jlcpcb.com/partdetail/C2691448) |
+| 1 | Boot | Conn 01x04 | J10 | PinHeader_1x04_P2.54mm_Vertical |  | [C2691448](https://www.lcsc.com/product-detail/C2691448.html) | [part](https://jlcpcb.com/partdetail/C2691448) |
 | 2 | 5.1k | resistor | R1, R2 | R_0603_1608Metric | Power input | [C23186](https://www.lcsc.com/product-detail/C23186.html) | [part](https://jlcpcb.com/partdetail/C23186) |
 | 1 | 100 | resistor | R3 | R_0402_1005Metric | FPGA supplies | [C25076](https://www.lcsc.com/product-detail/C25076.html) | [part](https://jlcpcb.com/partdetail/C25076) |
 | 1 | 12k | resistor | R4 | R_0402_1005Metric | FT2232H supplies | [C25752](https://www.lcsc.com/product-detail/C25752.html) | [part](https://jlcpcb.com/partdetail/C25752) |
@@ -46,7 +48,7 @@ one (no loading fee) or extended.
 | 6 | 10k | resistor | R9, R10, R11, R12, R13, R69 | R_0402_1005Metric | Flash and FT2232H; HDMI | [C25744](https://www.lcsc.com/product-detail/C25744.html) | [part](https://jlcpcb.com/partdetail/C25744) |
 | 5 | 33 | resistor | R14, R15, R46, R53, R55 | R_0603_1608Metric | Clock; Audio: filter; Audio: output | [C23140](https://www.lcsc.com/product-detail/C23140.html) | [part](https://jlcpcb.com/partdetail/C23140) |
 | 4 | 2.2k | resistor | R16, R60, R78, R79 | R_0603_1608Metric | Status; Audio: amp; SPI header | [C4190](https://www.lcsc.com/product-detail/C4190.html) | [part](https://jlcpcb.com/partdetail/C4190) |
-| 3 | 1k | resistor | R17, R18, R20 | R_0603_1608Metric | Status; Soft and hard boot, and the unused irq input | [C21190](https://www.lcsc.com/product-detail/C21190.html) | [part](https://jlcpcb.com/partdetail/C21190) |
+| 4 | 1k | resistor | R17, R18, R20, R83 | R_0603_1608Metric | Status; Soft and hard boot, and the unused irq input; Boot buttons for a case | [C21190](https://www.lcsc.com/product-detail/C21190.html) | [part](https://jlcpcb.com/partdetail/C21190) |
 | 6 | 10k | resistor | R19, R21, R54, R56, R76, R77 | R_0603_1608Metric | Soft and hard boot, and the unused irq input; Audio: output; SPI header | [C25804](https://www.lcsc.com/product-detail/C25804.html) | [part](https://jlcpcb.com/partdetail/C25804) |
 | 12 | 680 | resistor | R24, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34, R35 | R_0603_1608Metric | VGA | [C23228](https://www.lcsc.com/product-detail/C23228.html) | [part](https://jlcpcb.com/partdetail/C23228) |
 | 2 | 100 | resistor | R36, R37 | R_0603_1608Metric | VGA | [C22775](https://www.lcsc.com/product-detail/C22775.html) | [part](https://jlcpcb.com/partdetail/C22775) |
@@ -57,14 +59,14 @@ one (no loading fee) or extended.
 | 4 | 100k | resistor | R49, R50, R51, R57 | R_0603_1608Metric | Audio: filter; Audio: amp | [C25803](https://www.lcsc.com/product-detail/C25803.html) | [part](https://jlcpcb.com/partdetail/C25803) |
 | 3 | 0 | resistor | R52, R80, R81 | R_0603_1608Metric | Audio: filter; Supply links | [C21189](https://www.lcsc.com/product-detail/C21189.html) | [part](https://jlcpcb.com/partdetail/C21189) |
 | 2 | 18k | resistor | R58, R59 | R_0603_1608Metric | Audio: amp | [C25810](https://www.lcsc.com/product-detail/C25810.html) | [part](https://jlcpcb.com/partdetail/C25810) |
-| 13 | 270 | resistor | R61, R62, R63, R64, R65, R66, R67, R68, R71, R72, R73, R74, R75 | R_0603_1608Metric | HDMI; SPI header | [C22966](https://www.lcsc.com/product-detail/C22966.html) | [part](https://jlcpcb.com/partdetail/C22966) |
+| 14 | 270 | resistor | R61, R62, R63, R64, R65, R66, R67, R68, R71, R72, R73, R74, R75, R82 | R_0603_1608Metric | HDMI; SPI header; Audio rail load | [C22966](https://www.lcsc.com/product-detail/C22966.html) | [part](https://jlcpcb.com/partdetail/C22966) |
 | 1 | 15k | resistor | R70 | R_0402_1005Metric | HDMI | [C25756](https://www.lcsc.com/product-detail/C25756.html) | [part](https://jlcpcb.com/partdetail/C25756) |
 | 2 | TS-1187A-B-A-B | SW Push | SW1, SW2 | SW_Push_1P1T_XKB_TS-1187A | Soft and hard boot, and the unused irq input | [C318884](https://www.lcsc.com/product-detail/C318884.html) | [part](https://jlcpcb.com/partdetail/C318884) |
 | 1 | ICE40UP5K-SG48I | ICE40UP5K-SG48ITR | U1 | QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm |  | [C2678152](https://www.lcsc.com/product-detail/C2678152.html) | [part](https://jlcpcb.com/partdetail/C2678152) |
 | 1 | FT2232HL | FT2232HL | U2 | LQFP-64_10x10mm_P0.5mm |  | [C27882](https://www.lcsc.com/product-detail/C27882.html) | [part](https://jlcpcb.com/partdetail/C27882) |
 | 1 | W25Q32JVSSIM | W25Q32JVSS | U3 | SOIC-8_5.3x5.3mm_P1.27mm |  | [C6000508](https://www.lcsc.com/product-detail/C6000508.html) | [part](https://jlcpcb.com/partdetail/C6000508) |
 | 1 | XLH736012.000000I | XLH736012 | U4 | Oscillator_SMD_IDT_JU6-6_7.0x5.0mm_P2.54mm |  | [C1988108](https://www.lcsc.com/product-detail/C1988108.html) | [part](https://jlcpcb.com/partdetail/C1988108) |
-| 2 | AP2127K-3.3TRG1 | AP2127K-3.3 | U6, U8 | SOT-23-5 |  | [C156285](https://www.lcsc.com/product-detail/C156285.html) | [part](https://jlcpcb.com/partdetail/C156285) |
+| 2 | AMS1117-3.3 | AMS1117-3.3 | U6, U8 | SOT-223-3_TabPin2 |  | [C6186](https://www.lcsc.com/product-detail/C6186.html) | [part](https://jlcpcb.com/partdetail/C6186) |
 | 1 | AP2127K-1.2TRG1 | AP2127K-1.2 | U7 | SOT-23-5 |  | [C151376](https://www.lcsc.com/product-detail/C151376.html) | [part](https://jlcpcb.com/partdetail/C151376) |
 | 3 | USBLC6-2SC6 | USBLC6-2SC6 | U9, U10, U11 | SOT-23-6 |  | [C7519](https://www.lcsc.com/product-detail/C7519.html) | [part](https://jlcpcb.com/partdetail/C7519) |
 | 1 | 74LVC1G34GW | 74LVC1G34 | U12 | SOT-353_SC-70-5 |  | [C52140426](https://www.lcsc.com/product-detail/C52140426.html) | [part](https://jlcpcb.com/partdetail/C52140426) |

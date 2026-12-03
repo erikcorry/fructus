@@ -149,8 +149,7 @@ FIXED = {
     'U3': (*P(25.2, 33.5), 0),    # flash, below the FPGA
     'U4': (S(40, 34)[0], S(40, 34)[1] + 3, 0),    # 12 MHz, below the FPGA
     'U5': (*S(4, 44), 0),     # FT2232H EEPROM, not fitted
-    'U6': (*P(44.4, 19), 0), 'U7': (*P(44.4, 23), 0),  # 3.3 V and 1.2 V
-    'U8': (*S(58, 40), 0),    # the audio rail's 3.3 V
+    'U7': (*P(44.4, 23), 0),  # 1.2 V
     'U12': (*S(56, 50), 0), 'U13': (*S(62, 50), 0), 'U14': (*P(69, 40), 0),  # audio
     'J5': (*P(80.2, 39.9), 0),    # speaker
     'SW1': (*S(39, 61), 0), 'SW2': (*S(48, 61), 0),
@@ -159,6 +158,12 @@ FIXED = {
     # against the VGA socket's flange, its body 4 mm in from the edge
     'J9': (*P(79.75, 9), 0),
 }
+
+# Parts too big to pin by hand where they belong: each settles at the free
+# place nearest its point, after the fixed parts and before the small ones,
+# so its decoupling still gathers round it.  The 3.3 V regulators, SOT-223s.
+NEAR = {'U6': P(44.4, 17), 'U8': S(58, 40),
+        'J10': (8.5, 51)}  # the boot buttons' riser pins, front left corner
 
 # Groups of small parts: each gathers round an anchor, every part at the
 # nearest free place to it, so a chip's decoupling ends up round the chip.
@@ -172,8 +177,11 @@ ANCHORS = {
     'FPGA supplies': (S(33, 21)[0], S(33, 21)[1] + FPGA_DY),
     'Regulators': S(47, 24),
     'Supply links': S(47, 24),
-    'Test pads: 1.2 V': S(47, 24),
-    'Test pads: clock': S(40, 37),
+    # beside the FPGA and the oscillator, on the side away from the artwork
+    'Test pads: 1.2 V': P(40, 27),
+    'Test pads: clock': P(33, 37),
+    'Audio rail load': S(58, 40),   # beside U8, the audio rail's regulator
+    'Boot buttons for a case': (12, 46),  # J10's 3.3 V link, beside it
     'VGA': S(52, 21),
     'SPI header': S(72, 30),
     'USB-A ports': S(20, 42),
@@ -222,8 +230,8 @@ DECOUPLE = {
     'C32': ('U4', '6'), 'C31': ('U3', '8'), 'C47': ('U14', '6'),
     # 3: the regulators' input and output; the audio buffer and op-amp; the
     # USB-A ports' ESD
-    'C4': ('U7', '5'), 'C3': ('U7', '1'), 'C2': ('U6', '5'), 'C1': ('U6', '1'),
-    'C6': ('U8', '5'), 'C7': ('U8', '5'), 'C5': ('U8', '1'),
+    'C4': ('U7', '5'), 'C3': ('U7', '1'), 'C2': ('U6', '2'), 'C1': ('U6', '3'),
+    'C6': ('U8', '2'), 'C7': ('U8', '2'), 'C5': ('U8', '3'),
     'C41': ('U12', '5'), 'C42': ('U13', '5'), 'C34': ('U10', '5'), 'C36': ('U11', '5'),
     # 4: bulk
     'C10': ('U1', '29'), 'C8': ('U1', '24'), 'C16': ('U1', '33'),
@@ -892,6 +900,12 @@ def pairs(nets):
             elif len(shared) == 1 and shared.pop().endswith('_M'):
                 m = (set(pa.values()) & set(pb.values())).pop()
                 out[a], out[b] = (b, 'series', m), (a, 'series', m)
+    # test pads come in twos, a signal and the ground beside it for a probe's
+    # short ground lead, numbered so (gen-schematic.py's probe pairs)
+    tps = sorted({int(ref[2:]) for ref, _ in nets if re.fullmatch(r'TP\d+', ref)})
+    for k in tps:
+        if k % 2 and k + 1 in tps:
+            out[f'TP{k}'], out[f'TP{k + 1}'] = (f'TP{k + 1}', 'parallel', None), (f'TP{k}', 'parallel', None)
     return out
 
 
@@ -1120,6 +1134,8 @@ def main():
             x, y, r = FIXED[ref]
             fp.SetOrientationDegrees(r)
             fp.SetPosition(at(x, y))
+        elif ref in NEAR:
+            pass  # settled below, once the fixed parts are down
         else:
             groups.setdefault(c['group'], []).append(fp)
 
@@ -1174,6 +1190,14 @@ def main():
         for n, x, y in pads_at(fp):
             targets.setdefault(n, []).append((x, y))
         done.add(ref)
+    for ref, point in NEAR.items():
+        view = taken + ([art_box()] if holed(placed[ref]) else [])
+        n = len(view)
+        settle(placed[ref], point, view, targets)
+        taken += view[n:]
+        for n, x, y in pads_at(placed[ref]):
+            targets.setdefault(n, []).append((x, y))
+        done.add(ref)
     back, links = [], []  # the back's courtyards; the supply links to lay
     for ref, (ic, num) in DECOUPLE.items():
         fp, pad = placed[ref], placed[ic].FindPadByNumber(num)
@@ -1206,19 +1230,29 @@ def main():
             print(f'no anchor for group {g!r}: {ref}')
             continue
         accept = None
+        # a part with a hole (a test pad) stays out of the artwork: the hole
+        # would go through it.  extra: what such a part, or pair, also avoids
+        both = [fp] + ([placed[partner[ref][0]]] if ref in partner else [])
+        extra = [art_box()] if any(holed(f) for f in both) else []
         if ref in partner:  # only where the pair's second fits beside it
             other, kind, mid = partner[ref]
-            accept = lambda b, s=placed[other], k=kind, m=mid: beside(fp, s, k, m, taken + [b], False)
-        settle(fp, ANCHORS[g], taken, targets, accept=accept)
+            accept = lambda b, s=placed[other], k=kind, m=mid: beside(fp, s, k, m, taken + extra + [b], False)
+        view = taken + extra
+        n = len(view)
+        settle(fp, ANCHORS[g], view, targets, accept=accept)
+        taken += view[n:]
         done.add(ref)
         if ref in partner:
             second = placed[other]
-            if not beside(fp, second, kind, mid, taken, targets=targets):
+            view = taken + extra
+            n = len(view)
+            if not beside(fp, second, kind, mid, view, targets=targets):
                 print(f'{other} not beside {ref}: placed apart')
-                settle(second, ANCHORS[g], taken, targets)
+                settle(second, ANCHORS[g], view, targets)
             else:
-                for n, x, y in pads_at(second):
-                    targets.setdefault(n, []).append((x, y))
+                for n_, x, y in pads_at(second):
+                    targets.setdefault(n_, []).append((x, y))
+            taken += view[n:]
             done.add(other)
 
     thermal_vias(board, placed)
@@ -1282,6 +1316,20 @@ ART_AT = (21.8, 15.8)
 ART_CLEAR = 0.15   # mm from exposed copper and holes, as JLC trims it
 
 
+def holed(fp):
+    """Whether a part has a drilled pad, which would go through the art."""
+    return any(p.GetDrillSizeX() for p in fp.Pads())
+
+
+def art_box():
+    """The artwork's rectangle, board coordinates: no part with a hole may
+    be placed in it, for the hole would go through the art."""
+    from PIL import Image
+    w, h = Image.open(ART).size
+    u0, v0 = ART_AT
+    return (WIDTH - u0 - w * ART_PIXEL, v0, WIDTH - u0, v0 + h * ART_PIXEL)
+
+
 def art(board):
     from PIL import Image
     im = Image.open(ART)
@@ -1308,22 +1356,24 @@ def art(board):
             c.SetClosed(True)
             shape.AddOutline(c)
     shape.Simplify()
-    keep_out, cut = pcbnew.SHAPE_POLY_SET(), pcbnew.SHAPE_POLY_SET()
+    cut, under = pcbnew.SHAPE_POLY_SET(), []
     for fp in board.GetFootprints():
+        mine = pcbnew.SHAPE_POLY_SET()
         if fp.GetLayer() == pcbnew.B_Cu:
             fp.BuildCourtyardCaches()
-            keep_out.Append(fp.GetCourtyard(pcbnew.B_CrtYd))
+            mine.Append(fp.GetCourtyard(pcbnew.B_CrtYd))
         for pad in fp.Pads():
             if pad.IsOnLayer(pcbnew.B_Cu) or pad.GetDrillSizeX():
-                pad.TransformShapeToPolygon(keep_out, pcbnew.B_Cu, 0, mm(0.01), pcbnew.ERROR_INSIDE)
+                pad.TransformShapeToPolygon(mine, pcbnew.B_Cu, 0, mm(0.01), pcbnew.ERROR_INSIDE)
                 pad.TransformShapeToPolygon(cut, pcbnew.B_Cu, mm(ART_CLEAR), mm(0.01),
                                             pcbnew.ERROR_OUTSIDE)
-    keep_out.Simplify()
-    over = pcbnew.SHAPE_POLY_SET(shape)
-    over.BooleanIntersection(keep_out)
-    if over.Area() > 0:
-        sys.exit(f'the artwork covers {over.Area() / 1e12:.2f} mm2 of back parts, pads or '
-                 f'holes: move ART_AT')
+        mine.Simplify()
+        mine.BooleanIntersection(shape)
+        if mine.Area() > 0:
+            under.append(fp.GetReference())
+    if under:
+        sys.exit(f'the artwork covers {" ".join(sorted(under))} on the back: move ART_AT, '
+                 f'or them')
     cut.Simplify()
     shape.BooleanSubtract(cut)
     shape.Fracture()
