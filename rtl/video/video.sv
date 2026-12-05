@@ -29,7 +29,7 @@
 //
 // THE PIXEL PATH.  The generators' outputs for column x arrive LATENCY cycles
 // after it.  A sprite pixel p that is not 0 is palette entry 48 + p, in front
-// of everything; otherwise the glyph bit picks the foreground colour or the
+// of everything; otherwise the glyph's pixel picks the foreground colour or the
 // background byte, and a byte below 40 is palette entry 0-39.  The palette's
 // read is registered, and the byte and the choice go alongside it one cycle to
 // match.  So the sprites' entries, 49-63, are reached by no byte.  The decode
@@ -129,7 +129,7 @@ module video #(
         .mem_rd(bg_rd), .mem_addr(bg_addr), .mem_rdata, .pixel(bg_pixel));
 
     foreground #(.LATENCY(LATENCY)) fg (
-        .clk, .ld_mode, .ld_char, .ld_color, .font, .word(mem_rdata), .active,
+        .clk, .ld_bg, .ld_mode, .ld_char, .ld_color, .font, .word(mem_rdata), .active,
         .mem_rd(fg_rd), .mem_addr(fg_addr), .mem_turn(fg_turn), .mem_rdata,
         .fg_on, .fg_color);
 

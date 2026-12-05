@@ -91,7 +91,8 @@ extern volatile struct display_registers __display;
 /* The line tables, one 16-bit entry per scan line.  */
 #define DISPLAY_CHARS      ((uint16_t *)0xf000)  /* the line's character codes */
 #define DISPLAY_COLOURS    ((uint16_t *)0xf400)  /* its foreground colours */
-#define DISPLAY_BACKGROUND ((uint16_t *)0xf800)  /* its background pixels; even */
+#define DISPLAY_BACKGROUND ((uint16_t *)0xf800)  /* its background pixels; even,
+                                                    or | DISPLAY_NO_TEXT */
 #define DISPLAY_LINEMODE   ((uint16_t *)0xfc00)  /* its mode word */
 
 /* A mode word: OR one depth, one width and the font line together.  */
@@ -106,7 +107,14 @@ extern volatile struct display_registers __display;
 #define DISPLAY_WIDTH(w)   (((w) - 1) << 11)   /* each pixel 1-8 columns wide */
 #define DISPLAY_WIDE_FONT  0x4000      /* 40 cells of 16 pixels, a word a glyph row */
 #define DISPLAY_NARROW_FONT 0x8000     /* 128 cells of 5 pixels, a byte's low five bits */
-#define DISPLAY_NO_TEXT    0xc000      /* background only */
+#define DISPLAY_COLOUR_FONT 0xc000     /* 80 cells of 8 pixels, a word a glyph row: pixel
+                                          n is {bit 8 + n, bit n}, 0 transparent and p
+                                          the cell's colour + p - 1 */
+
+/* ORed into a DISPLAY_BACKGROUND entry, not the mode word: the line is
+   background only.  The background reads words, so its pointer's bit 0 is
+   free for this.  */
+#define DISPLAY_NO_TEXT    1
 
 /* A colour in the 8-bit pixel format: red, green and blue 0-5 each, so
    0, 0, 0 is 40 and 5, 5, 5 is 255.  A byte 0-39 is a palette entry

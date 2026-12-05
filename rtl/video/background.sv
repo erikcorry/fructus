@@ -21,9 +21,10 @@
 //     111        spare; runs as 8 bpp
 //
 // NO FIFO: THE READS ARE A FIXED SCHEDULE.  Words are 16 bits, pixels least
-// significant bits first, and the pointer is even.  Counting x from column 0,
-// the text generator owns the even cycles and this one the odd, and a word
-// arrives on `mem_rdata` the cycle after its read, as from an SPRAM.  Word 0 is
+// significant bits first, and the pointer is taken as even: its bit 0 turns
+// the text off (foreground.sv).  Counting x from column 0, the text generator
+// owns the even cycles and this one the odd, and a word arrives on
+// `mem_rdata` the cycle after its read, as from an SPRAM.  Word 0 is
 // read at x = 1 and goes straight into the shifter at the end of x = 2, so the
 // shifter runs three cycles behind the columns.  Every later word is read two
 // shifter cycles before its first pixel and likewise lands in the shifter the

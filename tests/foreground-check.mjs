@@ -8,17 +8,17 @@
 // The reference computes every column's glyph bit and foreground colour
 // straight from the documented layout - a cell's code at char_ptr + cell, its
 // glyph row at font + (font_line << 6) + code - a byte, bit 0 leftmost, of
-// which 5-column cells show the low five - or in the wide mode font +
-// (font_line << 7) + 2 code - a little-endian word, bit 0 leftmost - its
-// colour at
-// color_ptr + cell, all little-endian bytes of 16-bit words - and not from
-// anything the circuit does.
+// which 5-column cells show the low five - or in the wide mode and the colour
+// font font + (font_line << 7) + 2 code - a little-endian word, bit 0
+// leftmost, the colour font's pixel n {bit 8 + n, bit n} - its colour at
+// color_ptr + cell, + p - 1 for the colour font's pixel p, all little-endian
+// bytes of 16-bit words - and not from anything the circuit does.
 //
-// WHAT IS SWEPT.  8-, 16- and 5-column cells and text off, over random memory
-// with random pointers of either parity - and a random bit 15, which the
-// generator must ignore, so that a pointer can be the processor's own address
-// of the buffer above 0x8000 - and a random font_line, 24 lines of
-// each, 48 of 5 columns.  The testbench counts x from column 0 and fails a
+// WHAT IS SWEPT.  8-, 16- and 5-column cells and the colour font, over random
+// memory with random pointers of either parity - and a random bit 15, which
+// the generator must ignore, so that a pointer can be the processor's own
+// address of the buffer above 0x8000 - a random font_line, and a random text
+// off, the background pointer's bit 0: 24 lines of each, 48 of 5 columns.  The testbench counts x from column 0 and fails a
 // read on an odd x, which belongs to the background generator - or at 5
 // columns, a read at x mod 5 = 0 or 2, x mod 10 = 0, 2, 5 or 7.  Run at
 // LATENCY 8, the least, and 10.
@@ -60,17 +60,18 @@ const rowAt = (fl, code, wide) => {
 };
 
 // --- the reference ----------------------------------------------------------
-// m is the mode word's bits 15-14: 0 8 columns, 1 16, 2 5, 3 text off.  Text
-// off keeps the 16-column cells' colours.
-const expected = ({ cp, kp, fl, m }) => {
+// m is the mode word's bits 15-14: 0 8 columns, 1 16, 2 5, 3 the colour
+// font.  With the text off the colours still come out.
+const expected = ({ cp, kp, fl, m, off }) => {
   const out = [];
-  const wide = m & 1, w = [8, 16, 5, 16][m], off = m === 3;
+  const word = m & 1, w = [8, 16, 5, 8][m];
   for (let x = 0; x < 640; x++) {
     const cell = Math.floor(x / w);
     const bit  = x % w;
-    const row = rowAt(fl, byte(cp + cell), wide);
-    const on = off ? 0 : (row >> bit) & 1;
-    out.push(on << 8 | byte(kp + cell));
+    const row = rowAt(fl, byte(cp + cell), word);
+    const p = (row >> bit) & 1 | (m === 3 ? (row >> (bit + 8)) & 1 : 0) << 1;
+    const on = !off && p !== 0;
+    out.push((on ? 1 : 0) << 8 | (byte(kp + cell) + Math.max(p - 1, 0)) & 0xff);
   }
   return out;
 };
@@ -80,15 +81,17 @@ const lines = [];
 for (const m of [0, 1, 2, 2, 3])
   for (let n = 0; n < 24; n++)
     lines.push({ cp: rand(32768 - 128), kp: rand(32768 - 128), fl: rand(256),
-                 cp15: rand(2), kp15: rand(2), m, gap: 3 + rand(158) });
+                 cp15: rand(2), kp15: rand(2), m, off: rand(4) === 0, gap: 4 + rand(157) });
 
 const dir = 'build/foreground-check';
 mkdirSync(dir, { recursive: true });
 const hex = (v, n) => v.toString(16).padStart(n, '0');
 writeFileSync(`${dir}/mem.hex`, mem.map((w) => hex(w, 4)).join('\n') + '\n');
-// Bits: 55-48 gap, 43 color_ptr's bit 15, 42 char_ptr's, 41-40 the mode
-// word's bits 15-14, 37-30 font_line, 29-15 color_ptr, 14-0 char_ptr.
-const pack = (l) => BigInt(l.gap) << 48n | BigInt(l.kp15) << 43n | BigInt(l.cp15) << 42n |
+// Bits: 55-48 gap, 44 text off, 43 color_ptr's bit 15, 42 char_ptr's, 41-40
+// the mode word's bits 15-14, 37-30 font_line, 29-15 color_ptr, 14-0
+// char_ptr.
+const pack = (l) => BigInt(l.gap) << 48n | BigInt(l.off ? 1 : 0) << 44n |
+                    BigInt(l.kp15) << 43n | BigInt(l.cp15) << 42n |
                     BigInt(l.m) << 40n |
                     BigInt(l.fl) << 30n | BigInt(l.kp) << 15n | BigInt(l.cp);
 writeFileSync(`${dir}/cfg.hex`, lines.map((l) => pack(l).toString(16).padStart(14, '0')).join('\n') + '\n');
@@ -98,7 +101,7 @@ module tb;
     reg clk = 0;
     always #5 clk = ~clk;
 
-    reg         ld_mode = 0, ld_char = 0, ld_color = 0, active = 0;
+    reg         ld_bg = 0, ld_mode = 0, ld_char = 0, ld_color = 0, active = 0;
     reg  [15:0] word;
     wire        mem_rd;
     wire [13:0] mem_addr;
@@ -110,7 +113,7 @@ module tb;
     reg [55:0] cfg [0:${lines.length - 1}];
 
     foreground #(.LATENCY(${latency})) dut (
-        .clk, .ld_mode, .ld_char, .ld_color, .font(15'd${FONT}), .word, .active,
+        .clk, .ld_bg, .ld_mode, .ld_char, .ld_color, .font(15'd${FONT}), .word, .active,
         .mem_rd, .mem_addr, .mem_rdata, .fg_on, .fg_color);
 
     integer x = 0;
@@ -139,9 +142,13 @@ module tb;
         f = $fopen("${dir}/out.txt", "w");
         for (i = 0; i < ${lines.length}; i = i + 1) begin
             @(negedge clk);
-            // graphics_mode, character_data, character_color, in the order
-            // the top level reads them.
-            word = {cfg[i][41], cfg[i][40], 6'b0, cfg[i][37:30]};
+            // background_color - a random even pointer but for the text
+            // off in bit 0 - graphics_mode, character_data,
+            // character_color, in the order the top level reads them.
+            word = {$random} & 16'hfffe | cfg[i][44];
+            ld_bg = 1;
+            @(negedge clk);
+            ld_bg = 0; word = {cfg[i][41], cfg[i][40], 6'b0, cfg[i][37:30]};
             ld_mode = 1;
             @(negedge clk);
             ld_mode = 0; word = {cfg[i][42], cfg[i][14:0]}; ld_char = 1;
@@ -149,7 +156,7 @@ module tb;
             ld_char = 0; word = {cfg[i][43], cfg[i][29:15]}; ld_color = 1;
             @(negedge clk);
             ld_color = 0;
-            repeat (cfg[i][55:48] - 3) @(negedge clk);
+            repeat (cfg[i][55:48] - 4) @(negedge clk);
             active = 1;
             repeat (640) @(negedge clk);
             active = 0;

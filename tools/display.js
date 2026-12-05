@@ -46,27 +46,30 @@ export const bgPixel = (st, t, x) => {
   const p = Math.floor(x / (((t.mode >> 11) & 7) + 1));
   let v;
   if (bpp === 3) {
-    const w = st.word(((t.bg & 0x7fff) >> 1) + Math.floor(p / 5) & 0x3fff);
+    const w = st.word(((t.bg & 0x7ffe) >> 1) + Math.floor(p / 5) & 0x3fff);
     v = (w >> ((p % 5) * 3)) & 7;
   } else {
-    const bit = (t.bg & 0x7fff) * 8 + p * bpp;
+    const bit = (t.bg & 0x7ffe) * 8 + p * bpp;
     v = (st.word((bit >> 4) & 0x3fff) >> (bit & 15)) & ((1 << bpp) - 1);
   }
   return bpp === 8 ? v : base | v;
 };
 
-// The text generator at column x: whether the glyph's bit is set, and the
-// cell's foreground byte.  docs/vga.md, "Fonts" and "Text generator".
-// The mode word's bits 15-14: 00 8-column cells, 01 16, 10 5 - the 8-column
-// font's low five bits - and 11 text off.
+// The text generator at column x: whether the glyph shows, and its byte.
+// docs/vga.md, "Fonts" and "Text generator".  The mode word's bits 15-14: 00
+// 8-column cells, 01 16, 10 5 - the 8-column font's low five bits - and 11
+// the colour font, 8 columns from a word a row, pixel n {bit 8 + n, bit n}:
+// 0 transparent and p the cell's colour + p - 1.  The background pointer's
+// bit 0 turns the text off.
 export const fgPixel = (st, t, x) => {
-  const m = t.mode >> 14, wide = m & 1, off = m === 3, w = [8, 16, 5, 16][m];
+  const m = t.mode >> 14, word = m & 1, w = [8, 16, 5, 8][m];
   const cell = Math.floor(x / w);
   const bit = x % w;
-  const base = st.font + ((t.mode & 0xff) << (wide ? 7 : 6)), code = byteOf(st, t.ch + cell);
-  const row = wide ? byteOf(st, base + 2 * code) | byteOf(st, base + 2 * code + 1) << 8
+  const base = st.font + ((t.mode & 0xff) << (word ? 7 : 6)), code = byteOf(st, t.ch + cell);
+  const row = word ? byteOf(st, base + 2 * code) | byteOf(st, base + 2 * code + 1) << 8
                    : byteOf(st, base + code);
-  return { on: !off && (row >> bit) & 1, color: byteOf(st, t.co + cell) };
+  const p = (row >> bit) & 1 | (m === 3 ? (row >> (bit + 8)) & 1 : 0) << 1;
+  return { on: !(t.bg & 1) && p !== 0, color: (byteOf(st, t.co + cell) + Math.max(p - 1, 0)) & 0xff };
 };
 
 // The sixteen sprites' attribute words, 4 per sprite, as objects.

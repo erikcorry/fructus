@@ -38,8 +38,8 @@ int main (void)
   }
   if (FB8 (0x8000) != before) return 1;
   for (unsigned n = 0; n < 480; n++) {
-    DISPLAY_BACKGROUND[n] = 0x8000 + 0x80 * (n / 60);
-    DISPLAY_LINEMODE[n] = DISPLAY_8BPP | DISPLAY_WIDTH (8) | DISPLAY_NO_TEXT;
+    DISPLAY_BACKGROUND[n] = (0x8000 + 0x80 * (n / 60)) | DISPLAY_NO_TEXT;
+    DISPLAY_LINEMODE[n] = DISPLAY_8BPP | DISPLAY_WIDTH (8);
   }
   FB16 (0x8600) = 0x7e7e;          /* in A, and never read by the display */
 

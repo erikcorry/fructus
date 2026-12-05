@@ -203,8 +203,9 @@ void setup_buffer() {
   for (int line = 0; line < 512; line++) {
     int l = line - TOP;
     if (l < 0 || l >= TEXT_LINES) {
-      DISPLAY_CHARS[line] = DISPLAY_COLOURS[line] = DISPLAY_BACKGROUND[line] = address(BLACK);
-      DISPLAY_LINEMODE[line] = MODE | DISPLAY_NO_TEXT;
+      DISPLAY_CHARS[line] = DISPLAY_COLOURS[line] = address(BLACK);
+      DISPLAY_BACKGROUND[line] = address(BLACK) | DISPLAY_NO_TEXT;
+      DISPLAY_LINEMODE[line] = MODE;
     } else {
       DISPLAY_LINEMODE[line] = MODE | DISPLAY_FONT_LINE(sizeof FONT / LINES / 64 * (l % LINES));
     }

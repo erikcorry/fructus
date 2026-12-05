@@ -61,8 +61,8 @@ void setup_buffer() {
     if (line < TOP || row >= 25) {
       DISPLAY_CHARS[line] = (uint16_t) (uintptr_t) BLANK;
       DISPLAY_COLOURS[line] = (uint16_t) (uintptr_t) BLANK;
-      DISPLAY_BACKGROUND[line] = (uint16_t) (uintptr_t) BLANK;
-      *line_mode(line) = MODE | DISPLAY_NO_TEXT;
+      DISPLAY_BACKGROUND[line] = (uint16_t) (uintptr_t) BLANK | DISPLAY_NO_TEXT;
+      *line_mode(line) = MODE;
     } else {
       DISPLAY_CHARS[line] = (uint16_t) (uintptr_t) (CODES + 40 * row);
       DISPLAY_COLOURS[line] = (uint16_t) (uintptr_t) (COLOURS + 40 * row);

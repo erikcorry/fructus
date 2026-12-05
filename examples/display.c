@@ -68,15 +68,12 @@ static void draw (void)
   }
 
   for (unsigned n = 0; n < 480; n++) {
-    DISPLAY_BACKGROUND[n] = (uint16_t)BARS;
+    int text = n >= TEXT_TOP && n < TEXT_TOP + 16;
+    DISPLAY_BACKGROUND[n] = (uint16_t)BARS | (text ? 0 : DISPLAY_NO_TEXT);
     DISPLAY_CHARS[n] = (uint16_t)CODES;
     DISPLAY_COLOURS[n] = (uint16_t)INK;
-    unsigned mode = DISPLAY_8BPP | DISPLAY_WIDTH (8);
-    if (n >= TEXT_TOP && n < TEXT_TOP + 16)
-      mode |= DISPLAY_FONT_LINE ((n - TEXT_TOP) / 2);
-    else
-      mode |= DISPLAY_NO_TEXT;
-    DISPLAY_LINEMODE[n] = mode;
+    DISPLAY_LINEMODE[n] = DISPLAY_8BPP | DISPLAY_WIDTH (8)
+                          | (text ? DISPLAY_FONT_LINE ((n - TEXT_TOP) / 2) : 0);
   }
 }
 

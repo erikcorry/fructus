@@ -6,8 +6,8 @@
 //   node tests/video-check.mjs
 //
 // A frame buffer with random line tables - every depth code, width, text
-// 8-, 16- and 5-column cells and text disable, mixed line by line, 5 columns
-// with the backgrounds that leave it room - over random memory, a
+// 8-, 16- and 5-column cells, the colour font and text off, mixed line by
+// line, 5 columns with the backgrounds that leave it room - over random memory, a
 // random palette, and sixteen random sprites, half transparent, overlapping and
 // partly off the screen's edges.  The reference computes every cycle of a frame from
 // docs/vga.md: the syncs from the timing, and for each visible column the
@@ -61,8 +61,10 @@ for (let n = 0; n < LINES; n++) {
   else if (text === 2) wm1 = 4;
   const mode = text << 14 | wm1 << 11 | code << 8 | rand(256);
   // Every pointer with a random bit 15, which the display must ignore, so that
-  // a pointer can be the processor's own address of the buffer above 0x8000.
-  const t = { bg: (rand(32768 - 1024) & ~1) | rand(2) << 15, mode, ch: rand(65536), co: rand(65536) };
+  // a pointer can be the processor's own address of the buffer above 0x8000;
+  // the background's bit 0, the text off, on a line in four.
+  const t = { bg: (rand(32768 - 1024) & ~1) | rand(2) << 15 | (rand(4) === 0 ? 1 : 0), mode,
+              ch: rand(65536), co: rand(65536) };
   table.push(t);
   // The tables are the top 4 KB of the buffer, the text generator's lowest.
   mem[0x3c00 + n] = t.bg; mem[0x3e00 + n] = t.mode; mem[0x3800 + n] = t.ch; mem[0x3a00 + n] = t.co;

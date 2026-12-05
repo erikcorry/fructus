@@ -7,12 +7,22 @@
 //
 // One scan line of text: 80 cells of 8 columns from a font a byte wide, or
 // with `wide` 40 cells of 16 from a font a 16-bit word wide, or with `five`
-// 128 cells of 5 from the byte-wide font's low five bits.  For every column
-// the output is the glyph bit,
-// `fg_on`, and the cell's foreground colour, `fg_color`, a byte in the 8-bit
-// pixel format; the fg/bg mux shows `fg_color` where `fg_on` is set and the
-// background elsewhere.  The mode word's bits 15-14 are 00 for 8 columns, 01
-// for 16, 10 for 5, and 11 for text off, which clears `fg_on`.
+// 128 cells of 5 from the byte-wide font's low five bits, or with `two` 80
+// cells of 8 from a colour font a 16-bit word wide, two bits a pixel.  For
+// every column the output is whether the glyph shows there, `fg_on`, and its
+// colour, `fg_color`, a byte in the 8-bit pixel format; the fg/bg mux shows
+// `fg_color` where `fg_on` is set and the background elsewhere.  The mode
+// word's bits 15-14 are 00 for 8 columns, 01 for 16, 10 for 5 and 11 for the
+// colour font.  Bit 0 of the line's background pointer, which the background
+// ignores since it reads words, turns the text off: it clears `fg_on`.
+//
+// THE COLOUR FONT'S ROW IS TWO PLANES: pixel n is {bit 8 + n, bit n}, so the
+// low byte is an 8-pixel row as the plain font has it and the high byte a
+// second plane.  Pixel 0 is transparent, and 1, 2 and 3 show the cell's
+// colour + 0, + 1 and + 2.  The glyph register shifts once a column, as in
+// the other modes, and the high plane is read at bit 8: it would reach the
+// low byte only after the cell's eight columns.  The address is the wide
+// font's, font + (font_line << 7) + 2 code, as mode bit 14 says for both.
 //
 // THREE BYTE READS PER CELL, ON A FIXED SCHEDULE.  Counting x from column 0,
 // this generator owns the even cycles and the background the odd.  A read's
@@ -64,8 +74,9 @@
 // sprite pattern's low bits are theirs.
 //
 // THE LINE'S FIELDS COME STRAIGHT FROM ITS TABLE WORDS as they arrive on
-// `word`: font_line, width and disable on `ld_mode`, the character pointer
-// on `ld_char`, the colour pointer on `ld_color`.
+// `word`: the text disable, bit 0 of the background pointer, on `ld_bg`;
+// font_line and width on `ld_mode`; the character pointer on `ld_char`; the
+// colour pointer on `ld_color`.
 //
 // TIMING.  `active` is high for the 640 visible columns.  `fg_on` and `fg_color`
 // for column x are out LATENCY cycles after the cycle in which `active` was
@@ -78,6 +89,7 @@ module foreground #(
 ) (
     input  logic        clk,
 
+    input  logic        ld_bg,       // `word` is the line's background_color entry
     input  logic        ld_mode,     // `word` is the line's graphics_mode entry
     input  logic        ld_char,     // `word` is its character_data entry
     input  logic        ld_color,    // `word` is its character_color entry
@@ -97,7 +109,8 @@ module foreground #(
     // --- the line, from its table words ---------------------------------------------
     logic [14:0] cp, kp;             // character and colour byte pointers
     logic [14:0] font_base;
-    logic        wide_q, five_q, off_q;
+    logic        wide_q, five_q, two_q, off_q;
+    logic        w16_q;              // glyph rows are words: 16 columns or colour
 
     // --- where the cell is ---------------------------------------------------
     // `ph` and `p5` ARE HELD AT 0 WHILE THE GENERATOR IS IDLE - `active` low
@@ -168,20 +181,23 @@ module foreground #(
             // width and 256 glyphs reach 64 rows in both.  font_line's low six
             // bits are zero, so the add is nine bits wide and font's low six
             // pass straight through.  The width comes straight from the word,
-            // since wide_q loads at this same edge.  Five columns use the
-            // 8-column font as it is.
+            // since w16_q loads at this same edge.  Five columns use the
+            // 8-column font as it is.  Bit 14 is a word a glyph row, in the
+            // 16-column cells and the colour font alike.
             font_base <= font + (word[14] ? {word[7:0], 7'b0} : {1'b0, word[7:0], 6'b0});
-            wide_q    <= word[14];
+            w16_q     <= word[14];
+            wide_q    <= word[14] && !word[15];
             five_q    <= word[15] && !word[14];
-            off_q     <= word[15] && word[14];
+            two_q     <= word[15] && word[14];
         end
+        if (ld_bg) off_q <= word[0];
         if (ld_char)       cp <= word[14:0];
         else if (rd_char)  cp <= cp + 15'd1;
         if (ld_color)      kp <= word[14:0];
         else if (rd_color) kp <= kp + 15'd1;
 
         if (got_char)
-            gaddr <= font_base + (wide_q ? {6'b0, byte_in, 1'b0} : {7'b0, byte_in});
+            gaddr <= font_base + (w16_q ? {6'b0, byte_in, 1'b0} : {7'b0, byte_in});
         if (got_glyph) glyph_next <= {mem_rdata[15:8], byte_in};
         if (got_color) color_next <= byte_in;
 
@@ -193,10 +209,15 @@ module foreground #(
     end
 
     // --- out -----------------------------------------------------------------
+    // The pixel, 0-3: the colour font's two planes, or the glyph bit.  0 is
+    // transparent, and p shows the colour + p - 1, which is the colour itself
+    // in the one-bit modes.
+    wire [1:0] p   = {two_q && glyph[8], glyph[0]};
+    wire [1:0] inc = {p[1] && p[0], p[1] && !p[0]};
     localparam int D = LATENCY - 7;
     logic [9 * D - 1:0] pipe;
     always_ff @(posedge clk)
-        pipe <= (9 * D)'({pipe, show && !off_q && glyph[0], color});
+        pipe <= (9 * D)'({pipe, show && !off_q && p != 2'd0, color + {6'b0, inc}});
     assign {fg_on, fg_color} = pipe[9 * D - 1 -: 9];
 
 endmodule

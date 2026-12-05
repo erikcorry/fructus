@@ -71,7 +71,7 @@ entries, one entry per scan line:
 |---|---|---|
 | 0x7000 | `character_data` | pointer to the line's character codes |
 | 0x7400 | `character_color` | pointer to the line's foreground colours |
-| 0x7800 | `background_color` | pointer to the line's background pixels |
+| 0x7800 | `background_color` | pointer to the line's background pixels, even; bit 0 turns the text off |
 | 0x7c00 | `graphics_mode` | the line's [mode word](#mode-word) |
 
 At the top, the tables are at the top of the CPU's map too, 0xf000–0xffff,
@@ -107,12 +107,30 @@ system and no measurable clock (the `font` register's cost is separate, see
 coarser look stores its font 8 pixels wide and doubles it as it copies it
 into the buffer, which is not short of room when the screen is text.
 
-Also under consideration: a mode bit that **disables the text generator**,
-so the fg/bg mux always takes the background. Pointing `character_data` at
-a line of spaces shows the same picture, as long as glyph 32 is blank in
-the rows used, but it needs the font and the character tables in memory.
-With the bit they are free for pixels, which is what lets 320×240 at 3 bpp
-fit.
+**Colour fonts** (mode bits 15–14 `11`): 80 columns of 8-pixel cells, each
+glyph row a 16-bit word of two bits a pixel, so three foreground colours and
+transparent. Pixel n is bits 8 + n and n of the row: the low byte is a plane
+laid out as an 8-pixel font's row and the high byte a second plane. Pixel 0
+is transparent, and 1, 2 and 3 show the cell's colour + 0, + 1 and + 2. In
+palette colours (0–39) that is three consecutive entries; in direct colours
+the add carries into the level bits as the [8-bit pixel
+format](#8-bit-pixel-format) lays them out, so from a byte with both low
+bits 0, + 1 is half a step more blue and + 2 half a step more green. An
+ordinary 8-pixel font with zero high bytes shows in the cell's colour itself.
+The rows are at the 16-pixel font's addresses, so a 256-glyph colour font of
+16 rows is 8 KB. It costs the text generator 12 LUTs, 7 carry cells and 2
+flops, no logic cells in the whole system once packed (4504 before, 4503
+after) and no measurable clock (29.88 MHz median before, 29.63 after, over 16
+seeds whose critical paths are all in the processor).
+
+**Text off**: bit 0 of a line's `background_color` pointer, which the
+background ignores since it reads words, makes the fg/bg mux always take the
+background. Pointing `character_data` at a line of spaces shows the same
+picture, as long as glyph 32 is blank in the rows used, but it needs the font
+and the character tables in memory. With the bit they are free for pixels,
+which is what lets 320×240 at 3 bpp fit, and it is in the one table such a
+picture keeps: the character tables are pixels then, so a flag in them would
+be too.
 
 For VT100, 30 text rows of 16 lines: `character_data` holds 16 copies of a
 pointer to the first row's 80 bytes, then 16 copies of a pointer to the
@@ -127,7 +145,7 @@ Each `graphics_mode` entry is 16 bits, all of them spoken for:
 | 7–0 | `font_line` | the font window, see [Fonts](#fonts) |
 | 10–8 | depth | the background's depth and palette range, see [Background](#background) |
 | 13–11 | pixel width − 1 | background pixels 1 to 8 columns wide |
-| 15–14 | text | `00` 80 columns of 8-pixel cells; `01` 40 columns of 16-pixel cells, a 16-bit word per glyph row; `10` 128 columns of 5-pixel cells, the low five bits of an 8-pixel font; `11` text disable: the fg/bg mux always takes the background |
+| 15–14 | text | `00` 80 columns of 8-pixel cells; `01` 40 columns of 16-pixel cells, a 16-bit word per glyph row; `10` 128 columns of 5-pixel cells, the low five bits of an 8-pixel font; `11` 80 columns of 8-pixel cells in a colour font, a 16-bit word per glyph row, two bits a pixel |
 
 `font_line` is the low byte, so the CPU can change it with a byte store.
 
@@ -197,11 +215,11 @@ and 12 flops, 24 logic cells in the whole system, and no measurable clock.
 
 ### Background
 
-A glyph bit of 1 shows the cell's foreground colour; a 0 shows the
+A glyph pixel that is not 0 shows the cell's foreground colour; a 0 shows the
 background pixel from the line's `background_color` data: 640 screen pixels
 at 1, 2, 3, 4 or 8 bits per pixel, each pixel 1 to 8 screen pixels wide, but
 **3 bpp only at even widths** (see [Memory cycles](#memory-cycles)). The
-pointer is even.
+pointer is even: its bit 0 turns the text off.
 
 An 8-bit pixel is a byte in the [8-bit pixel format](#8-bit-pixel-format).
 Fewer bits select a palette entry, with a fixed prefix per depth so that no
@@ -297,9 +315,10 @@ at 3 bpp, do only at even widths, which is why 3 bpp is restricted to them.
 Holding a word for a cycle would lift the restriction for about 35 logic
 cells, but no BBC mode or terminal needs 3 bpp at an odd width.
 
-A `background_color` pointer must be even. (An odd one was supported for a
-while by dropping the first word's low byte as it loaded; it and a FIFO
-were taken out as more hardware than they were worth.)
+A `background_color` pointer is even: its bit 0 is the [text
+off](#line-tables). (An odd one was supported for a while by dropping the
+first word's low byte as it loaded; it and a FIFO were taken out as more
+hardware than they were worth.)
 
 ### Text generator
 
@@ -310,7 +329,7 @@ phase, x mod 8 (x mod 16 with the 16-pixel font):
 | phase | |
 |---|---|
 | 0 | read the character code, `character_data`++ |
-| 1 | the glyph row's address: `font` + (`font_line` << 6) + code, or `font` + (`font_line` << 7) + 2 code with the 16-pixel font |
+| 1 | the glyph row's address: `font` + (`font_line` << 6) + code, or `font` + (`font_line` << 7) + 2 code with the 16-pixel or colour font |
 | 2 | read the glyph row |
 | 4 | read the foreground colour, `character_color`++ |
 | 6 | glyph and colour move to the output stage |
@@ -321,7 +340,14 @@ byte lane hands over its low byte. The glyph registers are 16 bits and always
 take the word's high byte above the lane's byte, so a 16-pixel row arrives
 whole and an 8-pixel one arrives as its byte with eight bits above it never
 shown. The one mux the 16-pixel font adds is the code's place in
-the address.
+the address. Mode bit 14 is that choice for the colour font too, whose cells
+otherwise run on the 8-pixel schedule.
+
+**The colour font's planes** cost no shifter. The glyph register shifts once
+a column as in the other modes, and the high plane is read at bit 8 beside
+the low one at bit 0; it would reach the low byte only after the cell's
+eight columns. The pixel's two bits make the add, `color` + p − 1 for p ≠ 0,
+in the output stage, which has a cycle to itself.
 
 **5-pixel cells** (mode bits 15–14 `10`) show the low five bits of each
 row of an ordinary 8-pixel font, at the 8-pixel font's addresses, so 128
@@ -390,14 +416,15 @@ A line's visible width must be a whole number of cells: a cell's colour is
 read in its fifth column at 5 pixels, its fifth at 8. So 640 suits all three,
 and `tests/video-check.mjs` widens its smallest-porch picture to 720.
 
-`tests/foreground-check.mjs` checks every column at all three widths and with
-text off, pointers of either parity, and that no read lands on the
-background's cycles, against a reference built from this section.
+`tests/foreground-check.mjs` checks every column at all three widths, the
+colour font, and with text off, pointers of either parity, and that no read
+lands on the background's cycles, against a reference built from this
+section.
 
 ### Pixel path
 
 ```
-glyph bit ? foreground byte : background byte
+glyph pixel p ≠ 0 ? foreground byte + p − 1 : background byte
   → palette, if the byte is below 40
   → decode to the red, green and blue pin encodings
   → IO flops → DACs
@@ -540,7 +567,7 @@ entries with text or background. The sprite is chosen in front of them as
 the palette is addressed:
 
 ```
-sprite pixel c ≠ 0 ? entry 48 + c : glyph bit ? foreground : background
+sprite pixel c ≠ 0 ? entry 48 + c : glyph pixel p ≠ 0 ? foreground + p − 1 : background
 ```
 
 Sprite 0 is in front of sprite 1 and so on. **Sprite 0 is the mouse
