@@ -7,7 +7,8 @@
 //
 // A frame buffer with random line tables - every depth code, width, text
 // 8-, 16- and 5-column cells, the colour font and text off, mixed line by
-// line, 5 columns with the backgrounds that leave it room - over random memory, a
+// line, 5 columns with the backgrounds that leave it room, and every fine
+// scroll, 0-7, from the pointers' bit 15s - over random memory, a
 // random palette, and sixteen random sprites, half transparent, overlapping and
 // partly off the screen's edges.  The reference computes every cycle of a frame from
 // docs/vga.md: the syncs from the timing, and for each visible column the
@@ -15,9 +16,9 @@
 // decode to pin encodings.  The whole frame is compared - syncs, blanking and
 // all nine pins - from one falling edge of vsync to the next.
 //
-// Run with the smallest porches the design allows - front porch 6, sync and
-// back porch 5 together; 5 and 4 fail - and with standard VGA's, and fails if
-// two readers ever share a cycle of the memory port.
+// Run with the smallest porches the design allows - front porch 6, back porch
+// 8 and sync and back porch 13 together; 5, 7 and 12 fail - and with standard
+// VGA's, and fails if two readers ever share a cycle of the memory port.
 //
 // Needs iverilog.  Skips with a message rather than failing when it is absent.
 // =============================================================================
@@ -60,9 +61,9 @@ for (let n = 0; n < LINES; n++) {
   // columns must be a multiple of 10, so width 5 but at 3 bpp.
   else if (text === 2) wm1 = 4;
   const mode = text << 14 | wm1 << 11 | code << 8 | rand(256);
-  // Every pointer with a random bit 15, which the display must ignore, so that
-  // a pointer can be the processor's own address of the buffer above 0x8000;
-  // the background's bit 0, the text off, on a line in four.
+  // Every pointer with a random bit 15, the inverse of a bit of the line's
+  // fine scroll, so every scroll comes up; the background's bit 0, the text
+  // off, on a line in four, where the bit 15s must be ignored.
   const t = { bg: (rand(32768 - 1024) & ~1) | rand(2) << 15 | (rand(4) === 0 ? 1 : 0), mode,
               ch: rand(65536), co: rand(65536) };
   table.push(t);
@@ -278,10 +279,9 @@ endmodule
 `;
 
 // A line must be at least 705 cycles for the sprite engine, so the smallest
-// porches go with a wider picture - a whole number of cells at 5, 8 and 16
-// columns, since a cell's reads need its last columns active.
+// porches go with a wider picture.
 const TIMINGS = [
-  ['minimum porches', [6, 3, 2, 720], [2, 2, 3, LINES]],
+  ['minimum porches', [6, 5, 8, 720], [2, 2, 3, LINES]],
   ['standard porches', [16, 96, 48, 640], [10, 2, 33, LINES]],
 ];
 

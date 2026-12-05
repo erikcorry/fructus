@@ -120,7 +120,7 @@ module foreground #(
     // rtl/video/video.sv).
     logic [3:0] ph;                  // x mod 16
     logic [2:0] p5;                  // x mod 5
-    logic [6:0] act_d;               // active, one to seven cycles ago
+    logic [6:0] act_d = '0;          // active, one to seven cycles ago
     wire        run   = active || act_d != 7'd0;
     wire [3:0]  ph_n  = run ? ph + 4'd1 : 4'd0;
     wire [2:0]  p5_n  = run && p5 != 3'd4 ? p5 + 3'd1 : 3'd0;
@@ -139,14 +139,24 @@ module foreground #(
     logic [14:0] gaddr;              // the glyph row's address
     logic [1:0]  sel;                // 0 char_ptr, 1 the glyph row, 2 color_ptr
     logic        own;                // this column's memory cycle is ours
-    wire rd_char  = active && (five_q ? p5 == 3'd1 : phase == 4'd0);
-    wire rd_glyph = active && (five_q ? p5 == 3'd3 : phase == 4'd2);
-    wire rd_color = active && (five_q ? p5 == 3'd4 : phase == 4'd4);
+    //
+    // A CELL BEGUN IS FINISHED: a cell whose first column is active reads its
+    // code, and its glyph row and colour follow the code's read by flops, 2
+    // and 4 cycles later or 2 and 3 at 5 columns, whether or not the columns
+    // they fall in are.  So the line may end anywhere in a cell - with fine
+    // scroll it ends partway through one - and the cell's last reads are at
+    // most 4 cycles after it.  Our turn at the port runs as long: `near` is
+    // active in one of the last four cycles.
+    logic [3:0] rq = '0;             // rd_char, one to four cycles ago
+    logic       near = 1'b0;
+    wire rd_char  = five_q ? p5 == 3'd1 && act_d[0] : active && phase == 4'd0;
+    wire rd_glyph = rq[1];
+    wire rd_color = five_q ? rq[2] : rq[3];
     wire [14:0] addr = sel == 2'd0 ? cp : sel == 2'd1 ? gaddr : kp;
 
     assign mem_rd   = rd_char || rd_glyph || rd_color;
     assign mem_addr = addr[14:1];
-    assign mem_turn = active && own;
+    assign mem_turn = (active || near) && own;
 
     logic       lane;                // bit 0 of the last read's address
     wire [7:0]  byte_in = lane ? mem_rdata[15:8] : mem_rdata[7:0];
@@ -159,7 +169,8 @@ module foreground #(
     // after the code's, the glyph and colour as they arrive, and the move to
     // the output stage the cycle after the colour, in every width.  At 5
     // columns the last cell's move is after `active` ends.
-    logic got_char, got_glyph, got_color, move;
+    logic got_glyph, got_color, move;
+    wire  got_char = rq[0];
 
     always_ff @(posedge clk) begin
         act_d <= {act_d[5:0], active};
@@ -169,7 +180,8 @@ module foreground #(
         own   <= five_q ? p5_n == 3'd1 || p5_n == 3'd3 || p5_n == 3'd4 : !ph_n[0];
         lane  <= addr[0];
 
-        got_char  <= rd_char;
+        rq        <= {rq[2:0], rd_char};
+        near      <= active || act_d[2:0] != 3'd0;
         got_glyph <= rd_glyph;
         got_color <= rd_color;
         move      <= got_color;

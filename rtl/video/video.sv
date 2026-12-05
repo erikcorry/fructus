@@ -16,11 +16,24 @@
 // generator's two lowest, so that without it everything below 0x7800 is one
 // linear area.  They are read on the first four cycles after the front
 // porch, and each generator takes its fields from a word the cycle it arrives
-// - there is no copy of the table here.  So SYNC and back porch together must
-// be at least 5 cycles, for the last word to arrive before column 0; and the
-// front porch must be long enough for the background, which runs 4 cycles
-// late, to finish the last line before the table reads begin (see
-// docs/vga.md, "Top level").  Standard timings are far longer.
+// - there is no copy of the table here.  The front porch must be long enough
+// for the background, which runs 4 cycles late, to finish the last line
+// before the table reads begin (see docs/vga.md, "Top level").
+//
+// FINE SCROLL: THE GENERATORS START `scroll` COLUMNS EARLY.  scroll, 0-7, is
+// the inverse of bit 15 of the background, character and colour pointers, its
+// bits 0, 1 and 2, so that the processor's own addresses of the buffer, which
+// have bit 15 set, mean 0.  A line with the text off - the background
+// pointer's bit 0 - has scroll 0 and ignores all three, since its text
+// tables may be pixels.  Both generators see a line that begins scroll
+// cycles before column 0 and ends with it, so their reads keep their parity
+// and the first scroll columns they make fall in the back porch, where
+// `visible` blacks them out.  Column x shows their column x + scroll.  The
+// sprites keep the screen's own `active`: their x is the screen's.  The
+// table's last word arrives 4 cycles into the sync, and `gen` takes scroll a
+// cycle before it starts, so SYNC AND BACK PORCH TOGETHER MUST BE AT LEAST
+// 13 CYCLES, and the back porch alone at least 8, for the start to be found
+// in it.  Standard timings are far longer.
 //
 // MEMORY.  One read port, shared on a fixed schedule: counting x from column
 // 0, the text generator reads on even cycles and the background on odd, and
@@ -88,8 +101,14 @@ module video #(
     logic [1:0] h_state, v_state;
     logic       h_wrap, v_wrap_unused;
 
-    timing h (.clk, .step(1'b1),   .len(h_len), .state(h_state), .wrap(h_wrap));
-    timing v (.clk, .step(h_wrap), .len(v_len), .state(v_state), .wrap(v_wrap_unused));
+    logic [9:0] h_count;
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic [9:0] v_count_unused;
+    /* verilator lint_on UNUSEDSIGNAL */
+
+    timing h (.clk, .step(1'b1),   .len(h_len), .state(h_state), .count(h_count), .wrap(h_wrap));
+    timing v (.clk, .step(h_wrap), .len(v_len), .state(v_state), .count(v_count_unused),
+              .wrap(v_wrap_unused));
 
     wire v_vis  = v_state == 2'd3;
     wire active = h_state == 2'd3 && v_vis;
@@ -118,6 +137,26 @@ module video #(
     wire        ld_char   = in_tables && tc == 3'd3;
     wire        ld_color  = in_tables && tc == 3'd4;
 
+    // --- fine scroll -----------------------------------------------------------
+    // `gen` is the generators' `active`: the visible columns and the last
+    // `scroll` cycles of the back porch, a flop set from the cycle before -
+    // the count at most scroll in the back porch is the next cycle's at most
+    // scroll - 1, or the first visible one.  With scroll 0 it is `active`.
+    // The text off arrives first, with the background pointer, and clears
+    // the bits as they arrive.
+    logic [2:0] scroll = 3'd0;
+    logic       no_text = 1'b0;
+    logic       gen = 1'b0;
+    always_ff @(posedge clk) begin
+        if (ld_bg)    no_text   <= mem_rdata[0];
+        if (ld_bg)    scroll[0] <= !mem_rdata[15] && !mem_rdata[0];
+        if (ld_char)  scroll[1] <= !mem_rdata[15] && !no_text;
+        if (ld_color) scroll[2] <= !mem_rdata[15] && !no_text;
+        gen <= v_vis && (h_state == 2'd3 ? h_count != 10'd0
+                                         : h_state == 2'd2 && h_count[9:3] == 7'd0
+                                                         && h_count[2:0] <= scroll);
+    end
+
     // --- the generators ------------------------------------------------------
     logic        bg_rd, fg_rd;
     logic [13:0] bg_addr, fg_addr;
@@ -125,21 +164,22 @@ module video #(
     logic        fg_on, fg_turn;
 
     background #(.LATENCY(LATENCY)) bg (
-        .clk, .ld_ptr(ld_bg), .ld_mode, .word(mem_rdata), .active,
+        .clk, .ld_ptr(ld_bg), .ld_mode, .word(mem_rdata), .active(gen),
         .mem_rd(bg_rd), .mem_addr(bg_addr), .mem_rdata, .pixel(bg_pixel));
 
     foreground #(.LATENCY(LATENCY)) fg (
-        .clk, .ld_bg, .ld_mode, .ld_char, .ld_color, .font, .word(mem_rdata), .active,
+        .clk, .ld_bg, .ld_mode, .ld_char, .ld_color, .font, .word(mem_rdata), .active(gen),
         .mem_rd(fg_rd), .mem_addr(fg_addr), .mem_turn(fg_turn), .mem_rdata,
         .fg_on, .fg_color);
 
     // THE ADDRESS FOLLOWS THE SCHEDULE, NOT THE READS: the text generator's on
-    // its even columns, the tables' in the blanking where they are read, and
-    // the background's otherwise.  Choosing by fg_rd and bg_rd gave the same
+    // its even columns, the tables' on their four cycles - tc's bit 2 is
+    // clear for them, and the generators may read later in the same back
+    // porch - and the background's otherwise.  Choosing by fg_rd and bg_rd gave the same
     // address whenever anything was read, but put both generators' read logic
     // in front of the SPRAM's address pins; these selects are flops and a gate.
     assign mem_rd   = fg_rd || bg_rd || t_rd;
-    assign mem_addr = fg_turn ? fg_addr : in_tables ? t_addr : bg_addr;
+    assign mem_addr = fg_turn ? fg_addr : t_rd ? t_addr : bg_addr;
 
     // The sprites build the next line during this one: line n + 1, or line 0
     // during the vertical blanking before it.

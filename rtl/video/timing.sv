@@ -27,6 +27,7 @@ module timing (
     input  logic       step,
     input  logic [3:0][9:0] len,   // [0] front porch, [1] sync, [2] back porch, [3] visible
     output logic [1:0] state,
+    output logic [9:0] count,        // steps left in this phase, after this one
     output logic       wrap          // this step leaves the visible phase
 );
 
@@ -34,6 +35,7 @@ module timing (
     initial state = 2'd3;
 
     wire done = countdown == 10'd0;
+    assign count = countdown;
     assign wrap = step && done && state == 2'd3;
 
     always_ff @(posedge clk)

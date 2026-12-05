@@ -95,12 +95,20 @@ export const spritePixel = (st, set, n, x) => {
   return 0;
 };
 
+// A line's fine scroll, 0-7: the inverse of bit 15 of its background,
+// character and colour pointers, bits 0, 1 and 2, or 0 with the text off.
+// docs/vga.md, "Fine scroll".
+export const scrollOf = (t) => t.bg & 1 ? 0
+  : (~t.bg >> 15 & 1) | (~t.ch >> 15 & 1) << 1 | (~t.co >> 15 & 1) << 2;
+
 // The byte in the 8-bit pixel format that reaches the decoder at (x, n), after
-// the palette: sprite, then glyph, then background.
+// the palette: sprite, then glyph, then background.  The text and background
+// at x are their column x + the line's scroll; a sprite's x is the screen's.
 export const pixel = (st, t, set, n, x) => {
   const cp = set ? spritePixel(st, set, n, x) : 0;
   if (cp) return st.palette[48 | cp];
-  const fg = fgPixel(st, t, x), sel = fg.on ? fg.color : bgPixel(st, t, x);
+  const gx = x + scrollOf(t);
+  const fg = fgPixel(st, t, gx), sel = fg.on ? fg.color : bgPixel(st, t, gx);
   return sel < 40 ? st.palette[sel] : sel;
 };
 

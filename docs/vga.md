@@ -77,9 +77,10 @@ entries, one entry per scan line:
 At the top, the tables are at the top of the CPU's map too, 0xf000–0xffff,
 in BLIT and WRITETHRU modes, and everything below them is one linear area.
 
-**Every pointer ignores its bit 15.** They are byte addresses in the 32 KB
-buffer, so the CPU may write them as its own addresses of the buffer,
-0x8000–0xffff, and the display finds the same bytes.
+**Every pointer's bit 15 is the inverse of a bit of the line's [fine
+scroll](#fine-scroll).** They are byte addresses in the 32 KB buffer, and
+the CPU's own addresses of the buffer, 0x8000–0xffff, have bit 15 set, so
+written in that form they find the same bytes and mean no scroll.
 The text generator's two are the lower pair, so without it everything below
 0x7800 is free.
 
@@ -131,6 +132,42 @@ and the character tables in memory. With the bit they are free for pixels,
 which is what lets 320×240 at 3 bpp fit, and it is in the one table such a
 picture keeps: the character tables are pixels then, so a flag in them would
 be too.
+
+### Fine scroll
+
+A line can start 0–7 columns into its text and background, which move
+together; the sprites stay in screen coordinates. Moving by whole cells or
+background words is the pointers' job, and the fine scroll is the rest, so
+it reaches every column wherever a cell and a background word each span
+at most 8 columns: 8-pixel or colour-font text, over 2 bpp at width 1, 4
+bpp at width 1 or 2, or 8 bpp at widths up to 4 - the layouts of tile-based
+games. A 16-pixel cell, or a word of 1 bpp, of 2 bpp at width 2 or of 3
+bpp, spans more, and only 8 of each step's columns are reachable: half of
+them for 16.
+
+The scroll s is 3 bits, the inverse of bit 15 of the line's
+`background_color` (bit 0), `character_data` (bit 1) and `character_color`
+(bit 2) entries - the only spare bits in the tables - so pointers in the
+CPU's form mean s = 0. `DISPLAY_SCROLL (p, s, i)` in `fructus/display.h`
+makes the entry.
+
+**With the text off there is no fine scroll**: all three bits are ignored
+and s is 0. The text tables may be pixels then - a 320×240 3 bpp picture
+runs through them - so their bits cannot mean anything, and the one bit left,
+the background pointer's, would not place 3 bpp's 5-pixel words finely
+anyway. The text-off bit comes with the background pointer, the first of
+the line's words, and clears each scroll bit as it arrives.
+
+Both generators start s cycles before column 0 and end with it, so their
+reads keep their even and odd cycles, and what they make for the first s
+columns lands in the back porch, where `visible` blacks it out: column x
+shows their column x + s. With s not 0 the line ends partway through a cell,
+which the text generator finishes anyway - its glyph and colour reads follow
+the code's read by flops, not by `active`. That and the scroll cost 10
+LUTs, 3 carry cells and 9 flops in the display, 33 logic cells in the whole
+system (4503 to 4536) and no measurable clock: 29.59 MHz median over 16
+seeds against 29.63, best 30.77 against 30.66, the display never on the
+critical path.
 
 For VT100, 30 text rows of 16 lines: `character_data` holds 16 copies of a
 pointer to the first row's 80 bytes, then 16 copies of a pointer to the
@@ -393,7 +430,8 @@ colour before the glyph would give the add more time but gain nothing, and
 adding into the address mux instead would lengthen that slowest path.
 
 That mux is now chosen by the schedule rather than by the reads: the pointer
-by two flops, `sel`, and the generator by `active` and a flop, `own`, both set
+by two flops, `sel`, and the generator by `active` or a flop `near` (active
+in the last four cycles) and a flop, `own`, both set
 a cycle ahead from the next column's phase - for 8 and 16 pixels its bits 2:1
 and its even-ness - with the tables in the blanking and the background
 otherwise. Choosing it
@@ -412,12 +450,15 @@ next step - the glyph address, taking the glyph and colour, the move - is
 timed by a flop of that read, not by a phase compare, which is what makes the
 three widths share one datapath.
 
-A line's visible width must be a whole number of cells: a cell's colour is
-read in its fifth column at 5 pixels, its fifth at 8. So 640 suits all three,
-and `tests/video-check.mjs` widens its smallest-porch picture to 720.
+A line may end anywhere in a cell, as one with [fine scroll](#fine-scroll)
+does: a cell whose first column is active is finished, its glyph and colour
+reads following its code's by flops, 2 and 4 cycles later or 2 and 3 at 5
+pixels, and the generator keeps its turn at the port for the 4 cycles after
+`active` that they can take.
 
 `tests/foreground-check.mjs` checks every column at all three widths, the
-colour font, and with text off, pointers of either parity, and that no read
+colour font, and with text off, pointers of either parity, lines ending
+anywhere in a cell, and that no read
 lands on the background's cycles, against a reference built from this
 section.
 
@@ -443,10 +484,13 @@ palette and the decode:
   entries are the words at n, 0x200 + n, 0x400 + n and 0x600 + n, on the
   first four cycles after the front porch, and **each generator takes its
   fields from a word the cycle it arrives** - there is no copy of the
-  tables. So SYNC and back porch together must be at least 5 cycles, and
-  the front porch at least 6, for the background, running 4 cycles late,
-  to finish its reads before the table reads begin. Both were found by
-  testing: 4 and 5 fail.
+  tables. The generators start up to 7 cycles early for the [fine
+  scroll](#fine-scroll), found from the timing's countdown the cycle
+  before, after the last table word. So SYNC and back porch together must
+  be at least 13 cycles, the back porch alone at least 8, and the front
+  porch at least 6, for the background, running 4 cycles late, to finish
+  its reads before the table reads begin. All were found by testing: 12, 7
+  and 5 fail.
 - **The pins show column x at LATENCY + 2**: one cycle for the palette read,
   with the direct byte delayed alongside it, and one for the output
   register. HSYNC, VSYNC and visible are delayed to match, and the pins are

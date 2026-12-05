@@ -18,7 +18,10 @@
 // memory with random pointers of either parity - and a random bit 15, which
 // the generator must ignore, so that a pointer can be the processor's own
 // address of the buffer above 0x8000 - a random font_line, and a random text
-// off, the background pointer's bit 0: 24 lines of each, 48 of 5 columns.  The testbench counts x from column 0 and fails a
+// off, the background pointer's bit 0: 24 lines of each, 48 of 5 columns.
+// Lines are 633 to 647 columns, so most end partway through a cell, as fine
+// scroll makes them: the cell must still be shown up to the line's end.  The
+// testbench counts x from column 0 and fails a
 // read on an odd x, which belongs to the background generator - or at 5
 // columns, a read at x mod 5 = 0 or 2, x mod 10 = 0, 2, 5 or 7.  Run at
 // LATENCY 8, the least, and 10.
@@ -62,10 +65,10 @@ const rowAt = (fl, code, wide) => {
 // --- the reference ----------------------------------------------------------
 // m is the mode word's bits 15-14: 0 8 columns, 1 16, 2 5, 3 the colour
 // font.  With the text off the colours still come out.
-const expected = ({ cp, kp, fl, m, off }) => {
+const expected = ({ cp, kp, fl, m, off, len }) => {
   const out = [];
   const word = m & 1, w = [8, 16, 5, 8][m];
-  for (let x = 0; x < 640; x++) {
+  for (let x = 0; x < len; x++) {
     const cell = Math.floor(x / w);
     const bit  = x % w;
     const row = rowAt(fl, byte(cp + cell), word);
@@ -81,20 +84,21 @@ const lines = [];
 for (const m of [0, 1, 2, 2, 3])
   for (let n = 0; n < 24; n++)
     lines.push({ cp: rand(32768 - 128), kp: rand(32768 - 128), fl: rand(256),
-                 cp15: rand(2), kp15: rand(2), m, off: rand(4) === 0, gap: 4 + rand(157) });
+                 cp15: rand(2), kp15: rand(2), m, off: rand(4) === 0, gap: 4 + rand(157),
+                 len: 633 + rand(15) });
 
 const dir = 'build/foreground-check';
 mkdirSync(dir, { recursive: true });
 const hex = (v, n) => v.toString(16).padStart(n, '0');
 writeFileSync(`${dir}/mem.hex`, mem.map((w) => hex(w, 4)).join('\n') + '\n');
-// Bits: 55-48 gap, 44 text off, 43 color_ptr's bit 15, 42 char_ptr's, 41-40
+// Bits: 59-56 the line's length - 633, 55-48 gap, 44 text off, 43 color_ptr's bit 15, 42 char_ptr's, 41-40
 // the mode word's bits 15-14, 37-30 font_line, 29-15 color_ptr, 14-0
 // char_ptr.
-const pack = (l) => BigInt(l.gap) << 48n | BigInt(l.off ? 1 : 0) << 44n |
+const pack = (l) => BigInt(l.len - 633) << 56n | BigInt(l.gap) << 48n | BigInt(l.off ? 1 : 0) << 44n |
                     BigInt(l.kp15) << 43n | BigInt(l.cp15) << 42n |
                     BigInt(l.m) << 40n |
                     BigInt(l.fl) << 30n | BigInt(l.kp) << 15n | BigInt(l.cp);
-writeFileSync(`${dir}/cfg.hex`, lines.map((l) => pack(l).toString(16).padStart(14, '0')).join('\n') + '\n');
+writeFileSync(`${dir}/cfg.hex`, lines.map((l) => pack(l).toString(16).padStart(15, '0')).join('\n') + '\n');
 
 const tb = (latency) => `
 module tb;
@@ -110,7 +114,7 @@ module tb;
     wire [7:0]  fg_color;
 
     reg [15:0] mem [0:${WORDS - 1}];
-    reg [55:0] cfg [0:${lines.length - 1}];
+    reg [59:0] cfg [0:${lines.length - 1}];
 
     foreground #(.LATENCY(${latency})) dut (
         .clk, .ld_bg, .ld_mode, .ld_char, .ld_color, .font(15'd${FONT}), .word, .active,
@@ -158,7 +162,7 @@ module tb;
             ld_color = 0;
             repeat (cfg[i][55:48] - 4) @(negedge clk);
             active = 1;
-            repeat (640) @(negedge clk);
+            repeat (633 + cfg[i][59:56]) @(negedge clk);
             active = 0;
             repeat (${latency}) @(negedge clk);
             $fwrite(f, "\\n");
@@ -183,7 +187,7 @@ for (const latency of [8, 10]) {
     const g = got[i].trim().split(/\s+/);
     const e = expected(l);
     const x = e.findIndex((v, j) => parseInt(g[j], 16) !== v);
-    if (g.length !== 640 || x >= 0) {
+    if (g.length !== l.len || x >= 0) {
       if (fail++ < 10)
         console.log(`FAIL latency ${latency} mode ${l.m} char 0x${hex(l.cp, 4)}` +
           ` color 0x${hex(l.kp, 4)} font_line ${l.fl}: column ${x}, got ${g[x]},` +

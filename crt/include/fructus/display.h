@@ -26,8 +26,11 @@
    being copied into, are dropped.  display_sync() waits for it.
 
    The frame buffer's own addresses, 0x0000 - 0x7fff, are seen by the
-   processor at 0x8000 - 0xffff, and every pointer in the line tables and the
-   font register ignores bit 15, so either form may be written there.  */
+   processor at 0x8000 - 0xffff.  The font register ignores bit 15, so either
+   form may be written there.  In the line tables a pointer's bit 15 is the
+   inverse of a bit of the line's fine scroll, so the processor's form - bit
+   15 set - is the one that means no scroll: see DISPLAY_SCROLL.  With the
+   text off, they are ignored.  */
 #ifndef _FRUCTUS_DISPLAY_H
 #define _FRUCTUS_DISPLAY_H
 
@@ -115,6 +118,17 @@ extern volatile struct display_registers __display;
    background only.  The background reads words, so its pointer's bit 0 is
    free for this.  */
 #define DISPLAY_NO_TEXT    1
+
+/* Fine scroll: the line starts s columns, 0-7, into its text and background,
+   which move together; the sprites stay put.  Its three bits are the inverse
+   of bit 15 of the line's pointers - bit 0 of DISPLAY_BACKGROUND's, bit 1 of
+   DISPLAY_CHARS', bit 2 of DISPLAY_COLOURS' - so pointer p, either form, as
+   table entry i, 0, 1 or 2 in that order, is DISPLAY_SCROLL (p, s, i).  A
+   line with DISPLAY_NO_TEXT has no fine scroll and ignores all three bits,
+   so its text entries may be anything - pixels, say.  Moving by whole cells
+   or words is the pointers' job; s is the rest.  */
+#define DISPLAY_SCROLL(p, s, i) \
+  ((uint16_t)(((p) & 0x7fff) | (~(unsigned)(s) >> (i) & 1) << 15))
 
 /* A colour in the 8-bit pixel format: red, green and blue 0-5 each, so
    0, 0, 0 is 40 and 5, 5, 5 is 255.  A byte 0-39 is a palette entry
