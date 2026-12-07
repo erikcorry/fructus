@@ -1029,7 +1029,8 @@ cost 1.8 MHz before that.
 |---|---|---|---|
 | 0x0480 | mode | bit 3 late; bit 2 the buffer shown; bits 1:0 CPU, COPY, BLIT or WRITETHRU for the other | write |
 | 0x0482 | font | the font's address, 15 bits; even for a 16-pixel font | write |
-| 0x0484 | status | bit 15 vertical blank, bits 9:0 the current line | read, late |
+| 0x0484 | status | bit 15 vertical blank, bit 14 the line interrupt's flag, bits 9:0 the current line, signed | read, late |
+| 0x0486 | line interrupt | bit 0 its enable; any write clears its flag, status bit 14 | write |
 | 0x0490-0x0496 | `timing_h` | `struct timing`, 4 words, 10 bits each | write only |
 | 0x0498-0x049e | `timing_v` | `struct timing`, 4 words, 10 bits each | write only |
 | 0x04a0 | palette address | 6 bits: 0–39 for bytes, 49–63 for sprites | read late, and write |
@@ -1045,6 +1046,25 @@ itself. The timing costs 80 flops of the UP5K's 5,280.
 
 The status register's current line lets the CPU time a mid-frame palette
 change by polling, without an interrupt.
+
+THE LINE IS SIGNED AND COUNTS THROUGH THE BLANK. Line 0 is the first
+visible line, and the count goes on through the front porch - 480 to 489 at
+the standard timing - and the sync, whose two lines mean nothing; as the
+sync ends it loads minus the back porch's length, so the back porch is -33
+to -1. It is its own counter in `rtl/video/video.sv`, not the one the line
+tables and sprites use, which stays 0 through the blank.
+
+THE LINE INTERRUPT. As the count changes to a multiple of 8 - when the
+previous line's pixels end, 160 cycles before its own - the flag, status
+bit 14, is set, and while 0x0486's bit 0 is set it raises the processor's
+interrupt line. Any write to 0x0486 clears the flag. So a handler reads the
+status, writes 0x0486 with bit 0 again, and decides in software what the
+line is for: `crt/include/fructus/events.h` makes events of the lines a
+program asks for. Every eighth line is 66 interrupts a frame - -32 to -8,
+0 to 472, 480 and 488 - and `events_irq` spends about 1% of the processor on
+them; one a line was 9%. It costs a 10-bit counter, its compare, and two
+flops; `tests/line-irq-check.mjs` holds the RTL and `tools/gpu.js` to the
+same lines.
 
 ## In the simulator
 

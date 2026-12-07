@@ -93,7 +93,8 @@ module video #(
     output logic [2:0]  blue,
 `endif
 
-    output logic [9:0]  line,        // for the status register
+    output logic [9:0]  line,        // for the status register: signed, below
+    output logic        line_start,  // a cycle as a line of 8n begins, for its interrupt
     output logic        vblank
 );
 
@@ -101,13 +102,10 @@ module video #(
     logic [1:0] h_state, v_state;
     logic       h_wrap, v_wrap_unused;
 
-    logic [9:0] h_count;
-    /* verilator lint_off UNUSEDSIGNAL */
-    logic [9:0] v_count_unused;
-    /* verilator lint_on UNUSEDSIGNAL */
+    logic [9:0] h_count, v_count;
 
     timing h (.clk, .step(1'b1),   .len(h_len), .state(h_state), .count(h_count), .wrap(h_wrap));
-    timing v (.clk, .step(h_wrap), .len(v_len), .state(v_state), .count(v_count_unused),
+    timing v (.clk, .step(h_wrap), .len(v_len), .state(v_state), .count(v_count),
               .wrap(v_wrap_unused));
 
     wire v_vis  = v_state == 2'd3;
@@ -118,8 +116,26 @@ module video #(
         if (h_wrap)
             n <= v_vis ? n + 10'd1 : 10'd0;
 
-    assign line   = n;
     assign vblank = !v_vis;
+
+    // THE STATUS REGISTER'S LINE IS SIGNED, and goes on counting through the
+    // blank: the front porch's lines are 480, 481 ..., and the back porch's
+    // ... -2, -1 before line 0, its first line minus the back porch's length,
+    // loaded as the sync ends.  The sync's own lines go on from the front
+    // porch's, and mean nothing.  Not n, which is 0 through the blank for the
+    // line tables and the sprites.  It starts at 479 so that the first front
+    // porch, which comes up first, is 480 as it is in tools/gpu.js.
+    // `line_start` is the cycle the count changes to a multiple of 8: the end
+    // of the previous line's pixels, a horizontal blank - 160 pixel clocks -
+    // before its own.  Every eighth line, for its interrupt: one a line would
+    // be some 9% of the processor.
+    logic [9:0] sl = 10'd479;
+    wire  [9:0] sl_next = v_state == 2'd1 && v_count == 10'd0 ? 10'd0 - v_len[2] : sl + 10'd1;
+    always_ff @(posedge clk)
+        if (h_wrap)
+            sl <= sl_next;
+    assign line       = sl;
+    assign line_start = h_wrap && sl_next[2:0] == 3'd0;
 
     // --- the line tables ---------------------------------------------------------
     // tc counts the cycles since the front porch ended.  Each word arrives the

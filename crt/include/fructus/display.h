@@ -49,7 +49,9 @@ struct display_registers {
   uint16_t mode;                /* 0x0480 write */
   uint16_t font;                /* 0x0482 write: the font's address */
   uint16_t status;              /* 0x0484 read */
-  uint16_t unused[5];
+  uint16_t line_irq;            /* 0x0486 write: bit 0 the line interrupt's
+                                   enable; any write clears its flag */
+  uint16_t unused[4];
   uint16_t timing_h[4];         /* 0x0490 front porch, sync, back porch, visible */
   uint16_t timing_v[4];         /* 0x0498 */
   uint16_t pal_addr;            /* 0x04a0 then each write to ... */
@@ -86,7 +88,26 @@ extern volatile struct display_registers __display;
 
 /* The status register.  */
 #define DISPLAY_VBLANK     0x8000              /* the line is not visible */
-#define DISPLAY_LINE(s)    ((s) & 0x3ff)       /* from the first visible line */
+#define DISPLAY_LINE_IRQ   0x4000              /* a line has begun since the
+                                                  last write to line_irq */
+/* The line, signed, from the first visible one, 0.  It counts on through
+   the blank: the front porch's lines are 480, 481 ... at the standard
+   timing, and the back porch's are -33 ... -1, its first minus its length.
+   The two lines of the sync between them go on from the front porch's and
+   mean nothing.  */
+#define DISPLAY_LINE(s)    ((int)(((s) & 0x3ff) ^ 0x200) - 0x200)
+
+/* THE LINE INTERRUPT is raised as the count changes to a multiple of 8 -
+   when the previous line's pixels end, a horizontal blank, 160 cycles,
+   before its own - while DISPLAY_LINE_IRQ_ON is set in
+   DISPLAY_LINE_IRQ_WORD.  Writing the word clears the flag, and so takes the
+   line down: a handler reads the status, writes DISPLAY_LINE_IRQ_ON again,
+   and decides in software what the line means.  Every eighth line, 6,400
+   cycles apart, 66 a frame: -32 ... -8 in the back porch, 0 ... 472, and
+   480 and 488 in the front porch.  crt/include/fructus/events.h filters
+   them.  */
+#define DISPLAY_LINE_IRQ_WORD __display.line_irq
+#define DISPLAY_LINE_IRQ_ON 1
 
 /* The buffer, as the processor sees it in BLIT or WRITETHRU.  */
 #define DISPLAY_FB         ((uint8_t *)0x8000)

@@ -49,8 +49,13 @@
 // here as it would on the board.  BLIT's loads above 0x8000 follow the same
 // mode; stores take a write at once.
 //
-// NOT MODELLED: blit mode's trap on a push or pop above 0x8000, and the
-// interrupt line.  Instruction fetch never sees the frame buffers, as on the
+// THE LINE INTERRUPT IS MODELLED: irq() is high while 0x0486's bit 0 is set
+// and a line whose signed number is a multiple of 8 has begun since the last
+// write there - lines begin every htot cycles from the frame's start, as in
+// rtl/video/timing.sv - and status bit 14 shows the second half.  The caller
+// ORs irq() into the machine's.
+//
+// NOT MODELLED: blit mode's trap on a push or pop above 0x8000.  Instruction fetch never sees the frame buffers, as on the
 // hardware: tools/sim.js fetches from the machine's memory, not through peek.
 // =============================================================================
 
@@ -83,6 +88,10 @@ export class Gpu {
     this.dirty = false;                // the palette, a sprite or the font has changed
     this.last = null;                  // the last frame passed to onFrame
     this.frames = 0;
+    this.lineIe = false;               // 0x0486 bit 0: the line interrupt enabled
+    this.ackAt = -1;                   // the cycle of the last write to 0x0486
+    this.nextAt = 0;                   // and the first line of 8n to begin after it,
+    this.nextFor = this.nextOrigin = null;   // found for this ackAt and origin
 
     const peek = m.peek.bind(m), poke = m.poke.bind(m);
     const wr8 = m.wr8.bind(m), wr16 = m.wr16.bind(m);
@@ -166,6 +175,7 @@ export class Gpu {
       this.modes = [seen, ...this.modes.filter((e) => e.at > seen.at)];
       this.sync();                             // in vertical sync it is at once
     } else if (off === 0x82) { this.font = w & 0x7fff; this.dirty = true; }
+    else if (off === 0x86) { this.lineIe = !!(w & 1); this.ackAt = this.m.cyc; }
     else if (off >= 0x90 && off <= 0x9e) {
       (off & 8 ? this.vLen : this.hLen)[(off >> 1) & 3] = Math.max(w & 0x3ff, 1);     // every length is at least 1
       this.origin = this.m.cyc; this.seen = -1;
@@ -189,12 +199,38 @@ export class Gpu {
     return { f: Math.floor(t / P), L: Math.floor((t % P) / htot) };
   }
 
-  // 0x0484: bit 15 vertical blank, bits 9:0 the line, from the first visible
-  // one; 0 in the blanking.
+  // 0x0484: bit 15 vertical blank, bit 14 the line interrupt pending, bits
+  // 9:0 the line, signed, from the first visible one: the front porch's go on
+  // from the last visible line, and the sync's from those; the back porch's
+  // are negative, up to -1.
   status() {
     const { L } = this.where(), top = this.vLen[0] + this.vLen[1] + this.vLen[2];
-    return L >= top ? (L - top) & 0x3ff : 0x8000;
+    return (L >= top ? 0 : 0x8000) | (this.linePending() ? 0x4000 : 0) | (this.signedLine(L) & 0x3ff);
   }
+
+  // The signed line of the frame's line L, counted from the front porch.
+  signedLine(L) {
+    const top = this.vLen[0] + this.vLen[1] + this.vLen[2];
+    return L < this.vLen[0] + this.vLen[1] ? this.vLen[3] + L : L - top;
+  }
+
+  // A line of 8n has begun since the last write to 0x0486: lines begin at
+  // the frame's start and every htot cycles after.  The cycle the first
+  // after the write begins is found once a write, and kept in `nextAt`.
+  linePending() {
+    if (this.nextFor !== this.ackAt || this.nextOrigin !== this.origin) {
+      const htot = this.htot, vtot = this.vtot;
+      let k = this.ackAt < this.origin ? 0 : Math.floor((this.ackAt - this.origin) / htot) + 1;
+      for (let i = 0; i < vtot && this.signedLine(k % vtot) & 7; i++) k++;
+      this.nextAt = this.origin + k * htot;
+      this.nextFor = this.ackAt;
+      this.nextOrigin = this.origin;
+    }
+    return this.m.cyc >= this.nextAt;
+  }
+
+  // The display's request on the interrupt line.
+  irq() { return this.lineIe && this.linePending(); }
 
   // Catch up with the vertical syncs that have begun since the last access:
   // only the latest matters, since nothing the processor did in between could

@@ -36,7 +36,8 @@
 // THE RECEIVE INTERRUPT is modelled, status bit 4: the line, tools/sim.js's
 // irq, is high while it is enabled and a byte waits.  The transmitter's,
 // bit 5, is not.  Without --paced a byte waits whenever input is left, so a
-// handler is entered again and again until it is all taken.
+// handler is entered again and again until it is all taken.  The display's
+// line interrupt, tools/gpu.js, shares the line.
 //
 // THE SPI PORT, tools/spi.js as rtl/spi.sv has it, at 0x0438: with --flash
 // FILE a model of the board's 4 MB flash, tools/flash.js, is behind its flash
@@ -139,6 +140,7 @@ m.peek = (a) => {
   return peek(a);
 };
 m.irq = () => {
+  if (gpu.irq()) return true;
   if (!(peek(STATUS) & 0x10)) return false;
   arrive();
   return held >= 0;

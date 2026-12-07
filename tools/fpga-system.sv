@@ -219,6 +219,8 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     assign flash_cs_n = ~spi_on;
 `endif
     logic irq_q, irq_s;
+    // The display's line interrupt, below, joins every build's second flop.
+    wire line_irq;
 `ifdef FRUCTUS_USB
     // The USB port's request joins the others in the same flop.  (Its own
     // text, so that the builds without it are what they were: abc maps the
@@ -227,15 +229,15 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     `ifndef FRUCTUS_UART
     assign uart_irq = 1'b0;
     `endif
-    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q | uart_irq | usb_irq; end
+    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q | uart_irq | usb_irq | line_irq; end
 `elsif FRUCTUS_UART
     // The UART's request joins the pin's in the second flop, so that the
     // processor's dispatch still sees a flop and nothing in front of it: as a
     // LUT after the flop, ie and rx_full were most seeds' critical path.
     wire uart_irq;                       // a byte received, if enabled: rtl/uart.sv
-    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q | uart_irq; end
+    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q | uart_irq | line_irq; end
 `else
-    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q; end
+    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q | line_irq; end
 `endif
 
     wire [15:0] addr; wire [15:0] wdata; wire [1:0] lanes;
@@ -338,6 +340,8 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // software says otherwise - room for 256 glyphs of 16 rows.  Its bit 15 is
     // ignored, like every pointer's.
     logic [14:0] font = 15'h6000;
+    // The line interrupt's enable and pending flag: below, with the display.
+    logic line_ie = 1'b0, line_ip = 1'b0;
     // 0x0480 - 0x04ff, the GPU's half of the page and its top guard.
     wire rw = we_w && mask_w[0] && addr_w[15:7] == 9'h009;
     // 0x90 - 0x9e: timing - a block per length, since iverilog refuses a
@@ -361,6 +365,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             late_m <= wword_w[3] || wword_w[1:0] == 2'd2;
         end
         if (addr_w[7:0] == 8'h82) font <= wword_w[14:0];
+        if (addr_w[7:0] == 8'h86) line_ie <= wword_w[0];
         if (addr_w[7:0] == 8'ha0) pal_i  <= wword_w[5:0];
         if (addr_w[7:0] == 8'ha4) pat_i  <= wword_w[9:0];
         if (addr_w[7:0] == 8'ha8) attr_i <= wword_w[5:0];
@@ -409,7 +414,19 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     assign vdata       = on_a_q ? fba_word : fbb_word;
     assign fb_cpu_word = to_a_2 ? fba_word : fbb_word;
 
-    wire [9:0] line; wire vblank;
+    wire [9:0] line; wire vblank, line_start;
+
+    // --- the line interrupt ---------------------------------------------------------
+    // `line_ip` is set as each line whose number is a multiple of 8 begins
+    // (rtl/video/video.sv), and status bit 14 shows it; any write to 0x0486
+    // clears it, and that word's bit 0, `line_ie`, lets it raise the
+    // interrupt line.  So an interrupt every eighth line, 66 a frame: the
+    // handler reads the status, writes 0x0486 with bit 0 set, and decides in
+    // software what the line means.  A line that begins in the same cycle as
+    // the write still sets it.
+    always_ff @(posedge clk)
+        line_ip <= line_start || line_ip && !(rw && addr_w[7:0] == 8'h86);
+    assign line_irq = line_ip && line_ie;
 
     // --- the UART, with FRUCTUS_UART: rtl/uart.sv ---------------------------------
     // Its three words, [cpu.io] in isa/fructus.toml, written like the GPU's
@@ -486,12 +503,13 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `endif
 
     // --- the registers the hardware changes, read -------------------------------
-    // 0x0484 status: bit 15 vertical blank, bits 9:0 the line.  0x04a0, 0x04a4
+    // 0x0484 status: bit 15 vertical blank, bit 14 the line interrupt pending,
+    // bits 9:0 the line, signed (rtl/video/video.sv).  0x04a0, 0x04a4
     // and 0x04a8 the palette's, the patterns' and the attributes' addresses.
     // Either byte of each word; the processor picks its own.
     // With FRUCTUS_UART, the received byte at the data register and the
     // UART's status too.
-    wire [15:0] status = {vblank, 5'd0, line};
+    wire [15:0] status = {vblank, line_ip, 4'd0, line};
 `ifdef FRUCTUS_SPI
     // The SPI port's data is the word at S_DATA, the USB port's with bit 3
     // set, which picks it from the UART's and the USB port's.
@@ -566,5 +584,5 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `else
                .red, .green, .blue,
 `endif
-               .hsync_n, .vsync_n, .line, .vblank);
+               .hsync_n, .vsync_n, .line, .line_start, .vblank);
 endmodule

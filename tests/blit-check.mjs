@@ -261,7 +261,8 @@ vb1:    ld   r0, [r1, #4]          ; status, until vertical blank
         st   r3, [r4, #52]
 vb2:    ld   r0, [r1, #4]          ; and until the first visible line
         brset r0, #0x8000, vb2
-        st   r0, [r4, #54]         ; line 0, not blank
+        st   r0, [r4, #54]         ; line 0, not blank, and the line
+                                   ; interrupt's flag, never cleared here
         ld   r3, [r1, #0]          ; the mode, through ram_lo: 8
         st   r3, [r4, #56]
         mov  r0, #2
@@ -354,7 +355,7 @@ const results = [
   ['the palette\'s address, read: two st8 on, wrapped',        0],
   ['the attributes\' address, read by ld8',                   6],
   ['status: vertical blank seen',                              0x8000],
-  ['status: the first visible line, line 0',                   0],
+  ['status: the first visible line, line 0, and the line flag', 0x4000],
   ['the mode reads back from ram_lo',                          8],
   ['blit mode: the attributes\' address, by the late port',   6],
   ['blit mode: the mode, from ram_lo by the late port',        2],

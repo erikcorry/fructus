@@ -66,12 +66,13 @@ int main (void)
   if (copied != (band[3] | band[3] << 8)) return 3;
   if (old != 0x2222) return 4;
 
-  /* 5. The status register: a visible line, then the blank.  */
+  /* 5. The status register: a visible line, then the blank, whose first
+     line is 480 - the line counts on, signed, through the blank.  */
   unsigned s;
   while ((s = DISPLAY_STATUS) & DISPLAY_VBLANK) ;
-  if (DISPLAY_LINE (s) >= 480) return 5;
+  if (DISPLAY_LINE (s) < 0 || DISPLAY_LINE (s) >= 480) return 5;
   while (!((s = DISPLAY_STATUS) & DISPLAY_VBLANK)) ;
-  if (DISPLAY_LINE (s) != 0) return 6;
+  if (DISPLAY_LINE (s) != 480) return 6;
 
   /* 6. display_line: a line 0-479 while drawing, -1 in the blank.  */
   int n;
