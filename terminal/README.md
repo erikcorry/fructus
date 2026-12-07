@@ -212,15 +212,37 @@ Each of the two 32 KB buffers, at the CPU's WRITETHRU addresses:
 B is shown. A pass draws the rows changed since the last into A, then shows
 A for one frame in COPY, which copies it into B as the display reads it
 (docs/vga.md, "Double buffering"), and shows B again. So each change is drawn
-once. The ring is emptied into the screen before each row drawn and all
-through the two waits for a vertical sync, so the line is limited by
+once. The event queue (`crt/include/fructus/events.h`) is emptied into the
+screen at the start of each pass, before each row the 80×28 terminal draws,
+and all through the two waits for a vertical sync, which wait for the
+display's line interrupt at line -32, just after the sync. So the line is
+limited by
 `put()`, some 550 cycles a byte, and not by drawing: 345600 baud loses
 nothing on the scrolling input, and 460800 would take every cycle.
 
 The 80×28 terminal draws from a copy of the screen in `.upper`, taken before
 each pass from the rows changed, so that bytes can go on arriving between its
-rows. The dense one has no room for a copy and draws from the screen itself:
-a row changed after it was drawn is drawn again next pass.
+rows. The dense one has no room for a copy and draws from the screen itself,
+so it drains nothing while it draws: its rows are plain copies, some 1,100
+cycles each by `memcpy`, and a pass of all 60 is about 65,000 cycles, 60
+bytes' time at 230400 baud, which wait in the queue. Either way a buffer
+holds one state of the screen, never a mix.
+
+The dense terminal doesn't use COPY: it flips the buffers. Its rows are
+cheap enough to draw each change twice, once into each buffer, so it draws a
+change into the hidden buffer at once and asks for that buffer to be shown at
+line 472's event (the line interrupt is always on), or straight away if the
+pass ends after it, before the sync. A buffer asked to be shown is drawn into
+again only after the sync, when it is hidden; the line read at the asking says
+when that is. From the UART to the beam at the top row:
+
+| frames | the dense one with COPY, as before | flipping |
+|---|---|---|
+| idle, a byte at a time, mean / worst | 0.57 / 1.06 | 0.57 / 1.06 |
+| 230400 baud without a pause, mean / worst | 1.58 / 3.05 | 0.59 / 1.07 |
+
+Measured on `tools/fcc-run.mjs`'s model of the display, with the cursor hidden
+for the second.
 
 ## The dense terminal
 

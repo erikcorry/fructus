@@ -163,10 +163,11 @@ uint32_t decompose(uint32_t c, uint8_t &mark) {
 
 // --- the state ----------------------------------------------------------------
 
+// Even, so that main.cc's rows are copied a word at a time.
 #ifdef TERMINAL_DENSE
-Screen screens[1];                      // the alternate screen is this one
+alignas(2) Screen screens[1];           // the alternate screen is this one
 #else
-Screen screens[2];
+alignas(2) Screen screens[2];
 #endif
 Screen *s = &screens[0];
 bool alt;                               // the alternate screen is shown
