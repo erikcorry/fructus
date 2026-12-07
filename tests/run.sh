@@ -144,6 +144,9 @@ if node tests/hdmi-check.mjs; then :; else fail=1; fi
 # tools/gpu.js, the simulator's display around tools/display.js; skips
 # without the compiler.
 if node tests/display-check.mjs; then :; else fail=1; fi
+# crt/events.c, the event queue, with the UART's and the line interrupts;
+# skips without the compiler.
+if node tests/events-check.mjs; then :; else fail=1; fi
 # teletext/rx.h's protocol, its handler fed by brk; skips without the compiler.
 if node teletext/rx-check.mjs; then :; else fail=1; fi
 # terminal/terminal.cc, bytes to cells, on the host and on Fructus.

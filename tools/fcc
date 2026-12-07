@@ -164,7 +164,8 @@ if [ -n "$stale" ]; then
         $X/fructus-elf-as -o $crt/$n.o $crt/$n.s
         $X/fructus-elf-ar rc $new $crt/$n.o
     done
-    # The C half of the library: the odds and ends in libc.c, and the heap.
+    # The C half of the library: the odds and ends in libc.c, the heap, and
+    # the event queue, crt/include/fructus/events.h.
     # Each is one object, but a section per function, and the link below
     # collects garbage, so a program still carries only what it calls.
     #
@@ -176,7 +177,7 @@ if [ -n "$stale" ]; then
     # classifies outcomes by matching `error:' in the output, so promoting
     # warnings to errors there would file working programs as compile
     # failures.
-    for c in libc malloc; do
+    for c in libc malloc events; do
         $CCC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/$c.c -o $crt/$c.o
         $X/fructus-elf-ar rc $new $crt/$c.o
     done
