@@ -143,3 +143,21 @@ Make a 0-4 and 0-2 with 5 LUTs on the low 4 bits.
 for the other reg add the 0-2 to the high bit (as 0 or 3).
 Gives 4 read-only regs for the ra:   PC, mulhi, 0, 1?
 For 5 rows we can have mov16 and mov32 to any register in 5 bytes, but we already have 6 bytes above.
+
+-----------------------------------------------------------
+
+Non crazy version!
+
+Addressing modes:  r0-7 r0-7 r0-7          2 bytes, 2 columns, like fructus
+                   r0-31 r0-31 r0-31       3 bytes, 1 column (spare bit is 0)
+                   r0-31 r0-31 immask      3 bytes, shared column (spare bit is 1)
+                   r0-31 r0-31 imm6        3 bytes, 1 column, -16 to +15 and immbit (does other mov rd ras)
+                   r0-31 r0-31 imm14       4 bytes, 1 column
+                   r0-31 imm3              2 bytes, 1 column - same constants as Fructus
+                   r0-15 r0-15             2 bytes, 1 column  (also mov rd ra)
+                   r0-31 imm32             5 bytes, 4 rows! 32 opcodes, only mov.
+
+Alternative:
+mov r0-31 imm32   6 byte insn
+
+
