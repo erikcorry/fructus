@@ -1,10 +1,12 @@
 # The toolchain as a Debian package, for amd64 and arm64, attached to the
 # release of a v* tag:
 #
-#   curl -fsSLO https://github.com/erikcorry/fructus/releases/latest/download/fructus-toolchain_$(dpkg --print-architecture).deb && sudo apt install ./fructus-toolchain_$(dpkg --print-architecture).deb
+#   curl -fsSL -o /tmp/fructus-toolchain.deb https://github.com/erikcorry/fructus/releases/latest/download/fructus-toolchain_$(dpkg --print-architecture).deb && sudo apt install /tmp/fructus-toolchain.deb
 #
 # The asset names carry no version so that releases/latest/download/ finds
-# them; the version is in the package.  tools/make-deb.sh says what is in it.
+# them; the version is in the package.  /tmp and not the current directory, because apt
+# reads a local package as its `_apt' user, which can't see into a private
+# home directory: it says so in a notice and reads it as root instead.  tools/make-deb.sh says what is in it.
 #
 # Built in Debian 12, the oldest system supported: glibc is backwards
 # compatible and not forwards, so a package linked on 12 runs on 13 and on
@@ -111,6 +113,6 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes \
               "Debian 12, Ubuntu 24.04 or newer:
           \`\`\`
-          curl -fsSLO https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/fructus-toolchain_\$(dpkg --print-architecture).deb && sudo apt install ./fructus-toolchain_\$(dpkg --print-architecture).deb
+          curl -fsSL -o /tmp/fructus-toolchain.deb https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/fructus-toolchain_\$(dpkg --print-architecture).deb && sudo apt install /tmp/fructus-toolchain.deb
           \`\`\`"
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber fructus-toolchain_*.deb

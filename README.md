@@ -111,10 +111,11 @@ To compile and run programs, without building anything: the toolchain is a
 Debian package, for Debian 12, Ubuntu 24.04 and newer, on amd64 and arm64.
 
 ```sh
-curl -fsSLO https://github.com/erikcorry/fructus/releases/latest/download/fructus-toolchain_$(dpkg --print-architecture).deb && sudo apt install ./fructus-toolchain_$(dpkg --print-architecture).deb
+curl -fsSL -o /tmp/fructus-toolchain.deb https://github.com/erikcorry/fructus/releases/latest/download/fructus-toolchain_$(dpkg --print-architecture).deb && sudo apt install /tmp/fructus-toolchain.deb
 ```
 
-It installs `fructus-elf-gcc` and `fructus-elf-g++` (also `fcc`), the
+It goes to /tmp because apt reads a local package as its own `_apt` user, which
+cannot see into a home directory that is private.  It installs `fructus-elf-gcc` and `fructus-elf-g++` (also `fcc`), the
 binutils as `fructus-elf-as`, `-ld`, `-ar`, `-objdump` and the rest, and
 `fructus-run`, the simulator: `fructus-elf-gcc -O2 hello.c -o hello &&
 fructus-run hello.bin`.  `tools/make-deb.sh` builds it and says what is in it;
