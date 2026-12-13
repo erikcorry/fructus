@@ -3,18 +3,21 @@
 ; ============================================================================
 ;
 ; Thirteen four-byte slots from 0xffcc, each a three-byte jmp and a byte
-; spare ([cpu.vectors] in isa/fructus.toml).  The interrupt line enters at
-; brk, from the UART's receive interrupt and the display's line; every
-; other slot halts with interrupts off, the address after the fault in lr
-; for a debugger to find.
+; spare ([cpu.vectors] in isa/fructus.toml).  Each interrupt line has its
+; own, irq0 + 4n, n its [cpu.irq] number, and the slot jumps to that line's
+; handler: __irq_uart_rx, __irq_line, and so on, by [cpu.irq]'s names.
+; Every other slot - and brk, which zeroed memory is - halts with
+; interrupts off, the address after the fault in lr for a debugger to find.
 ;
-; THE INTERRUPT is crt/events.c's events_irq, which calls the interrupt
-; half of each driver the program has - fructus/events.h - and ends in rti.
-; THE events_irq HERE IS WEAK, AND ONLY RETURNS: a program that uses the
-; queue has events.c, whose events_irq is the one linked, and one that does
-; not has only this, and so none of the queue's code.  A weak definition
-; doesn't make the linker look in libc.a for a strong one, which is the
-; point: what brings events.c in is the program's own calls.
+; THE HANDLERS HERE ARE WEAK, AND HALT TOO.  A line is high only once its
+; device's interrupt is enabled, and the driver that enables it - a member
+; of libc.a, fructus/events.h - defines the line's handler, which the linker
+; then takes instead.  A weak definition doesn't make the linker look in
+; libc.a for a strong one, which is the point: what brings a driver in is
+; the program's call to its getter, events_uart_rx() say, and a program that
+; calls none has none of the drivers' code, or the queue's.  One that turns
+; on an interrupt without its driver stops here, rather than taking it
+; forever.
 ;
 ; IT IS IN libc.a, AND THE LINKER SCRIPT ASKS FOR IT: ld/fructus-writethru.ld
 ; says EXTERN(__vectors), and an archive member is linked only to define a
@@ -27,20 +30,32 @@
         .section .vectors,"ax"
         .globl  __vectors
 __vectors:
-        .rept   11              ; 0xffcc - 0xfff4: io_guard, irq0-7, nmi,
-        jmp     __vectors_stop  ; illegal_insn
+        jmp     __vectors_stop  ; 0xffcc io_guard
+        .byte   0
+        jmp     __irq_uart_rx   ; 0xffd0 irq0
+        .byte   0
+        jmp     __irq_line      ; 0xffd4 irq1
+        .byte   0
+        jmp     __irq_uart_tx   ; 0xffd8 irq2
+        .byte   0
+        jmp     __irq_usb       ; 0xffdc irq3
+        .byte   0
+        jmp     __irq_pin       ; 0xffe0 irq4
+        .byte   0
+        .rept   6               ; 0xffe4 - 0xfff8: irq5 - irq7, nmi,
+        jmp     __vectors_stop  ; illegal_insn and brk
         .byte   0
         .endr
-        jmp     events_irq      ; 0xfff8 brk, and the interrupt line
-        .byte   0
         jmp     _start          ; 0xfffc reset
         .byte   0
 
         .text
-        .weak   events_irq
-events_irq:
-        rti
-
+        .weak   __irq_uart_rx, __irq_line, __irq_uart_tx, __irq_usb, __irq_pin
+__irq_uart_rx:
+__irq_line:
+__irq_uart_tx:
+__irq_usb:
+__irq_pin:
 __vectors_stop:
         cli
         halt

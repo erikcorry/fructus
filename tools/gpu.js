@@ -53,7 +53,7 @@
 // and a line whose signed number is a multiple of 8 has begun since the last
 // write there - lines begin every htot cycles from the frame's start, as in
 // rtl/video/timing.sv - and status bit 14 shows the second half.  The caller
-// ORs irq() into the machine's.
+// makes irq() [cpu.irq] line.
 //
 // NOT MODELLED: blit mode's trap on a push or pop above 0x8000.  Instruction fetch never sees the frame buffers, as on the
 // hardware: tools/sim.js fetches from the machine's memory, not through peek.

@@ -6,7 +6,8 @@
 //   node tests/events-check.mjs
 //
 // Builds tests/events.c on ld/fructus-writethru.ld, with the C library's
-// vectors, crt/vectors.s, whose brk vector jumps to events_irq, and runs it
+// vectors, crt/vectors.s, whose UART and display line vectors jump to the
+// drivers' handlers, and runs it
 // on 600 bytes paced at 230400 baud with the display's line interrupt on.
 // The program checks the ring against a model itself (its exit status);
 // this checks what it prints:

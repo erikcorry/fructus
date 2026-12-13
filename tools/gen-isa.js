@@ -91,6 +91,19 @@ if (spiWords.some((a) => typeof a !== 'number' || a & 1 || shadowWords.includes(
   fail('[cpu.io]: spi_data must be usb_data with bit 3 set, and spi_ctrl the word after it');
 const ioGuard = spec.cpu.vectors.io_guard;
 if (typeof ioGuard !== 'number') fail('[cpu.vectors] has no io_guard');
+// The interrupt lines' vectors: rtl/cpu.sv adds four times the line's number
+// to irq0's, and only to its low byte.
+const irq0 = spec.cpu.vectors.irq0;
+for (let n = 0; n < 8; n++) {
+  if (spec.cpu.vectors[`irq${n}`] !== irq0 + 4 * n) fail(`[cpu.vectors] irq${n} is not irq0 + ${4 * n}`);
+}
+for (const v of [ioGuard, irq0, irq0 + 28]) {
+  if ((v & 0xff00) !== (vector & 0xff00)) fail('[cpu.vectors] io_guard and irq0 - irq7 are not in brk\'s page');
+}
+const irqs = Object.entries(spec.cpu.irq ?? {});
+if (irqs.some(([, n]) => !Number.isInteger(n) || n < 0 || n > 7)
+    || new Set(irqs.map(([, n]) => n)).size !== irqs.length)
+  fail('[cpu.irq]: each a distinct line, 0 - 7');
 if ((sp ^ lr) !== 1 || (sp & 1) !== 0)
   fail(`sp is r${sp} and lr r${lr}: rtl/cpu.sv's kreg names them as {${sp >> 1}, which}, so they must be an even register and the one after it`);
 
@@ -131,11 +144,17 @@ process.stdout.write(`// =======================================================
 \`ifndef FRUCTUS_ISA_SVH
 \`define FRUCTUS_ISA_SVH
 
-// [cpu.vectors] brk: where brk and the interrupt line go.
+// [cpu.vectors] brk: where brk goes.
 \`define FRUCTUS_VECTOR_BRK 16'h${hex(vector, 4)}
 
 // [cpu.vectors] io_guard: where a load or store that touches a guard goes.
 \`define FRUCTUS_VECTOR_IO_GUARD 16'h${hex(ioGuard, 4)}
+
+// [cpu.vectors] irq0: where interrupt line 0 goes, and line n 4n above it.
+\`define FRUCTUS_VECTOR_IRQ0 16'h${hex(irq0, 4)}
+
+// [cpu.irq]: which line is whose.
+${irqs.map(([k, n]) => `\`define FRUCTUS_IRQ_${k.toUpperCase()} ${n}`).join('\n')}
 
 // [cpu.io]: the page, whose first and last 16 bytes are its guards.
 \`define FRUCTUS_IO_PAGE 8'h${hex(io.page >> 8, 2)}

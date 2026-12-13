@@ -54,8 +54,8 @@
 // 1.58 and 3.05 at that rate (tools/fcc-run.mjs's model, 1,440 bytes).
 //
 // THE SERIAL LINE FILLS THE EVENT QUEUE, crt/include/fructus/events.h: the
-// UART's receive interrupt enters events_irq (crt/vectors.s), whose driver
-// puts each byte into an EVENT_RX, and drain() empties the queue into the
+// UART's receive interrupt enters its own vector (crt/vectors.s), whose
+// handler puts each byte into an EVENT_RX, and drain() empties the queue into the
 // screen: at the start of each pass, before each row the normal terminal
 // draws, and all through the waits for the vertical syncs.  The line runs at 230400 baud.
 // The UART holds one byte, and the next comes 1,090 cycles later; a row is some 30,000 cycles, or 38,000 right

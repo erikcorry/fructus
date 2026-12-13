@@ -410,15 +410,21 @@ taken_branch_penalty = 3
 # code and no dispatch.  The alternative needs a readable cause register, and
 # this machine deliberately has no way to read even the interrupt-enable flag.
 #
-# MOST OF THESE ARE RESERVED AND NOTHING IMPLEMENTS THEM YET.  They are written
+# SOME OF THESE ARE RESERVED AND NOTHING IMPLEMENTS THEM YET.  They are written
 # down now so the addresses cannot be claimed by something else later, and so
 # that the spacing is fixed while it is still free to fix.
 [cpu.vectors]
 reset        = 0xfffc   # the board's, not the bare part's: reset presents 0
-brk          = 0xfff8   # IMPLEMENTED: `brk`, and the hardware interrupt line
+brk          = 0xfff8   # IMPLEMENTED: `brk`
 illegal_insn = 0xfff4   # reserved: an opcode the processor does not implement
 nmi          = 0xfff0   # reserved
-irq7         = 0xffec   # reserved: hardware interrupt lines, 7 down to 0
+# IMPLEMENTED: the hardware interrupt lines, 7 down to 0.  Each is entered as
+# brk is - shadows, ie clear - but at its own slot, so a handler is a device's
+# and reads no status to learn which.  Several high at once: the lowest
+# number's is taken, and the rest when it returns, since a line stays high
+# until its device is served.  Which device has which line is the system's:
+# [cpu.irq], below.
+irq7         = 0xffec
 irq6         = 0xffe8
 irq5         = 0xffe4
 irq4         = 0xffe0
@@ -438,6 +444,18 @@ irq0         = 0xffd0
 io_guard     = 0xffcc
 # 0xffc8 was divide_by_zero, a recip of a divisor of 0, while recip was an
 # instruction.  Free.
+
+# WHICH INTERRUPT LINE IS WHOSE, in the system, tools/fpga-system.sv: each
+# enters at [cpu.vectors] irq0 + 4 times its number.  When several are high
+# the lowest number goes first, so the UART's received byte, which the next
+# one overwrites, is 0.  A bare processor, tools/fpga-top.sv, has only the
+# pin, as line 0.
+[cpu.irq]
+uart_rx = 0      # a byte waits at console: rtl/uart.sv, status bit 4 enables
+line    = 1      # the display's line interrupt: docs/vga.md, 0x0486 bit 0
+uart_tx = 2      # the UART's transmitter idle: status bit 5 enables
+usb     = 3      # the USB port, any of its five: rtl/usb.sv, usb_ctrl
+pin     = 4      # the board's irq pin
 
 
 # =============================================================================

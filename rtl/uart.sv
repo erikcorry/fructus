@@ -33,8 +33,9 @@
 // THE COUNTERS COUNT DOWN to zero and reload from `div', so a bit is a
 // compare with zero on each side, and nothing compares with the divisor.
 //
-// TWO INTERRUPTS, ON ONE LINE: `received', and the transmitter idle, each
-// with an enable in the status word.  Both are levels: the first holds until
+// TWO INTERRUPTS, A LINE EACH, so a vector each ([cpu.irq] uart_rx and
+// uart_tx): `received', and the transmitter idle, each with an enable in
+// the status word.  Both are levels: the first holds until
 // a load takes the byte, the second until a byte is stored or its enable is
 // cleared - which is how a handler feeding a buffer out stops it, when the
 // buffer runs dry.
@@ -51,7 +52,8 @@ module uart #(parameter logic [11:0] DIV_RESET = 12'd217) (
     input  logic        rd_data,      // a load took rx_byte
     output logic  [7:0] rx_byte,
     output logic [15:0] status,       // {10'b0, ie_tx, ie_rx, 1'b0, overrun, rx_full, busy}
-    output logic        irq,          // rx_full or the transmitter idle, as enabled
+    output logic        irq_rx,       // rx_full, if enabled: a line of its own
+    output logic        irq_tx,       // the transmitter idle, if enabled: another
     input  logic        rx_pin,
     output logic        tx_pin
 );
@@ -133,6 +135,7 @@ module uart #(parameter logic [11:0] DIV_RESET = 12'd217) (
     end
 
     assign status = {10'd0, ie_tx, ie_rx, 1'b0, overrun, rx_full, busy};
-    assign irq    = ie_rx & rx_full | ie_tx & !busy;
+    assign irq_rx = ie_rx & rx_full;
+    assign irq_tx = ie_tx & !busy;
 
 endmodule

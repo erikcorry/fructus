@@ -160,8 +160,11 @@ main (void)
   if ((r = check_ring (64)))      /* tiny: wraps and refusals all the time */
     return 30 + r;
 
-  /* The getters are what link the two drivers, and events_start keeps the
-     ring given here and starts them: the UART's receive interrupt on.  */
+  /* The getters are what link the two drivers, and turn the UART's
+     receive interrupt on: interrupts off first, as they are after reset,
+     since check_ring left them on and a byte would go to its ring.
+     events_start keeps the ring given here.  */
+  events_cli ();
   if (events_uart_rx () != EVENT_RX || events_display_line () != EVENT_LINE)
     return 42;
   events_init (ring, sizeof ring);

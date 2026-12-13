@@ -105,15 +105,6 @@ SECTIONS
     *(.text.startup) *(.text) *(.text.*)
   }
   .rodata : { *(.rodata) *(.rodata.*) }
-  /* The event queue's drivers, an entry from each of crt/events-*.c that
-     the link has: a member of libc.a is linked only when the program calls
-     its getter, so this is the program's drivers.  KEEP, as nothing refers
-     to an entry.  fructus/events.h.  */
-  .events_drivers : {
-    __events_drivers = .;
-    KEEP(*(.events_drivers))
-    __events_drivers_end = .;
-  }
 
   /* KEEP, or --gc-sections drops what nothing refers to and the ASSERT
      sees an empty section.  */

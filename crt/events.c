@@ -11,15 +11,12 @@
 
    THE DEVICES ARE NOT HERE.  Each is a file of its own, events-uart.c and
    events-line.c, and so a member of libc.a of its own, which the linker
-   takes only for a program that calls its getter; each puts an entry in
-   the .events_drivers section, and the linker script gathers the entries
-   of the members it took between __events_drivers and
-   __events_drivers_end.  The table the dispatcher below walks is therefore
-   the program's drivers and no others, and nothing configures it.  */
+   takes only for a program that calls its getter; each defines the
+   handler crt/vectors.s's slot for its interrupt line jumps to.  So the
+   program has its drivers and no others, and nothing configures it.  */
 #include <fructus/events.h>
 
 extern volatile uint16_t __shadow_isp;
-extern const struct events_driver __events_drivers[], __events_drivers_end[];
 
 struct fructus_events fructus_events = {
   .open = EVENTS_NONE,
@@ -189,7 +186,7 @@ events_on (uint8_t type, event_handler handler, void *context)
 /* What a program gets that brings no ring and no stack of its own: the
    sizes the terminal and teletext use.  The ring holds what comes while
    the program is busy - a row drawn, a page - and the stack is the
-   interrupt's: the dispatcher's saves and the deepest driver's C.  Both
+   interrupt's: EVENTS_IRQ's saves and the deepest driver's C.  Both
    below 0x8000, as .bss is.  */
 static uint8_t default_ring[1024] __attribute__ ((aligned (2)));
 static uint8_t interrupt_stack[128] __attribute__ ((aligned (2)));
@@ -201,9 +198,6 @@ events_start (void)
   if (!E.ring)
     events_init (default_ring, sizeof default_ring);
   __shadow_isp = (uint16_t) (uintptr_t) (interrupt_stack + sizeof interrupt_stack);
-  for (const struct events_driver *d = __events_drivers; d < __events_drivers_end; d++)
-    if (d->start)
-      d->start ();
   events_sei ();
 }
 
@@ -224,43 +218,3 @@ events_run (void)
       event_done (e);
     }
 }
-
-/* ---- the interrupt ------------------------------------------------------- */
-
-/* Every driver's half, in the table's order; each looks at its own device
-   and does nothing unless its interrupt is on and pending.  For a program
-   with a vector table of its own, whose handler calls this; events_irq
-   below is the same in assembly.  */
-void
-events_dispatch (void)
-{
-  for (const struct events_driver *d = __events_drivers; d < __events_drivers_end; d++)
-    d->interrupt ();
-}
-
-/* EVENTS_IRQ, what crt/vectors.s's brk slot jumps to: events_dispatch, in
-   assembly, which saves its call and its loop.  It keeps what a void (void)
-   C function may change - r0, r1, r5 and lr - and r2, which it walks the
-   table with: the drivers' C keeps r2 for it, as nothing is passed in it.
-   crt/vectors.s defines a weak events_irq that only returns, for a program
-   without this file: so the vector leads here exactly when the program
-   uses the queue.  */
-__asm__ (
-"        .section .text.events_irq,\"ax\"\n"
-"        .globl  events_irq\n"
-"events_irq:\n"
-"        push    r0, r1, r2\n"
-"        push    r5\n"
-"        push    lr\n"
-"        mov     r2, #__events_drivers\n"
-"1:      mov     r1, #__events_drivers_end\n"
-"        br      eq, r2, r1, 2f\n"
-"        ld      r5, [r2]\n"
-"        add     r2, r2, #4\n"
-"        call    r5\n"
-"        jmp     1b\n"
-"2:      pop     lr\n"
-"        pop     r5\n"
-"        pop     r2, r1, r0\n"
-"        rti\n"
-"        .text\n");

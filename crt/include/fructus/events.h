@@ -119,8 +119,8 @@ void event_done (struct event *e);
    events_start is the same start without the loop, for a program that
    takes its events itself, with event_next and event_done.  Interrupts
    off, then: the ring, if the program has given none with events_init a
-   default of 1K; the interrupt stack, 128 bytes, into __shadow_isp; each
-   driver's start; and interrupts on.  */
+   default of 1K; the interrupt stack, 128 bytes, into __shadow_isp; and
+   interrupts on.  */
 typedef void (*event_handler) (struct event *e, void *context);
 void events_on (uint8_t type, event_handler handler, void *context);
 void events_start (void);
@@ -128,52 +128,56 @@ void events_run (void) __attribute__ ((noreturn));
 
 /* THE DRIVERS, AND THEIR GETTERS.  An event from a device has its type from
    a function, not a constant, because calling it is what puts the driver
-   into the program: each is in a member of libc.a of its own, with the
-   driver's half of the interrupt and an entry in the linker's table of
-   drivers, and the linker takes a member only for a symbol something
-   wants.  So the drivers a program has are the getters it calls, and
-   there is nothing to configure.
+   into the program: each is in a member of libc.a of its own, with its
+   interrupt line's handler, and the linker takes a member only for a symbol
+   something wants.  The handler's name is one crt/vectors.s's slot for the
+   line jumps to, weakly defined there to halt, and the driver's strong one
+   is taken instead.  So the drivers a program has are the getters it calls,
+   and there is nothing to configure.  Each line has a vector of its own -
+   [cpu.irq] in isa/fructus.toml - so a handler knows its device without
+   reading a status.
 
-   events_uart_rx: EVENT_RX, the UART's bytes.  Its start turns the
-   receive interrupt on; the baud rate is the program's, __uart_divisor.
+   A getter turns its device's interrupt on, if it has one to turn on, and
+   it comes once interrupts are on - at events_start, since they are off
+   from reset.  A program that has turned them on itself turns them off
+   with events_cli before its getters.
+
+   events_uart_rx: EVENT_RX, the UART's bytes, and the receive interrupt
+   turned on; the baud rate is the program's, __uart_divisor.
 
    events_display_line: EVENT_LINE, the display's line interrupt, for the
    lines in fructus_events.line.  The program turns the interrupt on,
    DISPLAY_LINE_IRQ_WORD, and may keep it on only while it waits: it comes
-   every eighth line, some 2% of the processor.  */
+   every eighth line.  */
 uint8_t events_uart_rx (void);
 uint8_t events_display_line (void);
 
 /* A DRIVER, for one more device: a file of its own in crt/ - fcc builds
-   each into libc.a - with a getter, and
+   each into libc.a - with a getter that turns the device's interrupt on,
+   and
 
-       EVENTS_DRIVER (name, interrupt, start);
+       static void interrupt (void) { ... }
+       EVENTS_IRQ (uart_rx, interrupt);
 
-   interrupt: called on every interrupt, from the dispatcher, with
-   interrupts off; it looks at its device's status, through fructus/io.h's
-   window, and does nothing unless its interrupt is on and pending, and
-   otherwise puts an event with event_put or event_rx.  start: from
-   events_start, with interrupts off, to turn the device's interrupt on; 0
-   for none.  THE VECTOR: crt/vectors.s's brk slot jumps to events_irq,
-   which saves what C may change and calls each driver's interrupt in turn;
-   it is in events.c, which any driver brings in, and crt/vectors.s has a
-   weak events_irq that only returns for a program that has no queue.  A
-   program with a vector table of its own defines __vectors, and gets only
-   its own.  */
-struct events_driver
-{
-  void (*interrupt) (void);
-  void (*start) (void);
-};
-#define EVENTS_DRIVER(name, interrupt, start)                                 \
-  __attribute__ ((used, section (".events_drivers")))                         \
-  const struct events_driver name = { interrupt, start }
-
-/* events_irq: the handler crt/vectors.s jumps to, with its own saves and
-   rti.  events_dispatch: the drivers' halves alone, in C, for the handler
-   of a program with a vector table of its own.  */
-void events_irq (void);
-void events_dispatch (void);
+   for the line [cpu.irq] calls uart_rx: it defines __irq_uart_rx, which
+   saves what a C function may change, calls interrupt with interrupts off,
+   and returns from the interrupt.  interrupt puts an event, with event_put
+   or event_rx, and does what makes its device drop the line.  A program
+   with a vector table of its own defines __vectors, and gets only its
+   own.  */
+#define EVENTS_IRQ(line, fn)                                                  \
+  __asm__ (".section .text.__irq_" #line ",\"ax\"\n"                          \
+           ".globl __irq_" #line "\n"                                         \
+           "__irq_" #line ":\n"                                               \
+           "        push    r0, r1\n"                                         \
+           "        push    r5\n"                                             \
+           "        push    lr\n"                                             \
+           "        call    " #fn "\n"                                        \
+           "        pop     lr\n"                                             \
+           "        pop     r5\n"                                             \
+           "        pop     r1, r0\n"                                         \
+           "        rti\n"                                                    \
+           "        .text\n")
 
 static inline void
 events_cli (void)

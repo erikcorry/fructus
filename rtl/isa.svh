@@ -11,11 +11,21 @@
 `ifndef FRUCTUS_ISA_SVH
 `define FRUCTUS_ISA_SVH
 
-// [cpu.vectors] brk: where brk and the interrupt line go.
+// [cpu.vectors] brk: where brk goes.
 `define FRUCTUS_VECTOR_BRK 16'hfff8
 
 // [cpu.vectors] io_guard: where a load or store that touches a guard goes.
 `define FRUCTUS_VECTOR_IO_GUARD 16'hffcc
+
+// [cpu.vectors] irq0: where interrupt line 0 goes, and line n 4n above it.
+`define FRUCTUS_VECTOR_IRQ0 16'hffd0
+
+// [cpu.irq]: which line is whose.
+`define FRUCTUS_IRQ_UART_RX 0
+`define FRUCTUS_IRQ_LINE 1
+`define FRUCTUS_IRQ_UART_TX 2
+`define FRUCTUS_IRQ_USB 3
+`define FRUCTUS_IRQ_PIN 4
 
 // [cpu.io]: the page, whose first and last 16 bytes are its guards.
 `define FRUCTUS_IO_PAGE 8'h04

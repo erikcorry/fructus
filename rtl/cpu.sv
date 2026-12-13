@@ -520,9 +520,11 @@ module cpu (
     input  logic [15:0] mem_data,    // <- mem_rdata, or the system's word in its place:
                                      //    read only by every other load's captures
 `endif
-    input  logic        irq,        // <- the interrupt line, synchronised: level
+    input  logic        irq,        // <- an interrupt line is high, synchronised: level
                                      //    sensitive, taken where an instruction
                                      //    would have been dispatched, if ie is set
+    input  logic [2:0]  irqn,       // <- which line, from the same flop: the one
+                                     //    entered, at [cpu.vectors] irq0 + 4 irqn
     output logic        halted,
     output logic        trapped,
     output logic [15:0] result,      // the ALU's output, for the harness
@@ -1569,7 +1571,8 @@ module cpu (
     // through gent below - so a hit is never lost; the interrupt, still
     // pending, comes after.
     wire         gmar = mar[15:8] == `FRUCTUS_IO_PAGE && (mar[7:4] == 4'h0 || mar[7:4] == 4'hf);
-    logic        mldq, gent;
+    logic        mldq, gent, ient;
+    logic [2:0]  inum;
     wire         ghit = gmar & (mldq | (weq & aphase));
 `ifdef FRUCTUS_BLIT
     // A late routine's capture takes its byte from mem_late, whose lane is the
@@ -1660,8 +1663,11 @@ module cpu (
     // ldq, which the ALU's pass-through writes to sp or lr, so neither the
     // register file nor its write port has anything new in front of it.
     // rti's return address is aq too.  The vector is isa/fructus.toml's
-    // [cpu.vectors] brk.
+    // [cpu.vectors] brk for brk itself, io_guard for a guard trap, and irq0
+    // + 4n for interrupt line n: so a handler knows its device from where it
+    // is entered, and nothing reads a status to find out.
     localparam [15:0] VECTOR = `FRUCTUS_VECTOR_BRK;
+    localparam [15:0] IVECTOR = `FRUCTUS_VECTOR_IRQ0;
     logic        ie, ieo;
     assign ieq   = ieo;
     // THE PRODUCT OF aq AND bq, worked on every cycle and a cycle late: the ALU
@@ -1676,13 +1682,20 @@ module cpu (
                       : (uLQ == 3'd3) ? shadow_lr : shadow_isp;
     assign urj    = uRJ != 2'd0;
     localparam [15:0] GVECTOR = `FRUCTUS_VECTOR_IO_GUARD;
-    assign rjaddr = (urj & uRJ[0]) ? (gent ? GVECTOR : VECTOR) : aq;   // aq: rti's, or a register jump's
+    // Only the low byte differs: tools/gen-isa.js checks that irq0 - irq7
+    // share brk's page.
+    wire [7:0]  ivlo = IVECTOR[7:0] + {3'd0, inum, 2'd0};
+    assign rjaddr = (urj & uRJ[0]) ? {VECTOR[15:8], gent ? GVECTOR[7:0] : ient ? ivlo : VECTOR[7:0]}
+                                   : aq;   // aq: rti's, or a register jump's
     // The guard trap: gq from the faulting access until its brk is taken;
-    // gent through that brk's routine, which jumps to GVECTOR.
+    // gent through that brk's routine, which jumps to GVECTOR.  An
+    // interrupt's take, when no guard's: ient, and inum the line it took.
     always_ff @(posedge clk) begin
         mldq <= ~rst & ((mstart & ldnow) | (aphase & ~mst));
         gq   <= ~rst & ~take & (gq | ghit);
         gent <= ~rst & (take ? gq | ghit : gent & ~(urj & uRJ[0]));
+        ient <= ~rst & (take ? ~(gq | ghit) : ient & ~(urj & uRJ[0]));
+        if (take) inum <= irqn;
     end
     assign wake   = halted & ie & irq;
     always_ff @(posedge clk) begin

@@ -52,7 +52,7 @@ if (!have('iverilog') || !existsSync(CELLS)) {
 }
 mkdirSync('build', { recursive: true });
 
-const io = loadSpec().cpu.io;
+const spec = loadSpec(), io = spec.cpu.io;
 const DATA = io.console, STAT = io.uart_status - io.console, DIV = io.uart_divisor - io.console;
 const BIT = 8;                       // clocks to a bit: the program writes BIT - 1
 const WORDS = 16384;
@@ -181,16 +181,19 @@ const { code, syms } = assemble('build/uart-prog.s');
 rmSync('build/uart-prog.s', { force: true });
 const prog = Array.from({ length: WORDS }, (_, w) => (code[2 * w] ?? 0) | ((code[2 * w + 1] ?? 0) << 8));
 
-// The interrupt's vector, a jump to the handler at 0xfff8 in ram_hi.
-const VECTOR = 0xfff8;
+// The interrupts' vectors, the received byte's and the transmitter's, each a
+// jump to the one handler, in ram_hi.
+const VECTORS = [spec.cpu.irq.uart_rx, spec.cpu.irq.uart_tx].map((n) => spec.cpu.vectors.irq0 + 4 * n);
 writeFileSync('build/uart-vec.s', `jmp 0x${syms.get('handler').toString(16)}\n`);
 const vec = [...assemble('build/uart-vec.s').code];
 rmSync('build/uart-vec.s', { force: true });
 const hiWords = new Array(WORDS).fill(0);
-vec.forEach((b, k) => {
-  const w = ((VECTOR + k) & 0x7fff) >> 1, hi = (VECTOR + k) & 1;
-  hiWords[w] = hi ? (hiWords[w] & 0x00ff) | (b << 8) : (hiWords[w] & 0xff00) | b;
-});
+for (const VECTOR of VECTORS) {
+  vec.forEach((b, k) => {
+    const w = ((VECTOR + k) & 0x7fff) >> 1, hi = (VECTOR + k) & 1;
+    hiWords[w] = hi ? (hiWords[w] & 0x00ff) | (b << 8) : (hiWords[w] & 0xff00) | b;
+  });
+}
 const hex = (a) => a.map((v) => v.toString(16).padStart(4, '0')).join('\n') + '\n';
 writeFileSync('build/uart-lo.hex', hex(prog));
 writeFileSync('build/uart-hi.hex', hex(hiWords));

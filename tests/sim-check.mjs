@@ -330,8 +330,8 @@ const m = machine();
     const { code, syms } = assemble('build/_irq.s');
     const mach = new Machine(spec, { io: true });
     mach.load(code); mach.pc = 0; mach.R[mach.named.sp] = 0x1000; mach.shadow_isp = 0x3000;
-    mach.vector = syms.get('handler');     // the entry, rather than a jmp at 0xfff8
-    mach.irq = (mm) => mm.count >= 8 && mm.mem[SRC] === 0;
+    mach.irq0 = syms.get('handler') - 12;  // line 3's entry, rather than a jmp at its slot
+    mach.irq = (mm) => (mm.count >= 8 && mm.mem[SRC] === 0 ? 3 : -1);
     mach.run({ max: 500 });
     return { mach, syms, word: (a) => mach.mem[a] | mach.mem[a + 1] << 8 };
   };

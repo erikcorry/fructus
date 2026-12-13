@@ -305,7 +305,7 @@ for (const f of ['0.985', '1.0', '1.015']) {
 for (const f of ['usb-unit.sv', 'usb-unit.vvp']) rmSync(`build/${f}`, { force: true });
 
 // --- the port in the system ----------------------------------------------------------
-const io = loadSpec().cpu.io;
+const spec = loadSpec(), io = spec.cpu.io;
 const STAT = io.usb_status - io.usb_data, CTRL = io.usb_ctrl - io.usb_data;
 const WORDS = 16384;
 const RESULT = 0x6000;
@@ -414,15 +414,17 @@ writeFileSync('build/usb-prog.s', src.split('\n').map((l) => l.trim()).join('\n'
 const { code, syms } = assemble('build/usb-prog.s');
 rmSync('build/usb-prog.s', { force: true });
 const prog = Array.from({ length: WORDS }, (_, w) => (code[2 * w] ?? 0) | ((code[2 * w + 1] ?? 0) << 8));
-const VECTOR = 0xfff8;
+const VECTORS = [spec.cpu.vectors.irq0 + 4 * spec.cpu.irq.usb];
 writeFileSync('build/usb-vec.s', `jmp 0x${syms.get('handler').toString(16)}\n`);
 const vec = [...assemble('build/usb-vec.s').code];
 rmSync('build/usb-vec.s', { force: true });
 const hiWords = new Array(WORDS).fill(0);
-vec.forEach((b, k) => {
-  const w = ((VECTOR + k) & 0x7fff) >> 1, hi = (VECTOR + k) & 1;
-  hiWords[w] = hi ? (hiWords[w] & 0x00ff) | (b << 8) : (hiWords[w] & 0xff00) | b;
-});
+for (const VECTOR of VECTORS) {
+  vec.forEach((b, k) => {
+    const w = ((VECTOR + k) & 0x7fff) >> 1, hi = (VECTOR + k) & 1;
+    hiWords[w] = hi ? (hiWords[w] & 0x00ff) | (b << 8) : (hiWords[w] & 0xff00) | b;
+  });
+}
 const hex = (a) => a.map((v) => v.toString(16).padStart(4, '0')).join('\n') + '\n';
 writeFileSync('build/usb-lo.hex', hex(prog));
 writeFileSync('build/usb-hi.hex', hex(hiWords));

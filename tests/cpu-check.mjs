@@ -138,6 +138,9 @@ const oneByte = (mnemonic) => parseInt(spec.insn.find((i) => i.mnemonic === mnem
 const RTI = oneByte('rti'), VECTOR = spec.cpu.vectors.brk;
 // io_guard's vector holds a halt, so a guard trap ends the program there.
 const GVECTOR = spec.cpu.vectors.io_guard;
+// The interrupt lines' slots, irq0 - irq7: the interrupt test bench raises a
+// line chosen at random each time, and each slot holds an rti.
+const IVECTORS = Array.from({ length: 8 }, (_, n) => spec.cpu.vectors.irq0 + 4 * n);
 const excs = ['brk', 'sei', 'cli'].map((mn) => ({ op: oneByte(mn), nbytes: 1, b1s: [0] }));
 const EXC = /^(brk|rti|sei|cli)$/;
 // The least each takes: brk and rti redirect the fetch, and the target's
@@ -881,7 +884,7 @@ writeFileSync('build/cpu-tb.sv', `module tb;
     wire rld, whi;
 ${BLIT_WIRING}
     cpu u (.clk(clk), .rst(rst), .boot(1'b0), .mem_addr(addr), .mem_rdata(rdata),
-                .mem_wdata(wdata), .mem_we(we), .mem_whi(whi), .mem_rmar(rmar), .mem_rld(rld), .irq(1'b0),
+                .mem_wdata(wdata), .mem_we(we), .mem_whi(whi), .mem_rmar(rmar), .mem_rld(rld), .irq(1'b0), .irqn(3'd0),
 \`ifdef FRUCTUS_BLIT
                 .blit(\`BLIT_ON), .mem_late(late), .mem_data(ldata),
 \`endif
@@ -1116,6 +1119,7 @@ const finalOf = ({ bytes, reg, io }, exact, blit = false) => {
   const m = new Machine(spec, { io, blit }).load(bytes, 0);
   m.mem[VECTOR] = RTI;
   m.mem[GVECTOR] = HALT;
+  for (const v of IVECTORS) m.mem[v] = RTI;
   m.ie = 1;
   reg.forEach((v, k) => { m.R[k] = v; });
   let cli = false;
@@ -1139,7 +1143,10 @@ const exacts = programs.map((q) => finalOf(q, true));
 const blitFinals = programs.map((q) => finalOf(q, false, true));
 const blitExacts = programs.map((q) => finalOf(q, true, true));
 writeFileSync('build/cpu-irq-tb.sv', `module tb;
-    logic clk = 0, rst = 1, irq = 0, drop;
+    logic clk = 0, rst = 1, irq = 0, drop, ret;
+    logic [2:0] irqn = 0;
+    logic [15:0] rpc, want;
+    integer wrong;
     integer next, lfsr;
     logic [7:0] mem [0:65535];
     logic [15:0] rdata;
@@ -1152,11 +1159,17 @@ writeFileSync('build/cpu-irq-tb.sv', `module tb;
     wire rld;
 ${BLIT_WIRING}
     cpu u (.clk(clk), .rst(rst), .boot(1'b0), .mem_addr(addr), .mem_rdata(rdata),
-                .mem_wdata(wdata), .mem_we(we), .mem_rmar(rmar), .mem_rld(rld), .irq(irq),
+                .mem_wdata(wdata), .mem_we(we), .mem_rmar(rmar), .mem_rld(rld), .irq(irq), .irqn(irqn),
 \`ifdef FRUCTUS_BLIT
                 .blit(\`BLIT_ON), .mem_late(late), .mem_data(ldata),
 \`endif
-                .halted(halted), .trapped(trapped), .result(), .retire(), .retire_pc());
+                .halted(halted), .trapped(trapped), .result(), .retire(ret), .retire_pc(rpc));
+    // Each take not a guard's enters the slot of the line raised: the first
+    // instruction retired in irq0 - irq7 must be that one's rti.
+    always @(posedge clk) if (ret && rpc >= 16'h${hex4(IVECTORS[0])} && rpc <= 16'h${hex4(IVECTORS[7])}) begin
+        if (rpc != want) wrong = wrong + 1;
+        want = 16'hffff;
+    end
     always @(posedge clk) begin
         rdata <= {mem[{addr[15:1], 1'b1}], mem[{addr[15:1], 1'b0}]};
         if (we[0]) mem[{addr[15:1], 1'b0}] <= wdata[7:0];
@@ -1179,7 +1192,10 @@ ${BLIT_WIRING}
         begin
             if (raise && cyc == next) irq = 1;
             #0 drop = u.take;              // take follows irq: let it settle
-            if (drop) takes = takes + 1;
+            if (drop) begin
+                takes = takes + 1;
+                if (!(u.gq | u.ghit)) want = 16'h${hex4(IVECTORS[0])} + 4 * irqn;
+            end
             rl = rld; rm = rmar; wv = we; wa = addr; wd = wdata;
             #1 clk = 1; #1 clk = 0;
             if (rl) fold(rm & 16'hffff, 0);
@@ -1189,6 +1205,7 @@ ${BLIT_WIRING}
                 irq = 0;
                 lfsr = (lfsr * 1103515245 + 12345) & 32'h7fffffff;
                 next = cyc + 17 + (lfsr >> 8) % 23;
+                irqn = lfsr[20:18];
             end
             cyc = cyc + 1;
         end
@@ -1200,7 +1217,8 @@ ${BLIT_WIRING}
             $sformat(name, "build/cpu-reg-%0d.hex", p);  $readmemh(name, regs);
             mem[${VECTOR}] = 8'h${RTI.toString(16).padStart(2, '0')};
             mem[${GVECTOR}] = 8'h${HALT.toString(16).padStart(2, '0')};
-            irq = 0;
+${IVECTORS.map((v) => `            mem[${v}] = 8'h${RTI.toString(16).padStart(2, '0')};`).join('\n')}
+            irq = 0; irqn = 0; wrong = 0; want = 16'hffff;
             rst = 1;
             repeat (3) begin #1 clk = 1; #1 clk = 0; end
             for (k = 0; k < 8; k = k + 1) u.R[k] = regs[k];
@@ -1217,8 +1235,8 @@ ${BLIT_WIRING}
             irq = 0;
             repeat (40) tick(0);
             $sformat(name, "build/cpu-mem-%0d.hex", p); $writememh(name, mem);
-            $display("IRQ %0d %0d %0d %0d 0 %h %h %h %h %h %h %h %h %0d %0d %0d", p, halted, trapped, takes,
-                     u.R[0], u.R[1], u.R[2], u.R[3], u.R[4], u.R[5], u.R[6], u.R[7], pc1, u.pc, acch);
+            $display("IRQ %0d %0d %0d %0d 0 %h %h %h %h %h %h %h %h %0d %0d %0d %0d", p, halted, trapped, takes,
+                     u.R[0], u.R[1], u.R[2], u.R[3], u.R[4], u.R[5], u.R[6], u.R[7], pc1, u.pc, acch, wrong);
         end
         $finish;
     end
@@ -1241,6 +1259,7 @@ for (const blit of [false, true]) {
               ? ex[p] : (blit ? blitFinals : finals)[p];
     irqSeen.add(p);
     if (!blit) irqTakes += +f[4];
+    if (+f[17] !== 0) complain(`program ${p}${what}: ${f[17]} interrupts entered a slot not their line's`);
     if (f[2] !== '1' || f[3] !== '0') complain(`program ${p}: ${f[3] === '1' ? 'trapped' : 'did not halt'} under interrupts${what}`);
     if (!fin.cli && +f[4] < 1) complain(`program ${p}: no interrupt taken${what}`);
     if (+f[5] !== fin.hash) complain(`program ${p}: memory folds to ${f[5]} under interrupts${what} and ${fin.hash} without`);

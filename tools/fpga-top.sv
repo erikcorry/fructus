@@ -43,7 +43,7 @@ module top (input logic clk, input logic din, input logic irq, input logic boot,
     wire halted, trapped;
     wire [15:0] result;
     cpu u (.clk(clk), .rst(rst), .boot(boot_s), .mem_addr(addr), .mem_rdata(word),
-                .mem_wdata(wdata), .mem_we(we), .irq(irq_s),
+                .mem_wdata(wdata), .mem_we(we), .irq(irq_s), .irqn(3'd0),
                 .halted(halted), .trapped(trapped), .result(result), .retire(), .retire_pc());
 
     logic [15:0] so;

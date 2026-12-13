@@ -34,10 +34,10 @@
 // waits is lost and sets `overrun', and fcc-run says how many were.
 //
 // THE RECEIVE INTERRUPT is modelled, status bit 4: the line, tools/sim.js's
-// irq, is high while it is enabled and a byte waits.  The transmitter's,
-// bit 5, is not.  Without --paced a byte waits whenever input is left, so a
-// handler is entered again and again until it is all taken.  The display's
-// line interrupt, tools/gpu.js, shares the line.
+// irq, is high while it is enabled and a byte waits: [cpu.irq] uart_rx.  The
+// transmitter's, bit 5, is not.  Without --paced a byte waits whenever input
+// is left, so a handler is entered again and again until it is all taken.
+// The display's line interrupt, tools/gpu.js, is [cpu.irq] line.
 //
 // THE SPI PORT, tools/spi.js as rtl/spi.sv has it, at 0x0438: with --flash
 // FILE a model of the board's 4 MB flash, tools/flash.js, is behind its flash
@@ -139,11 +139,14 @@ m.peek = (a) => {
   if (a === CONSOLE + 1) return 0;
   return peek(a);
 };
+// The lowest line high, [cpu.irq], as tools/fpga-system.sv picks it.
+const IRQ = spec.cpu.irq;
 m.irq = () => {
-  if (gpu.irq()) return true;
-  if (!(peek(STATUS) & 0x10)) return false;
-  arrive();
-  return held >= 0;
+  if (peek(STATUS) & 0x10) {
+    arrive();
+    if (held >= 0) return IRQ.uart_rx;
+  }
+  return gpu.irq() ? IRQ.line : -1;
 };
 
 const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined);

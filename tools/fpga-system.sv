@@ -218,27 +218,34 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                                              .D_OUT_0(1'b0), .D_OUT_1(spi_on));
     assign flash_cs_n = ~spi_on;
 `endif
+    // ONE INTERRUPT LINE A SOURCE, each entered at a vector of its own,
+    // [cpu.vectors] irq0 + 4n, n from [cpu.irq].  A flop says some line is
+    // high and another which, the lowest, from the same edge, so that the
+    // processor's dispatch sees a flop and nothing in front of it: as a LUT
+    // after the flop, ie and rx_full were most seeds' critical path.
     logic irq_q, irq_s;
-    // The display's line interrupt, below, joins every build's second flop.
-    wire line_irq;
-`ifdef FRUCTUS_USB
-    // The USB port's request joins the others in the same flop.  (Its own
-    // text, so that the builds without it are what they were: abc maps the
-    // same logic differently written.)
-    wire uart_irq, usb_irq;
-    `ifndef FRUCTUS_UART
-    assign uart_irq = 1'b0;
-    `endif
-    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q | uart_irq | usb_irq | line_irq; end
-`elsif FRUCTUS_UART
-    // The UART's request joins the pin's in the second flop, so that the
-    // processor's dispatch still sees a flop and nothing in front of it: as a
-    // LUT after the flop, ie and rx_full were most seeds' critical path.
-    wire uart_irq;                       // a byte received, if enabled: rtl/uart.sv
-    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q | uart_irq | line_irq; end
-`else
-    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= irq_q | line_irq; end
+    logic [2:0] irq_n;
+    wire line_irq;                       // the display's: below
+    wire uart_rx_irq, uart_tx_irq, usb_irq;
+`ifndef FRUCTUS_UART
+    assign uart_rx_irq = 1'b0; assign uart_tx_irq = 1'b0;
 `endif
+`ifndef FRUCTUS_USB
+    assign usb_irq = 1'b0;
+`endif
+    logic [7:0] lines;
+    logic [2:0] first;
+    always_comb begin
+        lines = 8'd0;
+        lines[`FRUCTUS_IRQ_UART_RX] = uart_rx_irq;
+        lines[`FRUCTUS_IRQ_LINE]    = line_irq;
+        lines[`FRUCTUS_IRQ_UART_TX] = uart_tx_irq;
+        lines[`FRUCTUS_IRQ_USB]     = usb_irq;
+        lines[`FRUCTUS_IRQ_PIN]     = irq_q;
+        first = 3'd0;
+        for (int n = 7; n >= 0; n--) if (lines[n]) first = n[2:0];
+    end
+    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= |lines; irq_n <= first; end
 
     wire [15:0] addr; wire [15:0] wdata; wire [1:0] lanes;
     wire we = |lanes;
@@ -313,7 +320,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     cpu u (.clk(clk), .rst(rst), .boot(boot), .mem_addr(addr), .mem_whi(whi), .mem_rmar(ra), .mem_rld(rld),
                 .mem_rdata(rdata),
                 .mem_wdata(wdata), .mem_we(lanes), .blit(late_m), .mem_late(late), .mem_data(dword),
-                .irq(irq_s),
+                .irq(irq_s), .irqn(irq_n),
                 .halted(halted), .trapped(trapped), .result(),
                 .retire(), .retire_pc());
 
@@ -443,7 +450,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     uart ser (.clk, .rst, .wr_data(uw && addr_w[15:1] == U_DATA[15:1]),
               .wr_status(uw && addr_w[15:1] == U_STAT[15:1]),
               .wr_div(uw && addr_w[15:1] == U_DIV[15:1]), .wword(wword_w),
-              .rd_data(u_rd), .rx_byte(u_byte), .status(u_status), .irq(uart_irq),
+              .rd_data(u_rd), .rx_byte(u_byte), .status(u_status), .irq_rx(uart_rx_irq), .irq_tx(uart_tx_irq),
               .rx_pin(uart_rx), .tx_pin(uart_tx));
 `endif
 

@@ -260,13 +260,13 @@ so a program carries only what it calls.
 
 - `crt/libc.c`: strings, `ctype`, `strtol`, `qsort`, `printf`
 - `crt/malloc.c`: the heap
-- `crt/events.c`: the event queue, the event loop, and the interrupt
-  handler, which calls each driver the program has
+- `crt/events.c`: the event queue and the event loop
 - `crt/events-uart.c`, `crt/events-line.c`: the drivers, one member each, for
-  the UART's received bytes and the display's line interrupt
+  the UART's received bytes and the display's line interrupt, each with the
+  handler for its interrupt line
 - `crt/vectors.s`: the interrupt vector table, linked only by
-  `ld/fructus-writethru.ld`, which asks for it: the interrupt line goes to
-  the event queue's handler, and every fault halts
+  `ld/fructus-writethru.ld`, which asks for it: each interrupt line goes to
+  its driver's handler, and every fault halts
 - `crt/new.cc`: `operator new` and `delete`
 - `libc/*.s`: `memcpy`, `memset`, `setjmp` and the rest in assembly
 
@@ -316,14 +316,17 @@ int main (void)
 ```
 
 The event type comes from a function, not a constant, because calling it is
-what links the driver.  Each driver is a member of `libc.a` of its own,
-with its half of the interrupt and an entry in a table the linker script
-collects, and the linker takes a member only for a symbol the program uses.
-So the program gets the drivers whose getters it calls and no others; the
-interrupt handler, `events_irq`, walks the table; and the vector table's
-interrupt slot leads to it only if the program uses the queue at all -
-otherwise to a weak `events_irq` that just returns.  `teletext/main.cc` is
-written this way.  A program that takes its events itself, as the terminal
+what links the driver.  Each device has an interrupt line of its own, and
+the processor enters each line at a vector of its own (`[cpu.irq]` in
+`isa/fructus.toml`), so no handler reads a status to find out why it ran.
+`crt/vectors.s` jumps from each line's slot to a handler named after the
+line, `__irq_uart_rx` say, which it defines weakly, to halt.  Each driver
+is a member of `libc.a` of its own that defines its line's handler and its
+getter, and the linker takes a member only for a symbol the program uses.
+So the program gets the drivers whose getters it calls and no others, and
+their handlers replace the weak ones.  A getter also turns its device's
+interrupt on, and it comes once `events_run` or `events_start` turns
+interrupts on.  `teletext/main.cc` is written this way.  A program that takes its events itself, as the terminal
 does while it draws, calls the getters and `events_start()` and then
 `event_next()`.  One that wants a different vector table defines `__vectors`
 in its own, and the library's is left out.
@@ -407,7 +410,8 @@ in the ALU cycle. Its control is microcode —
 `tools/ucode.js` — whose output is registered, so nothing about it is on the
 critical path. `brk`, `rti`, `sei`, `cli`, `mul`, `clz` and `popcount` are
 routines in the same ROM, and an interrupt is a `brk` dispatched in place of
-the instruction it preempts. The free opcodes stop the machine with `trapped`.
+the instruction it preempts, which enters its line's vector, `[cpu.irq]`,
+rather than `brk`'s. The free opcodes stop the machine with `trapped`.
 
 **Blit mode** is built only with `` `define FRUCTUS_BLIT ``, for the system in
 [docs/vga.md](docs/vga.md): `ld`, `ld8` and `ldm` then take their bytes a cycle

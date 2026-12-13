@@ -24,8 +24,8 @@
 //     0x8000;
 //   - a frame pushed and popped in blit mode just below 0x8000;
 //   - a copy loop inside the back buffer, and the sum of what it copied;
-//   - brk, and then the interrupt line, both in blit mode.  The vector at
-//     0xfff8 is a jump the processor fetches, so it comes from ram_hi however
+//   - brk, and then the interrupt pin, both in blit mode.  Each vector
+//     is a jump the processor fetches, so it comes from ram_hi however
 //     the mode is set - A holds a pattern there that would not run.  The
 //     handler inherits blit mode, so its load above 0x8000 reads A, and it
 //     counts its entries: exactly two, and each returns where it should;
@@ -55,6 +55,8 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { assemble } from './harness.mjs';
+import { loadSpec } from '../tools/isa.js';
+const spec = loadSpec();
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -307,18 +309,20 @@ const { code, syms } = assemble('build/blit-prog.s');
 rmSync('build/blit-prog.s', { force: true });
 const prog = Array.from({ length: WORDS }, (_, w) => (code[2 * w] ?? 0) | ((code[2 * w + 1] ?? 0) << 8));
 
-// THE VECTOR: a jump to the handler, in ram_hi at 0xfff8.  Assembled apart,
+// THE VECTORS: a jump to the handler, in ram_hi at brk's and the irq pin's.  Assembled apart,
 // now that the handler's address is known; an absolute jump is the same bytes
 // wherever it sits.
-const VECTOR = 0xfff8;
+const VECTORS = [spec.cpu.vectors.brk, spec.cpu.vectors.irq0 + 4 * spec.cpu.irq.pin];
 writeFileSync('build/blit-vec.s', `jmp 0x${syms.get('handler').toString(16)}\n`);
 const vec = [...assemble('build/blit-vec.s').code];
 rmSync('build/blit-vec.s', { force: true });
 const hiWords = Array.from({ length: WORDS }, (_, w) => hiC(w));
-vec.forEach((b, k) => {
-  const w = ((VECTOR + k) & 0x7fff) >> 1, hiByte = (VECTOR + k) & 1;
-  hiWords[w] = hiByte ? (hiWords[w] & 0x00ff) | (b << 8) : (hiWords[w] & 0xff00) | b;
-});
+for (const VECTOR of VECTORS) {
+  vec.forEach((b, k) => {
+    const w = ((VECTOR + k) & 0x7fff) >> 1, hiByte = (VECTOR + k) & 1;
+    hiWords[w] = hiByte ? (hiWords[w] & 0x00ff) | (b << 8) : (hiWords[w] & 0xff00) | b;
+  });
+}
 
 writeFileSync('build/blit-lo.hex', hex((w) => prog[w]));
 writeFileSync('build/blit-hi.hex', hex((w) => hiWords[w]));

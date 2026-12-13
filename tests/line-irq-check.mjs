@@ -94,7 +94,7 @@ handler:
 writeFileSync('build/lirq-prog.s', src.split('\n').map((l) => l.trim()).join('\n') + '\n');
 const { code, syms } = assemble('build/lirq-prog.s');
 rmSync('build/lirq-prog.s', { force: true });
-const VECTOR = spec.cpu.vectors.brk;
+const VECTOR = spec.cpu.vectors.irq0 + 4 * spec.cpu.irq.line;
 writeFileSync('build/lirq-vec.s', `jmp 0x${syms.get('handler').toString(16)}\n`);
 const vec = [...assemble('build/lirq-vec.s').code];
 rmSync('build/lirq-vec.s', { force: true });
@@ -128,7 +128,7 @@ function judge(who, word, halted) {
   m.load(code);
   vec.forEach((b, k) => { m.mem[VECTOR + k] = b; });
   const gpu = new Gpu(m);
-  m.irq = () => gpu.irq();
+  m.irq = () => (gpu.irq() ? spec.cpu.irq.line : -1);
   m.pc = 0;
   const why = m.run({ max: 200000 });
   judge('tools/gpu.js', (a) => m.mem[a] | m.mem[a + 1] << 8, why === 'halted');

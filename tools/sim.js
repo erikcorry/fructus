@@ -363,11 +363,13 @@ export class Machine {
     // it runs, `guardPending' until the next step enters io_guard.
     this.guardHit = this.guardPending = false;
     this.guardAt = 0;      // and the first cycle the trap may take a dispatch
-    // THE INTERRUPT LINE, a function of the machine the environment gives -
-    // tools/fcc-run.mjs's UART - or null for none.  While ie is set and it
-    // says the line is high, the next step enters [cpu.vectors] brk instead.
+    // THE INTERRUPT LINES, a function of the machine the environment gives -
+    // tools/fcc-run.mjs's UART and display - or null for none.  It returns
+    // the lowest line that is high, [cpu.irq], or -1 for none; while ie is
+    // set and one is, the next step enters [cpu.vectors] irq0 + 4n instead.
     // It is asked before every step with ie set, so it should be cheap.
     this.irq = null;
+    this.irq0 = spec.cpu.vectors.irq0;
     this.little = spec.cpu.endian === 'little';
     this.count  = 0;
 
@@ -535,7 +537,10 @@ export class Machine {
   // `lr = pc` and `pc = pc + off` read the way the spec's summaries describe.
   step(trace = null) {
     if (this.guardPending && this.fe.t >= this.guardAt) return this.guardTrap(trace);
-    if (this.ie && this.irq !== null && this.irq(this)) return this.trap(trace, this.vector);
+    if (this.ie && this.irq !== null) {
+      const n = this.irq(this);
+      if (n >= 0) return this.trap(trace, this.irq0 + 4 * n);
+    }
     const at = this.pc;
     const e = this.entry(at);
     if (!e) throw new Error(`no instruction at 0x${at.toString(16)} (first byte 0x${this.mem[at].toString(16)})`);
@@ -600,7 +605,7 @@ export class Machine {
   }
 
   // A brk with no bytes of its own, in place of the instruction at pc, to
-  // `vector': a guard trap's, or the interrupt line's.  The line's is taken
+  // `vector': a guard trap's, or an interrupt line's.  A line's is taken
   // at an instruction's boundary, as the guard's is, which may be a cycle or
   // so from where rtl/cpu.sv takes it.
   trap(trace, vector) {
