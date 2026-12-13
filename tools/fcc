@@ -202,7 +202,9 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
             $X/fructus-elf-ar rc $new $crt/$n.o
         done
         # The C half of the library: the odds and ends in libc.c, the heap, and
-        # the event queue, crt/include/fructus/events.h.
+        # the event queue, crt/include/fructus/events.h, with each of its
+        # drivers an object of its own: the getter a program calls is what
+        # links one, and its entry in the linker script's table of drivers.
         # Each is one object, but a section per function, and the link below
         # collects garbage, so a program still carries only what it calls.
         #
@@ -214,7 +216,7 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
         # classifies outcomes by matching `error:' in the output, so promoting
         # warnings to errors there would file working programs as compile
         # failures.
-        for c in libc malloc events; do
+        for c in libc malloc events events-uart events-line; do
             $CCC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/$c.c -o $crt/$c.o
             $X/fructus-elf-ar rc $new $crt/$c.o
         done

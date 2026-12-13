@@ -8,10 +8,13 @@
 ; other slot halts with interrupts off, the address after the fault in lr
 ; for a debugger to find.
 ;
-; THE INTERRUPT is crt/events.c's events_irq, which takes the UART's byte
-; into the event queue, fructus/events.h, and the display's line interrupt
-; when the program has it on.  It keeps what it uses, and ends in rti.  A
-; program that never turns an interrupt on never enters it.
+; THE INTERRUPT is crt/events.c's events_irq, which calls the interrupt
+; half of each driver the program has - fructus/events.h - and ends in rti.
+; THE events_irq HERE IS WEAK, AND ONLY RETURNS: a program that uses the
+; queue has events.c, whose events_irq is the one linked, and one that does
+; not has only this, and so none of the queue's code.  A weak definition
+; doesn't make the linker look in libc.a for a strong one, which is the
+; point: what brings events.c in is the program's own calls.
 ;
 ; IT IS IN libc.a, AND THE LINKER SCRIPT ASKS FOR IT: ld/fructus-writethru.ld
 ; says EXTERN(__vectors), and an archive member is linked only to define a
@@ -34,6 +37,10 @@ __vectors:
         .byte   0
 
         .text
+        .weak   events_irq
+events_irq:
+        rti
+
 __vectors_stop:
         cli
         halt

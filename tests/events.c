@@ -25,8 +25,6 @@
 #include <fructus/cycles.h>
 
 static uint8_t ring[512] __attribute__((aligned(2)));
-static uint8_t interrupt_stack[128] __attribute__((aligned(2)));
-extern volatile uint16_t __shadow_isp;
 
 /* --- 1. the ring against a model ---------------------------------------------- */
 
@@ -162,15 +160,16 @@ main (void)
   if ((r = check_ring (64)))      /* tiny: wraps and refusals all the time */
     return 30 + r;
 
-  __shadow_isp = (uint16_t) (uintptr_t) (interrupt_stack + sizeof interrupt_stack);
+  /* The getters are what link the two drivers, and events_start keeps the
+     ring given here and starts them: the UART's receive interrupt on.  */
+  if (events_uart_rx () != EVENT_RX || events_display_line () != EVENT_LINE)
+    return 42;
   events_init (ring, sizeof ring);
-
   DISPLAY_LINE_IRQ_WORD = DISPLAY_LINE_IRQ_ON;
   fructus_events.line[0] = walk[0];
   fructus_events.line[1] = walk[1];
   __uart_divisor = FRUCTUS_UART_DIV_230400;
-  __uart_status = FRUCTUS_UART_RX_INTERRUPT;
-  events_sei ();
+  events_start ();
 
   int nseen = 0, next = 2;
   unsigned rx_events = 0, rx_bytes = 0;

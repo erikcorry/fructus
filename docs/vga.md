@@ -1061,8 +1061,9 @@ interrupt line. Any write to 0x0486 clears the flag. So a handler reads the
 status, writes 0x0486 with bit 0 again, and decides in software what the
 line is for: `crt/include/fructus/events.h` makes events of the lines a
 program asks for. Every eighth line is 66 interrupts a frame - -32 to -8,
-0 to 472, 480 and 488 - and `events_irq` spends about 1% of the processor on
-them; one a line was 9%. It costs a 10-bit counter, its compare, and two
+0 to 472, 480 and 488 - and `events_irq` spends about 2% of the processor on
+them, calling the line's driver in C for each (1% when it was all assembly,
+for the two devices it knew); one a line was 9%. It costs a 10-bit counter, its compare, and two
 flops; `tests/line-irq-check.mjs` holds the RTL and `tools/gpu.js` to the
 same lines.
 

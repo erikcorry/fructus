@@ -25,12 +25,12 @@
    starts a new one.
 
    THE DISPLAY'S LINE INTERRUPT comes every eighth line (fructus/display.h),
-   and events_line_interrupt makes an EVENT_LINE, payload the line as an
-   int16_t, only for the lines in fructus_events.line[0] and [1], which must
-   be multiples of 8.  They are signed, so -32 is in the back porch, after
-   the sync, and 480 and 488 in the front porch.  To have more than two, the
-   program, given one line's event, writes the next it wants into that
-   word.  EVENT_NO_LINE matches nothing.  An interrupt held off for eight
+   and its driver, events_display_line below, makes an EVENT_LINE, payload
+   the line as an int16_t, only for the lines in fructus_events.line[0] and
+   [1], which must be multiples of 8.  They are signed, so -32 is in the
+   back porch, after the sync, and 480 and 488 in the front porch.  To have
+   more than two, the program, given one line's event, writes the next it
+   wants into that word.  EVENT_NO_LINE matches nothing.  An interrupt held off for eight
    lines - interrupts off for 6,400 cycles - misses that line's event.
 
    The ring must be below 0x8000: blit mode's loads above it read the
@@ -47,8 +47,11 @@ extern "C" {
 #define EVENT_NOP   0      /* nothing: padding */
 #define EVENT_RX    1      /* bytes from the UART, 1 - 255 of them */
 #define EVENT_LINE  2      /* the display reached a line: int16_t, 2 bytes */
-/* 3 - 0x7f are the system's to come; 0x80 - 0xff the program's own.  */
-#define EVENT_USER  0x80
+/* 3 - 7 are the system's to come; 8 - 15 the program's own.  Those sixteen
+   have handlers, events_on; a type above them may be appended and taken
+   with event_next, but events_run frees it unseen.  */
+#define EVENT_USER  8
+#define EVENT_TYPES 16
 
 #define EVENT_NO_LINE ((int16_t) 0x8000)
 
@@ -95,28 +98,82 @@ struct event *event_next (void);
 /* Free the event event_next gave, which must be the oldest.  */
 void event_done (struct event *e);
 
-/* THE HANDLERS.  The C library's vector table, crt/vectors.s, sends the
-   interrupt line to events_irq; the halves are for a program with a vector
-   table and handler of its own, which defines __vectors.  Each
-   loads its device's status through fructus/io.h's window, and does nothing
-   unless its interrupt is enabled and pending.
+/* THE EVENT LOOP.  A program registers a handler for each type it wants,
+   and then gives main over to events_run, which never returns:
 
-   events_line_interrupt: the line interrupt, cleared and kept on, and an
-   EVENT_LINE if the line is one of fructus_events.line.
+       static void bytes (struct event *e, void *context) { ... }
 
-   events_uart_interrupt: the byte received, if there is one, to event_rx.
+       int main (void)
+       {
+         events_on (events_uart_rx (), bytes, &state);
+         events_run ();
+       }
 
-   events_interrupt: both, for a shim that saves r0, r1, r5 and lr.
+   events_run starts the queue, as events_start does, and then takes each
+   event, calls its type's handler with it and the context given, and frees
+   it.  A handler may take as long as it likes - what comes meanwhile waits
+   in the ring - and may append events of its own.  An event with no
+   handler is freed unseen.  One handler a type: a second events_on for it
+   replaces the first.
 
-   events_irq: the same, but in assembly, with its own saves and rti, at
-   about half the cost - some 70 cycles, against 6,400 between line
-   interrupts: the handler a program that wants only these jumps to from its
-   brk vector.  */
-void events_line_interrupt (void);
-void events_uart_interrupt (void);
-void events_interrupt (void);
+   events_start is the same start without the loop, for a program that
+   takes its events itself, with event_next and event_done.  Interrupts
+   off, then: the ring, if the program has given none with events_init a
+   default of 1K; the interrupt stack, 128 bytes, into __shadow_isp; each
+   driver's start; and interrupts on.  */
+typedef void (*event_handler) (struct event *e, void *context);
+void events_on (uint8_t type, event_handler handler, void *context);
+void events_start (void);
+void events_run (void) __attribute__ ((noreturn));
+
+/* THE DRIVERS, AND THEIR GETTERS.  An event from a device has its type from
+   a function, not a constant, because calling it is what puts the driver
+   into the program: each is in a member of libc.a of its own, with the
+   driver's half of the interrupt and an entry in the linker's table of
+   drivers, and the linker takes a member only for a symbol something
+   wants.  So the drivers a program has are the getters it calls, and
+   there is nothing to configure.
+
+   events_uart_rx: EVENT_RX, the UART's bytes.  Its start turns the
+   receive interrupt on; the baud rate is the program's, __uart_divisor.
+
+   events_display_line: EVENT_LINE, the display's line interrupt, for the
+   lines in fructus_events.line.  The program turns the interrupt on,
+   DISPLAY_LINE_IRQ_WORD, and may keep it on only while it waits: it comes
+   every eighth line, some 2% of the processor.  */
+uint8_t events_uart_rx (void);
+uint8_t events_display_line (void);
+
+/* A DRIVER, for one more device: a file of its own in crt/ - fcc builds
+   each into libc.a - with a getter, and
+
+       EVENTS_DRIVER (name, interrupt, start);
+
+   interrupt: called on every interrupt, from the dispatcher, with
+   interrupts off; it looks at its device's status, through fructus/io.h's
+   window, and does nothing unless its interrupt is on and pending, and
+   otherwise puts an event with event_put or event_rx.  start: from
+   events_start, with interrupts off, to turn the device's interrupt on; 0
+   for none.  THE VECTOR: crt/vectors.s's brk slot jumps to events_irq,
+   which saves what C may change and calls each driver's interrupt in turn;
+   it is in events.c, which any driver brings in, and crt/vectors.s has a
+   weak events_irq that only returns for a program that has no queue.  A
+   program with a vector table of its own defines __vectors, and gets only
+   its own.  */
+struct events_driver
+{
+  void (*interrupt) (void);
+  void (*start) (void);
+};
+#define EVENTS_DRIVER(name, interrupt, start)                                 \
+  __attribute__ ((used, section (".events_drivers")))                         \
+  const struct events_driver name = { interrupt, start }
+
+/* events_irq: the handler crt/vectors.s jumps to, with its own saves and
+   rti.  events_dispatch: the drivers' halves alone, in C, for the handler
+   of a program with a vector table of its own.  */
 void events_irq (void);
-void events_post_line (int16_t line);
+void events_dispatch (void);
 
 static inline void
 events_cli (void)

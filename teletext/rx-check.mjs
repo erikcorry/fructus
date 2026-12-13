@@ -13,9 +13,8 @@
 //   - page A, taken into buffer 0;
 //   - page B, A with one byte of row 3 changed, into buffer 1;
 //   - a page of 10 bytes and one of 1001: both dropped;
-//   - page C, B with 0x9d at the end of row 24, into buffer 0 over the
-//     dropped pages' bytes, and the 0x9d stored as 0x1d;
-//   - and at the end nothing more to take.
+//   - and page C, B with 0x9d at the end of row 24, into buffer 0 over the
+//     dropped pages' bytes, and the 0x9d stored as 0x1d.
 //
 // Each page is checked by its buffer and the sum of its bytes.
 //
@@ -47,7 +46,6 @@ const expected = [
   `page 0 sum ${sum(a)}`,
   `page 1 sum ${sum(b)}`,
   `page 0 sum ${sum(c)}`,
-  'none',
   'lost 0',
 ];
 

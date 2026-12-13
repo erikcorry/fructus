@@ -260,7 +260,10 @@ so a program carries only what it calls.
 
 - `crt/libc.c`: strings, `ctype`, `strtol`, `qsort`, `printf`
 - `crt/malloc.c`: the heap
-- `crt/events.c`: the event queue, and the interrupt handler that fills it
+- `crt/events.c`: the event queue, the event loop, and the interrupt
+  handler, which calls each driver the program has
+- `crt/events-uart.c`, `crt/events-line.c`: the drivers, one member each, for
+  the UART's received bytes and the display's line interrupt
 - `crt/vectors.s`: the interrupt vector table, linked only by
   `ld/fructus-writethru.ld`, which asks for it: the interrupt line goes to
   the event queue's handler, and every fault halts
@@ -275,7 +278,7 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 | Header | The device | Its code |
 |---|---|---|
 | `uart.h` | the serial line: send, receive, baud rate | inline in the header; `putchar`, and so `printf`, is in `libc.a` |
-| `events.h` | an event queue for event-loop programs: UART bytes and display lines | `libc.a`, `crt/events.c`, with the interrupt handler |
+| `events.h` | the event queue and event loop, and the drivers that feed it: UART bytes and display lines | `libc.a`: `crt/events.c` and a member per driver |
 | `display.h` | the display's registers and frame buffers | inline |
 | `io.h` | loading the registers the hardware changes | inline |
 | `cycles.h` | the cycle counter | inline |
@@ -286,12 +289,44 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 
 So most of a driver is the header itself, compiled into the program, and
 only the console and the interrupt-driven event queue, with the vector table
-that leads to it, are code in the library.  A program on the board's
-script gets its interrupts as events and has no assembly of its own to
-write; one that wants a different table defines `__vectors` in its own, and
-then the library's is left out.  The registers' addresses aren't in the headers.  They are symbols
-the linker scripts in `ld/` define (`__uart_status = 0x0422;`), so a program
-gets them from whichever script it links with.
+that leads to it, are code in the library.  The registers' addresses aren't
+in the headers.  They are symbols the linker scripts in `ld/` define
+(`__uart_status = 0x0422;`), so a program gets them from whichever script it
+links with.
+
+#### Interrupts, as events
+
+A program on the board's script gets its interrupts as events, and has no
+assembly to write and nothing to configure.  It registers a handler for each
+event type in `main` and ends with the event loop, which doesn't return:
+
+```c
+#include <fructus/events.h>
+
+static void bytes (struct event *e, void *context)
+{
+  /* e->length bytes from the UART at e->data */
+}
+
+int main (void)
+{
+  events_on (events_uart_rx (), bytes, &state);
+  events_run ();
+}
+```
+
+The event type comes from a function, not a constant, because calling it is
+what links the driver.  Each driver is a member of `libc.a` of its own,
+with its half of the interrupt and an entry in a table the linker script
+collects, and the linker takes a member only for a symbol the program uses.
+So the program gets the drivers whose getters it calls and no others; the
+interrupt handler, `events_irq`, walks the table; and the vector table's
+interrupt slot leads to it only if the program uses the queue at all -
+otherwise to a weak `events_irq` that just returns.  `teletext/main.cc` is
+written this way.  A program that takes its events itself, as the terminal
+does while it draws, calls the getters and `events_start()` and then
+`event_next()`.  One that wants a different vector table defines `__vectors`
+in its own, and the library's is left out.
 
 In a checkout, `fcc` rebuilds `libc.a` (in `build/crt`) whenever a source is
 newer than it.  The Debian package has it prebuilt in

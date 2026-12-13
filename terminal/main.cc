@@ -54,10 +54,10 @@
 // 1.58 and 3.05 at that rate (tools/fcc-run.mjs's model, 1,440 bytes).
 //
 // THE SERIAL LINE FILLS THE EVENT QUEUE, crt/include/fructus/events.h: the
-// UART's receive interrupt enters events_irq (crt/vectors.s), which puts each
-// byte into an EVENT_RX, and drain() empties the queue into the screen: at
-// the start of each pass, before each row the normal terminal draws, and all
-// through the waits for the vertical syncs.  The line runs at 230400 baud.
+// UART's receive interrupt enters events_irq (crt/vectors.s), whose driver
+// puts each byte into an EVENT_RX, and drain() empties the queue into the
+// screen: at the start of each pass, before each row the normal terminal
+// draws, and all through the waits for the vertical syncs.  The line runs at 230400 baud.
 // The UART holds one byte, and the next comes 1,090 cycles later; a row is some 30,000 cycles, or 38,000 right
 // to left through bidi.cc, and the bytes that come meanwhile coalesce into
 // one event, so the ring holds what comes during a row and a drain with
@@ -110,11 +110,6 @@ static_assert(BLACK_AT + COLUMNS <= 0xf000, "the arrays run into the line tables
 #define BLACK ((uint8_t *) BLACK_AT)
 
 uint16_t address(const uint8_t *p) { return (uint16_t) (uintptr_t) p; }
-
-// The event queue's ring, and the interrupt's stack.
-constexpr uint16_t RING = 1024;
-__attribute__((aligned(2))) uint8_t ring[RING];
-__attribute__((aligned(2))) uint8_t interrupt_stack[128];
 
 // The mode last written.  A store sees a mode write from the third
 // instruction after it, as a load does (fructus/io.h), hence the nops; the
@@ -283,8 +278,6 @@ void wait_sync() {
 
 }  // namespace
 
-extern "C" volatile uint16_t __shadow_isp;
-
 void terminal::send(const char *s) {
   while (*s) fructus_uart_putc(*s++);
 }
@@ -318,15 +311,17 @@ int main() {
   dirty = 0;
   moved = false;
 
-  __shadow_isp = address(interrupt_stack + sizeof interrupt_stack);
-  events_init(ring, RING);
+  // The two getters are what link the UART's and the line's drivers; drain()
+  // takes the events itself, so events_start rather than events_run: the
+  // default ring, 1K, and the receive interrupt on.
+  events_uart_rx();
+  events_display_line();
   __uart_divisor = FRUCTUS_UART_DIV_230400;
-  __uart_status = FRUCTUS_UART_RX_INTERRUPT;
 #ifdef TERMINAL_DENSE
   fructus_events.line[0] = FLIP_LINE;
   DISPLAY_LINE_IRQ_WORD = DISPLAY_LINE_IRQ_ON;
 #endif
-  __asm__ volatile("sei" ::: "memory");
+  events_start();
 
 #ifdef TERMINAL_DENSE
   // PAGE FLIPPING.  One buffer is shown and the other, h, drawn, and they

@@ -7,10 +7,19 @@
    Nothing here needs a lock beyond interrupts off.  A handler runs to the
    end without being interrupted, and the program changes head and open, and
    reads them, only between cli and sei; it frees an event by storing tail,
-   which no handler stores.  */
+   which no handler stores.
+
+   THE DEVICES ARE NOT HERE.  Each is a file of its own, events-uart.c and
+   events-line.c, and so a member of libc.a of its own, which the linker
+   takes only for a program that calls its getter; each puts an entry in
+   the .events_drivers section, and the linker script gathers the entries
+   of the members it took between __events_drivers and
+   __events_drivers_end.  The table the dispatcher below walks is therefore
+   the program's drivers and no others, and nothing configures it.  */
 #include <fructus/events.h>
-#include <fructus/display.h>
-#include <fructus/uart.h>
+
+extern volatile uint16_t __shadow_isp;
+extern const struct events_driver __events_drivers[], __events_drivers_end[];
 
 struct fructus_events fructus_events = {
   .open = EVENTS_NONE,
@@ -159,99 +168,99 @@ event_done (struct event *e)
   E.tail = t == E.size ? 0 : t;
 }
 
-/* An EVENT_LINE for `line', if it is asked for: events_irq's slow path.  */
-void
-events_post_line (int16_t line)
-{
-  int16_t *p = event_put (EVENT_LINE, 2);
-  if (p)
-    *p = line;
-}
+/* ---- the event loop ------------------------------------------------------ */
 
-/* A plain load of 0x0486 is the word last written there, so it says
-   whether the program has the interrupt on; status bit 14 alone may be set
-   with it off, since every line sets it.  */
-void
-events_line_interrupt (void)
+static struct
 {
-  uint16_t on = DISPLAY_LINE_IRQ_WORD;
-  if (!(on & DISPLAY_LINE_IRQ_ON))
-    return;
-  uint16_t s = DISPLAY_STATUS;
-  if (!(s & DISPLAY_LINE_IRQ))
-    return;
-  DISPLAY_LINE_IRQ_WORD = on;
-  int16_t line = DISPLAY_LINE (s);
-  if (line == E.line[0] || line == E.line[1])
-    events_post_line (line);
-}
-
-/* Likewise a plain load of the UART's status is its enables as written.  */
-void
-events_uart_interrupt (void)
-{
-  if (!(__uart_status & FRUCTUS_UART_RX_INTERRUPT))
-    return;
-  if (!fructus_uart_ready ())
-    return;
-  event_rx ((uint8_t) fructus_io_load (&__console));
-}
+  event_handler handler;
+  void *context;
+} handlers[EVENT_TYPES];
 
 void
-events_interrupt (void)
+events_on (uint8_t type, event_handler handler, void *context)
 {
-  events_line_interrupt ();
-  events_uart_interrupt ();
+  if (type < EVENT_TYPES)
+    {
+      handlers[type].handler = handler;
+      handlers[type].context = context;
+    }
 }
 
-/* EVENTS_IRQ, THE WHOLE HANDLER, for a vector to jump to: events_interrupt,
-   but in some 70 cycles where that is some 125.  One window of fructus/io.h's reads both status
-   words, and a line no one asked for and no byte received return from
-   here; the rest go to the C above.  It keeps r0, r1, r2 and r5 and, round
-   a call, lr: the C keeps r2 - r4, taking at most one argument.
+/* What a program gets that brings no ring and no stack of its own: the
+   sizes the terminal and teletext use.  The ring holds what comes while
+   the program is busy - a row drawn, a page - and the stack is the
+   interrupt's: the dispatcher's saves and the deepest driver's C.  Both
+   below 0x8000, as .bss is.  */
+static uint8_t default_ring[1024] __attribute__ ((aligned (2)));
+static uint8_t interrupt_stack[128] __attribute__ ((aligned (2)));
 
-   The mode's late bit: on, and two instructions before a load sees it.
-   The display's status is 0x0484 and the UART's 0x0422, -94 from 0x0480;
-   a load of the UART's in a build without it reads the word last written,
-   which never says a byte was received.  The UART's status has its
-   enables in bits 4 and 5, so bit 4 and bit 1 both set is a byte for the
-   handler.  The line interrupt's word, 0x0486, a plain load reads as last
-   written.  */
+void
+events_start (void)
+{
+  events_cli ();
+  if (!E.ring)
+    events_init (default_ring, sizeof default_ring);
+  __shadow_isp = (uint16_t) (uintptr_t) (interrupt_stack + sizeof interrupt_stack);
+  for (const struct events_driver *d = __events_drivers; d < __events_drivers_end; d++)
+    if (d->start)
+      d->start ();
+  events_sei ();
+}
+
+/* IT SPINS WHEN THERE IS NOTHING TO DO, rather than halting.  `sei; halt'
+   would wait for an interrupt, but one that came between finding the queue
+   empty and the halt would leave its event there until the next.  */
+void
+events_run (void)
+{
+  events_start ();
+  for (;;)
+    {
+      struct event *e = event_next ();
+      if (!e)
+        continue;
+      if (e->type < EVENT_TYPES && handlers[e->type].handler)
+        handlers[e->type].handler (e, handlers[e->type].context);
+      event_done (e);
+    }
+}
+
+/* ---- the interrupt ------------------------------------------------------- */
+
+/* Every driver's half, in the table's order; each looks at its own device
+   and does nothing unless its interrupt is on and pending.  For a program
+   with a vector table of its own, whose handler calls this; events_irq
+   below is the same in assembly.  */
+void
+events_dispatch (void)
+{
+  for (const struct events_driver *d = __events_drivers; d < __events_drivers_end; d++)
+    d->interrupt ();
+}
+
+/* EVENTS_IRQ, what crt/vectors.s's brk slot jumps to: events_dispatch, in
+   assembly, which saves its call and its loop.  It keeps what a void (void)
+   C function may change - r0, r1, r5 and lr - and r2, which it walks the
+   table with: the drivers' C keeps r2 for it, as nothing is passed in it.
+   crt/vectors.s defines a weak events_irq that only returns, for a program
+   without this file: so the vector leads here exactly when the program
+   uses the queue.  */
 __asm__ (
 "        .section .text.events_irq,\"ax\"\n"
 "        .globl  events_irq\n"
 "events_irq:\n"
 "        push    r0, r1, r2\n"
 "        push    r5\n"
-"        mov     r1, #0x480\n"
-"        ld      r2, [r1]\n"             /* the mode */
-"        or      r0, r2, #8\n"
-"        st      r0, [r1]\n"             /* the late bit on */
-"        nop\n"
-"        nop\n"
-"        ld      r0, [r1, #4]\n"         /* the display's status */
-"        ld      r5, [r1, #-94]\n"       /* the UART's */
-"        st      r2, [r1]\n"             /* the mode back */
-"        brclr   r0, #0x4000, 2f\n"      /* no line begun */
-"        ld      r2, [r1, #6]\n"
-"        brclr   r2, #1, 2f\n"           /* the line interrupt off */
-"        st      r2, [r1, #6]\n"         /* its flag cleared */
-"        shl     r0, r0, #6\n"
-"        asr     r0, r0, #6\n"           /* the line, signed */
-"        mov     r2, #fructus_events\n"
-"        ld      r1, [r2, #12]\n"
-"        br      eq, r0, r1, 1f\n"
-"        ld      r1, [r2, #14]\n"
-"        br      ne, r0, r1, 2f\n"
-"1:      push    lr, r5\n"              /* r5 the C's to change */
-"        call    events_post_line\n"
-"        pop     r5, lr\n"
-"2:      brclr   r5, #2, 3f\n"           /* no byte received */
-"        brclr   r5, #0x10, 3f\n"        /* or not ours */
 "        push    lr\n"
-"        call    events_uart_interrupt\n"
-"        pop     lr\n"
-"3:      pop     r5\n"
+"        mov     r2, #__events_drivers\n"
+"1:      mov     r1, #__events_drivers_end\n"
+"        br      eq, r2, r1, 2f\n"
+"        ld      r5, [r2]\n"
+"        add     r2, r2, #4\n"
+"        call    r5\n"
+"        jmp     1b\n"
+"2:      pop     lr\n"
+"        pop     r5\n"
 "        pop     r2, r1, r0\n"
 "        rti\n"
 "        .text\n");

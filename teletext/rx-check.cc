@@ -2,15 +2,16 @@
 // queue; teletext/rx-check.mjs runs it.
 //
 // tools/fcc-run.mjs --paced sends the bytes at 115200 baud and raises the
-// interrupt line for each.  For each of the first three pages take_page
-// gives, and for one call more at the end, it prints
+// interrupt line for each.  The EVENT_RX handler gives them to receive(),
+// and for each of the first three pages it gives prints
 //
 //     page N sum S
 //
-// N the page's index, S the sum of its 1000 bytes; "none" when there is no
-// page to take.  Then "lost N", the bytes the event queue had no room for.
+// N the page's index, S the sum of its 1000 bytes; then "lost N", the bytes
+// the event queue had no room for, and the end.
 #include "rx.h"
 
+#include <stdlib.h>
 #include <fructus/events.h>
 #include <fructus/uart.h>
 
@@ -27,11 +28,10 @@ static void number(unsigned v) {
   while (n) fructus_uart_putc(digits[--n]);
 }
 
-static void report(const Page *p) {
-  if (!p) {
-    put("none\n");
-    return;
-  }
+static void bytes(struct event *e, void *context) {
+  int &pages_seen = *static_cast<int *>(context);
+  const Page *p = receive(e->data, e->length);
+  if (!p) return;
   put("page ");
   number(p - pages);
   uint16_t sum = 0;
@@ -40,18 +40,15 @@ static void report(const Page *p) {
   put(" sum ");
   number(sum);
   put("\n");
-}
-
-int main() {
-  rx_start();
-  for (int n = 0; n < 3;)
-    if (const Page *p = take_page()) {
-      report(p);
-      n++;
-    }
-  report(take_page());
+  if (++pages_seen < 3) return;
   put("lost ");
   number(fructus_events.lost);
   put("\n");
-  return 0;
+  exit(0);
+}
+
+int main() {
+  static int pages_seen;
+  events_on(events_uart_rx(), bytes, &pages_seen);
+  events_run();
 }
