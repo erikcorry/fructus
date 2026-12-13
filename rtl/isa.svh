@@ -35,6 +35,9 @@
 `define FRUCTUS_IO_SHADOW_LR  16'h0412
 `define FRUCTUS_IO_SHADOW_ISP 16'h0414
 
+// [cpu.io]: the irq pin's enable, bit 0.
+`define FRUCTUS_IO_IRQ_PIN 16'h0418
+
 // [cpu.io]: the cycle counter, two read-only words, low first.
 `define FRUCTUS_IO_CYCLES 16'h0424
 

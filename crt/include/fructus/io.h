@@ -36,6 +36,12 @@ extern "C" {
 
 #define FRUCTUS_IO_LATE  8    /* the mode's late bit */
 
+/* THE IRQ PIN'S ENABLE, [cpu.io] irq_pin: bit 0 lets the board's irq pin
+   interrupt, at its own vector, [cpu.irq] pin.  Off at reset, as every
+   interrupt's enable is; a plain load reads back what was written.  */
+extern volatile uint16_t __irq_pin_enable;
+#define FRUCTUS_IRQ_PIN_ON 1
+
 /* The word at p, an even address in the I/O page, as the hardware has it.  */
 static inline uint16_t
 fructus_io_load (const volatile void *p)

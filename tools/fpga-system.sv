@@ -225,6 +225,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // after the flop, ie and rx_full were most seeds' critical path.
     logic irq_q, irq_s;
     logic [2:0] irq_n;
+    logic pin_ie;                        // [cpu.io] irq_pin bit 0: below
     wire line_irq;                       // the display's: below
     wire uart_rx_irq, uart_tx_irq, usb_irq;
 `ifndef FRUCTUS_UART
@@ -241,7 +242,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
         lines[`FRUCTUS_IRQ_LINE]    = line_irq;
         lines[`FRUCTUS_IRQ_UART_TX] = uart_tx_irq;
         lines[`FRUCTUS_IRQ_USB]     = usb_irq;
-        lines[`FRUCTUS_IRQ_PIN]     = irq_q;
+        lines[`FRUCTUS_IRQ_PIN]     = irq_q & pin_ie;
         first = 3'd0;
         for (int n = 7; n >= 0; n--) if (lines[n]) first = n[2:0];
     end
@@ -324,6 +325,13 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                 .halted(halted), .trapped(trapped), .result(),
                 .retire(), .retire_pc());
 
+    // --- the irq pin's enable, [cpu.io] irq_pin: off at reset, as every
+    // interrupt's is, so a board whose pin floats high interrupts only a
+    // program that asks.  Written through, so a load reads it back.
+    always_ff @(posedge clk)
+        if (rst) pin_ie <= 1'b0;
+        else if (we_w && mask_w[0] && addr_w[15:1] == (`FRUCTUS_IO_IRQ_PIN >> 1)) pin_ie <= wword_w[0];
+
     // --- the registers, a cycle after the processor's write ----------------------
     // `to_a_w`: the processor's buffer, the one not to be shown, is A - with
     // the write, and a cycle later still for blit mode's late reads.
@@ -348,9 +356,14 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // ignored, like every pointer's.
     logic [14:0] font = 15'h6000;
     // The line interrupt's enable and pending flag: below, with the display.
+    // The enable is off at reset as well as at configuration, so that a
+    // program started by another's reset doesn't inherit it.
     logic line_ie = 1'b0, line_ip = 1'b0;
     // 0x0480 - 0x04ff, the GPU's half of the page and its top guard.
     wire rw = we_w && mask_w[0] && addr_w[15:7] == 9'h009;
+    always_ff @(posedge clk)
+        if (rst) line_ie <= 1'b0;
+        else if (rw && addr_w[7:0] == 8'h86) line_ie <= wword_w[0];
     // 0x90 - 0x9e: timing - a block per length, since iverilog refuses a
     // variable index into a packed array on the left.
     for (genvar i = 0; i < 4; i++) begin : g_len
@@ -372,7 +385,6 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             late_m <= wword_w[3] || wword_w[1:0] == 2'd2;
         end
         if (addr_w[7:0] == 8'h82) font <= wword_w[14:0];
-        if (addr_w[7:0] == 8'h86) line_ie <= wword_w[0];
         if (addr_w[7:0] == 8'ha0) pal_i  <= wword_w[5:0];
         if (addr_w[7:0] == 8'ha4) pat_i  <= wword_w[9:0];
         if (addr_w[7:0] == 8'ha8) attr_i <= wword_w[5:0];

@@ -59,6 +59,7 @@ __console    = 0x0420;    /* the UART's data, crt/include/fructus/uart.h */
 __uart_status  = 0x0422;
 __cycles     = 0x0424;
 __uart_divisor = 0x0428;
+__irq_pin_enable = 0x0418; /* bit 0: the irq pin may interrupt, crt/include/fructus/io.h */
 __usb_data     = 0x0430;   /* the USB port's, crt/include/fructus/usb.h */
 __usb_status   = 0x0432;
 __usb_ctrl     = 0x0434;

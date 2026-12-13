@@ -170,6 +170,8 @@ loop:   ld   r4, [r1]
         mov  r0, #0x5e5e
         st   r0, [r4, #42]         ; brk came back to the next instruction
         mov  r0, #1
+        mov  r5, #0x${spec.cpu.io.irq_pin.toString(16)}
+        st   r0, [r5, #0]          ; the irq pin may interrupt
         st   r0, [r4, #44]         ; the test bench raises irq when it sees this
         sei
 irqw:   ld   r0, [r4, #40]         ; until the handler has run twice

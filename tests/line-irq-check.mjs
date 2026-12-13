@@ -165,6 +165,15 @@ if (!have('iverilog') || !existsSync(CELLS)) {
         repeat (2) begin #1 clk = 1; #1 clk = 0; end
         $display("END %0d %0d %0d", dut.halted, dut.trapped, cyc);
         for (k = 0; k < ${N}; k = k + 1) $display("R %0d %h", k, dut.ram_lo.mem[${RESULT >> 1} + k]);
+        // A reset turns the line interrupt and the irq pin off, whatever
+        // the program before it left on.
+        force dut.line_ie = 1'b1; force dut.pin_ie = 1'b1;
+        #1 clk = 1; #1 clk = 0;
+        release dut.line_ie; release dut.pin_ie;
+        $display("ON %0d %0d", dut.line_ie, dut.pin_ie);
+        din = 1;
+        repeat (4) begin #1 clk = 1; #1 clk = 0; end
+        $display("RESET %0d %0d", dut.line_ie, dut.pin_ie);
         $finish;
     end
 endmodule
@@ -181,6 +190,8 @@ endmodule
   const R = new Map([...out.matchAll(/^R (\d+) ([0-9a-fx]+)$/gm)].map((m) => [+m[1], parseInt(m[2], 16)]));
   const end = /^END (\d) (\d) (\d+)$/m.exec(out);
   judge('tools/fpga-system.sv', (a) => R.get((a - RESULT) >> 1), end && end[1] === '1' && end[2] === '0');
+  check('tools/fpga-system.sv: a reset turns the line interrupt and the irq pin off',
+        /^ON 1 1$/m.test(out) && /^RESET 0 0$/m.test(out), out.split('\n').filter((l) => /^(ON|RESET)/.test(l)).join(', '));
 }
 
 if (bad) { console.log(`FAIL  tests/line-irq-check.mjs: ${bad} wrong`); process.exit(1); }

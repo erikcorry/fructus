@@ -89,6 +89,9 @@ if (spiWords.some((a) => typeof a !== 'number' || a & 1 || shadowWords.includes(
                          || uartWords.includes(a) || usbWords.includes(a))
     || io.spi_data !== (io.usb_data | 8) || io.spi_ctrl !== io.spi_data + 2)
   fail('[cpu.io]: spi_data must be usb_data with bit 3 set, and spi_ctrl the word after it');
+if (typeof io.irq_pin !== 'number' || io.irq_pin & 1 || io.irq_pin < io.page + 0x10 || io.irq_pin >= io.page + 0x80
+    || [...shadowWords, ...uartWords, ...usbWords, ...spiWords].includes(io.irq_pin) || (io.irq_pin & ~3) === io.cycles)
+  fail('[cpu.io]: irq_pin must be an even word of its own in the processor\'s half');
 const ioGuard = spec.cpu.vectors.io_guard;
 if (typeof ioGuard !== 'number') fail('[cpu.vectors] has no io_guard');
 // The interrupt lines' vectors: rtl/cpu.sv adds four times the line's number
@@ -163,6 +166,9 @@ ${irqs.map(([k, n]) => `\`define FRUCTUS_IRQ_${k.toUpperCase()} ${n}`).join('\n'
 \`define FRUCTUS_IO_SHADOW_SP  16'h${hex(io.shadow_sp, 4)}
 \`define FRUCTUS_IO_SHADOW_LR  16'h${hex(io.shadow_lr, 4)}
 \`define FRUCTUS_IO_SHADOW_ISP 16'h${hex(io.shadow_isp, 4)}
+
+// [cpu.io]: the irq pin's enable, bit 0.
+\`define FRUCTUS_IO_IRQ_PIN 16'h${hex(io.irq_pin, 4)}
 
 // [cpu.io]: the cycle counter, two read-only words, low first.
 \`define FRUCTUS_IO_CYCLES 16'h${hex(io.cycles, 4)}

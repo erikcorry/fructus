@@ -10,14 +10,16 @@
 ; interrupts off, the address after the fault in lr for a debugger to find.
 ;
 ; THE HANDLERS HERE ARE WEAK, AND HALT TOO.  A line is high only once its
-; device's interrupt is enabled, and the driver that enables it - a member
+; device's interrupt is enabled - every enable is off at reset, the irq
+; pin's too - and the driver that enables it - a member
 ; of libc.a, fructus/events.h - defines the line's handler, which the linker
 ; then takes instead.  A weak definition doesn't make the linker look in
 ; libc.a for a strong one, which is the point: what brings a driver in is
 ; the program's call to its getter, events_uart_rx() say, and a program that
 ; calls none has none of the drivers' code, or the queue's.  One that turns
 ; on an interrupt without its driver stops here, rather than taking it
-; forever.
+; forever: the lines are levels, so an rti that served nothing would only
+; be entered again.
 ;
 ; IT IS IN libc.a, AND THE LINKER SCRIPT ASKS FOR IT: ld/fructus-writethru.ld
 ; says EXTERN(__vectors), and an archive member is linked only to define a

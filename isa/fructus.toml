@@ -449,13 +449,15 @@ io_guard     = 0xffcc
 # enters at [cpu.vectors] irq0 + 4 times its number.  When several are high
 # the lowest number goes first, so the UART's received byte, which the next
 # one overwrites, is 0.  A bare processor, tools/fpga-top.sv, has only the
-# pin, as line 0.
+# pin, as line 0, with no enable.  In the system EVERY LINE HAS AN ENABLE,
+# OFF AT RESET - the pin's is [cpu.io] irq_pin - so hardware a program doesn't
+# use never interrupts it.
 [cpu.irq]
 uart_rx = 0      # a byte waits at console: rtl/uart.sv, status bit 4 enables
 line    = 1      # the display's line interrupt: docs/vga.md, 0x0486 bit 0
 uart_tx = 2      # the UART's transmitter idle: status bit 5 enables
 usb     = 3      # the USB port, any of its five: rtl/usb.sv, usb_ctrl
-pin     = 4      # the board's irq pin
+pin     = 4      # the board's irq pin, while [cpu.io] irq_pin bit 0 is set
 
 
 # =============================================================================
@@ -574,6 +576,8 @@ gpu         = 0x0480   # 0x0480 - 0x04ef
 shadow_sp   = 0x0410
 shadow_lr   = 0x0412
 shadow_isp  = 0x0414
+irq_pin     = 0x0418   # bit 0: the board's irq pin may interrupt, [cpu.irq] pin;
+                       # off at reset, as every interrupt's enable is
 console     = 0x0420   # a byte stored here is printed by tools/fcc-run.mjs, and
                        # sent by the UART; a load takes the byte received
 uart_status = 0x0422   # the UART's, above
