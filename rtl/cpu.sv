@@ -1568,11 +1568,11 @@ module cpu (
     // single-cycle instructions can run before its trap.  Making it exact would cost the adder's carry in front of gq or a
     // squash, for a diagnostic.  tools/sim.js keeps the same time.  A hit
     // that coincides with an interrupt's take makes that brk the guard's -
-    // through gent below - so a hit is never lost; the interrupt, still
+    // through vlo below - so a hit is never lost; the interrupt, still
     // pending, comes after.
     wire         gmar = mar[15:8] == `FRUCTUS_IO_PAGE && (mar[7:4] == 4'h0 || mar[7:4] == 4'hf);
-    logic        mldq, gent, ient;
-    logic [2:0]  inum;
+    logic        mldq, vent;
+    logic [7:0]  vlo;
     wire         ghit = gmar & (mldq | (weq & aphase));
 `ifdef FRUCTUS_BLIT
     // A late routine's capture takes its byte from mem_late, whose lane is the
@@ -1682,20 +1682,21 @@ module cpu (
                       : (uLQ == 3'd3) ? shadow_lr : shadow_isp;
     assign urj    = uRJ != 2'd0;
     localparam [15:0] GVECTOR = `FRUCTUS_VECTOR_IO_GUARD;
-    // Only the low byte differs: tools/gen-isa.js checks that irq0 - irq7
-    // share brk's page.
-    wire [7:0]  ivlo = IVECTOR[7:0] + {3'd0, inum, 2'd0};
-    assign rjaddr = (urj & uRJ[0]) ? {VECTOR[15:8], gent ? GVECTOR[7:0] : ient ? ivlo : VECTOR[7:0]}
+    // Only the low byte differs: tools/gen-isa.js checks that io_guard and
+    // irq0 - irq7 share brk's page.  A take - a guard's, or else line
+    // irqn's - latches its slot's low byte in vlo, and vent says the brk
+    // routine running is a take's, until it jumps; so the jump chooses
+    // between a flop and brk's constant, as when there was only the guard.
+    // (Choosing among the three there put the whole processor a level
+    // deeper in abc's mapping: 29.52 MHz median against 30.63.)
+    assign rjaddr = (urj & uRJ[0]) ? {VECTOR[15:8], vent ? vlo : VECTOR[7:0]}
                                    : aq;   // aq: rti's, or a register jump's
-    // The guard trap: gq from the faulting access until its brk is taken;
-    // gent through that brk's routine, which jumps to GVECTOR.  An
-    // interrupt's take, when no guard's: ient, and inum the line it took.
+    // The guard trap: gq from the faulting access until its brk is taken.
     always_ff @(posedge clk) begin
         mldq <= ~rst & ((mstart & ldnow) | (aphase & ~mst));
         gq   <= ~rst & ~take & (gq | ghit);
-        gent <= ~rst & (take ? gq | ghit : gent & ~(urj & uRJ[0]));
-        ient <= ~rst & (take ? ~(gq | ghit) : ient & ~(urj & uRJ[0]));
-        if (take) inum <= irqn;
+        vent <= ~rst & (take | vent & ~(urj & uRJ[0]));
+        if (take) vlo <= (gq | ghit) ? GVECTOR[7:0] : IVECTOR[7:0] + {3'd0, irqn, 2'd0};
     end
     assign wake   = halted & ie & irq;
     always_ff @(posedge clk) begin
