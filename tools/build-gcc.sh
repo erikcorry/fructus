@@ -29,9 +29,10 @@ BU=$root/build/binutils
 [ -f vendor/gcc/gcc/config/fructus/fructus.cc ] || {
     echo "vendor/gcc has no fructus port: check out its fructus branch"; exit 1; }
 
-# ar, ranlib and nm are not in build-binutils.sh's list; libgcc needs them.
-make -C $BU MAKEINFO=true configure-binutils >/dev/null
-make -C $BU/binutils -j"$(nproc)" MAKEINFO=true ar ranlib nm-new >/dev/null
+# libgcc needs ar, ranlib and nm, which build-binutils.sh builds; this only
+# catches a build tree from before it did.
+[ -x $BU/binutils/ar ] && [ -x $BU/binutils/nm-new ] || {
+    echo "binutils has no ar or nm: rerun sh tools/build-binutils.sh"; exit 1; }
 
 mkdir -p build/cross-bin
 for t in as:gas/as-new ld:ld/ld-new ar:binutils/ar ranlib:binutils/ranlib \

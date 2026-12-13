@@ -25,9 +25,10 @@
 #
 # The flags: gdb and the simulator roughly triple the build and nothing here
 # needs them.  MAKEINFO=true stands in for a makeinfo that is usually absent.
-# objdump, readelf and objcopy are named directly rather than building
-# all-binutils, because ar, windres and dlltool want bison and flex to
-# regenerate parsers that modern binutils no longer ships.
+# The binutils programs are named directly rather than building all-binutils,
+# because windres and dlltool want bison and flex to regenerate parsers that
+# modern binutils no longer ships.  ar wants bison too (arparse.y), which
+# `just install-deps' installs; libgcc cannot be archived without it.
 # =============================================================================
 set -e
 cd "$(dirname "$0")/.."
@@ -49,12 +50,12 @@ cd build/binutils
 
 make -j"$(nproc)" MAKEINFO=true all-gas all-opcodes all-ld
 make MAKEINFO=true configure-binutils
-make -C binutils -j"$(nproc)" MAKEINFO=true objdump readelf objcopy
+make -C binutils -j"$(nproc)" MAKEINFO=true objdump readelf objcopy ar ranlib nm-new
 
 echo
 echo "built:  build/binutils/gas/as-new"
 echo "        build/binutils/ld/ld-new"
-echo "        build/binutils/binutils/{objdump,readelf,objcopy}"
+echo "        build/binutils/binutils/{objdump,readelf,objcopy,ar,ranlib,nm-new}"
 
 # --- and install, so the copy on the PATH is never a version behind ----------
 # The layout mirrors what binutils' own `make install' leaves: the programs
@@ -71,9 +72,12 @@ else
     cp -f "$root/build/binutils/binutils/objdump"    "$tools/bin/fructus-elf-objdump"
     cp -f "$root/build/binutils/binutils/readelf"    "$tools/bin/fructus-elf-readelf"
     cp -f "$root/build/binutils/binutils/objcopy"    "$tools/bin/fructus-elf-objcopy"
+    cp -f "$root/build/binutils/binutils/ar"         "$tools/bin/fructus-elf-ar"
+    cp -f "$root/build/binutils/binutils/ranlib"     "$tools/bin/fructus-elf-ranlib"
+    cp -f "$root/build/binutils/binutils/nm-new"     "$tools/bin/fructus-elf-nm"
     ln -f "$tools/bin/fructus-elf-as" "$tools/fructus-elf/bin/as"
     echo
     echo "installed into $tools:"
-    echo "        bin/fructus-elf-{as,ld,objdump,readelf,objcopy}"
+    echo "        bin/fructus-elf-{as,ld,objdump,readelf,objcopy,ar,ranlib,nm}"
     echo "        fructus-elf/bin/as"
 fi
