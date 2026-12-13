@@ -191,10 +191,10 @@ isa/abi.s             the calling convention, as a file that assembles
 isa/mos6502.toml      the NMOS 6502 opcode table, for comparison - not part of Fructus
 tools/                the toolchain, all driven by the TOML
 rtl/                  hardware, generated from the spec - see below
-crt/                  crt0, the C library and malloc, in C
+crt/                  crt0, the C library, malloc and the drivers, in C
 libc/                 the libc routines written by hand in assembly
 libgcc/               gcc's support routines, in assembly
-ld/                   linker scripts: the simulator's, and a 16K ROM
+ld/                   linker scripts: the simulator's, the board's for WRITETHRU, a 16K ROM
 examples/             C programs to run on the simulator, with the display
 rom/                  a minimal ROM image, built by `just rom`
 docs/                 the generated opcode maps and instruction set reference
@@ -246,6 +246,53 @@ the case against.
 - r5: caller save, used for large immediates
 - r6: sp, stack pointer
 - r7: lr, return address
+
+### The C library and the drivers in it
+
+There is one library, `libc.a`, and it holds the hardware drivers as well as
+the C library.  That's unusual, but there is no operating system to put them
+in, so the program drives the machine itself.  `fcc` links the library into
+every program and adds its headers to every compile: nothing to `-l` or `-I`.
+Each function is in a section of its own and the link drops the unused ones,
+so a program carries only what it calls.
+
+`libc.a` is built from:
+
+- `crt/libc.c`: strings, `ctype`, `strtol`, `qsort`, `printf`
+- `crt/malloc.c`: the heap
+- `crt/events.c`: the event queue, and the interrupt handler that fills it
+- `crt/new.cc`: `operator new` and `delete`
+- `libc/*.s`: `memcpy`, `memset`, `setjmp` and the rest in assembly
+
+`crt/crt0.s` is the startup code, linked separately.
+
+The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
+`string.h`, ...) and the machine's own, in `crt/include/fructus/`:
+
+| Header | The device | Its code |
+|---|---|---|
+| `uart.h` | the serial line: send, receive, baud rate | inline in the header; `putchar`, and so `printf`, is in `libc.a` |
+| `events.h` | an event queue for event-loop programs: UART bytes and display lines | `libc.a`, `crt/events.c`, with the interrupt handler |
+| `display.h` | the display's registers and frame buffers | inline |
+| `io.h` | loading the registers the hardware changes | inline |
+| `cycles.h` | the cycle counter | inline |
+| `spi.h` | the SPI port and the flash on it | inline |
+| `usb.h` | the low-speed USB host port | inline |
+| `audio.h` | the sound engine: three voices | inline |
+| `chooser.h` | the flash's directory of bootable images | declarations only |
+
+So most of a driver is the header itself, compiled into the program, and
+only the console and the interrupt-driven event queue are code in the
+library.  The registers' addresses aren't in the headers.  They are symbols
+the linker scripts in `ld/` define (`__uart_status = 0x0422;`), so a program
+gets them from whichever script it links with.
+
+In a checkout, `fcc` rebuilds `libc.a` (in `build/crt`) whenever a source is
+newer than it.  The Debian package has it prebuilt in
+`/usr/lib/fructus/lib/crt`, the headers in `/usr/lib/fructus/crt/include` and
+the linker scripts in `/usr/lib/fructus/ld`, all from the release it was
+built from.  A program built against the package gets that release's library
+and headers, whatever its own checkout has.
 
 ### rtl/
 

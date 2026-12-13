@@ -8,6 +8,53 @@ The source comments are the full description; this page is the overview.
 
 ## Running it
 
+### With the Debian package
+
+This directory and the toolchain package are all it takes; nothing else in the
+repository is needed, and nothing has to be built first.  Install the package
+as [the main README](../README.md#quick-start) says, then, in this directory:
+
+```
+fcc -Os -T /usr/lib/fructus/ld/fructus-writethru.ld main.cc terminal.cc \
+  decompose.cc font.cc row.cc bidi.cc vectors.s -o terminal
+node demo.mjs > demo.in
+fructus-run terminal.bin --input demo.in --paced --x11 --scale 2
+```
+
+and the dense terminal:
+
+```
+fcc -Os -DTERMINAL_DENSE -T /usr/lib/fructus/ld/fructus-writethru.ld main.cc \
+  terminal.cc font5.cc vectors.s -o terminal-dense
+node demo.mjs --dense > dense.in
+fructus-run terminal-dense.bin --input dense.in --paced --x11 --scale 2
+```
+
+What comes from where:
+
+- **From here:** the program's own sources, `vectors.s` (the interrupt
+  vectors), and `demo.mjs`, which writes the escape sequences the demo
+  feeds in.  `demo.mjs` needs only node.
+- **From the package:** `fcc` (gcc, with the C library linked in), the
+  linker script, and `fructus-run`, the simulator.  The script,
+  `fructus-writethru.ld`, is the board's layout for a program that draws in
+  WRITETHRU, where a store to the top 32K goes to the frame buffer: all it
+  writes is below 0x8000, and the top half is code, font and vectors.  The
+  `<fructus/uart.h>`, `<fructus/display.h>` and `<fructus/events.h>` that
+  the sources include are the package's too, in
+  `/usr/lib/fructus/crt/include`, and the code behind them is in its C
+  library - see [the main README](../README.md#the-c-library-and-the-drivers-in-it).
+
+`--x11` opens a window on an X display, which Wayland desktops have through
+XWayland.  Without one, `--frames DIR` writes every frame that changes as
+`DIR/frame-0001.png` and so on, and `--max N` stops after N instructions:
+the terminal never exits by itself.
+
+### From a checkout
+
+With the toolchain built in the checkout (the main README's quick start),
+from the repository's root:
+
 ```
 tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc \
   terminal/terminal.cc terminal/decompose.cc terminal/font.cc \
@@ -26,7 +73,8 @@ node terminal/demo.mjs --dense > build/dense.in
 node tools/fcc-run.mjs build/terminal-dense.bin --input build/dense.in --paced --x11 --scale 2
 ```
 
-`node terminal/check.mjs` runs the cases on the host and on Fructus. It also
+`node terminal/check.mjs`, from a checkout with the toolchain built, runs the
+cases on the host and on Fructus. It also
 plays three inputs into `main.cc` at its 230400 baud, and checks that no byte is
 lost and that the last frame matches `preview.cc`'s, pixel for pixel.
 
