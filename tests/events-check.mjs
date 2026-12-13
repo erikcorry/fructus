@@ -5,10 +5,11 @@
 //
 //   node tests/events-check.mjs
 //
-// Builds tests/events.c with tests/events-vectors.s, whose brk vector jumps
-// to events_irq, and runs it on 600 bytes paced at 230400 baud with the
-// display's line interrupt on.  The program checks the ring against a model
-// itself (its exit status); this checks what it prints:
+// Builds tests/events.c on ld/fructus-writethru.ld, with the C library's
+// vectors, crt/vectors.s, whose brk vector jumps to events_irq, and runs it
+// on 600 bytes paced at 230400 baud with the display's line interrupt on.
+// The program checks the ring against a model itself (its exit status);
+// this checks what it prints:
 //
 //   - every byte echoed, in order, and none lost, to overrun or to the ring;
 //   - fewer EVENT_RX than bytes: coalesced behind the one the program held;
@@ -27,7 +28,7 @@ if (!existsSync('build/gcc/gcc/xgcc') || !existsSync('build/cross-bin/fructus-el
   process.exit(0);
 }
 mkdirSync('build', { recursive: true });
-execFileSync('tools/fcc', ['-Os', '-T', 'ld/fructus-writethru.ld', 'tests/events.c', 'tests/events-vectors.s',
+execFileSync('tools/fcc', ['-Os', '-T', 'ld/fructus-writethru.ld', 'tests/events.c',
   '-o', 'build/_events'], { stdio: 'inherit' });
 
 // Printable bytes and no newline, so that the echo is easy to find.

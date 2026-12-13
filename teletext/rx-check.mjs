@@ -5,9 +5,10 @@
 //
 //   node teletext/rx-check.mjs
 //
-// Builds teletext/rx-check.cc with rx.cc and vectors.s on
-// ld/fructus-writethru.ld and runs it under tools/fcc-run.mjs with this
-// input, sent at 115200 baud into the receive interrupt:
+// Builds teletext/rx-check.cc with rx.cc on ld/fructus-writethru.ld, whose
+// vectors send the interrupt to the event queue, and runs it under
+// tools/fcc-run.mjs with this input, sent at 115200 baud into the receive
+// interrupt:
 //
 //   - page A, taken into buffer 0;
 //   - page B, A with one byte of row 3 changed, into buffer 1;
@@ -30,7 +31,7 @@ if (!existsSync('build/gcc/gcc/xgcc') || !existsSync('build/cross-bin/fructus-el
 }
 mkdirSync('build', { recursive: true });
 execFileSync('tools/fcc', ['-Os', '-T', 'ld/fructus-writethru.ld', '-Iteletext',
-  'teletext/rx-check.cc', 'teletext/rx.cc', 'teletext/vectors.s', '-o', 'build/_teletext-rx'],
+  'teletext/rx-check.cc', 'teletext/rx.cc', '-o', 'build/_teletext-rx'],
   { stdio: 'inherit' });
 
 const a = Uint8Array.from({ length: 1000 }, (_, i) => 0x20 + (i % 90));
@@ -47,7 +48,7 @@ const expected = [
   `page 1 sum ${sum(b)}`,
   `page 0 sum ${sum(c)}`,
   'none',
-  'overruns 0',
+  'lost 0',
 ];
 
 const out = execFileSync('node', ['tools/fcc-run.mjs', 'build/_teletext-rx.bin',

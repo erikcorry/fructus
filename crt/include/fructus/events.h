@@ -95,7 +95,9 @@ struct event *event_next (void);
 /* Free the event event_next gave, which must be the oldest.  */
 void event_done (struct event *e);
 
-/* THE HANDLERS' HALVES, for a handler the program's vectors.s calls.  Each
+/* THE HANDLERS.  The C library's vector table, crt/vectors.s, sends the
+   interrupt line to events_irq; the halves are for a program with a vector
+   table and handler of its own, which defines __vectors.  Each
    loads its device's status through fructus/io.h's window, and does nothing
    unless its interrupt is enabled and pending.
 

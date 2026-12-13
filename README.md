@@ -261,6 +261,9 @@ so a program carries only what it calls.
 - `crt/libc.c`: strings, `ctype`, `strtol`, `qsort`, `printf`
 - `crt/malloc.c`: the heap
 - `crt/events.c`: the event queue, and the interrupt handler that fills it
+- `crt/vectors.s`: the interrupt vector table, linked only by
+  `ld/fructus-writethru.ld`, which asks for it: the interrupt line goes to
+  the event queue's handler, and every fault halts
 - `crt/new.cc`: `operator new` and `delete`
 - `libc/*.s`: `memcpy`, `memset`, `setjmp` and the rest in assembly
 
@@ -282,8 +285,11 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 | `chooser.h` | the flash's directory of bootable images | declarations only |
 
 So most of a driver is the header itself, compiled into the program, and
-only the console and the interrupt-driven event queue are code in the
-library.  The registers' addresses aren't in the headers.  They are symbols
+only the console and the interrupt-driven event queue, with the vector table
+that leads to it, are code in the library.  A program on the board's
+script gets its interrupts as events and has no assembly of its own to
+write; one that wants a different table defines `__vectors` in its own, and
+then the library's is left out.  The registers' addresses aren't in the headers.  They are symbols
 the linker scripts in `ld/` define (`__uart_status = 0x0422;`), so a program
 gets them from whichever script it links with.
 

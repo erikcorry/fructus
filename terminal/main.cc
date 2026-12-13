@@ -2,7 +2,7 @@
 //
 //   tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc
 //     terminal/terminal.cc terminal/decompose.cc terminal/font.cc
-//     terminal/row.cc terminal/bidi.cc terminal/vectors.s -o build/terminal
+//     terminal/row.cc terminal/bidi.cc -o build/terminal
 //   node tools/fcc-run.mjs build/terminal.bin --input bytes --paced --x11 --scale 2
 //
 // THE BUFFER, as the processor addresses it in WRITETHRU (docs/vga.md):
@@ -32,8 +32,7 @@
 // all 480 lines, in the display's 5-pixel cells:
 //
 //   tools/fcc -Os -DTERMINAL_DENSE -T ld/fructus-writethru.ld -Iterminal
-//     terminal/main.cc terminal/terminal.cc terminal/font5.cc
-//     terminal/vectors.s -o build/terminal-dense
+//     terminal/main.cc terminal/terminal.cc terminal/font5.cc -o build/terminal-dense
 //
 //     0x8000   the font, font5.cc's FONT, 8 font rows of 128
 //     0x8400   the codes, 128 a text row, 60 rows: a cell's base is its code
@@ -55,7 +54,7 @@
 // 1.58 and 3.05 at that rate (tools/fcc-run.mjs's model, 1,440 bytes).
 //
 // THE SERIAL LINE FILLS THE EVENT QUEUE, crt/include/fructus/events.h: the
-// UART's receive interrupt enters events_irq (vectors.s), which puts each
+// UART's receive interrupt enters events_irq (crt/vectors.s), which puts each
 // byte into an EVENT_RX, and drain() empties the queue into the screen: at
 // the start of each pass, before each row the normal terminal draws, and all
 // through the waits for the vertical syncs.  The line runs at 230400 baud.

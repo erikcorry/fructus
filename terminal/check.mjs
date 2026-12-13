@@ -242,13 +242,13 @@ function pngPixels(file) {
 }
 
 // main.cc, from the sources, played each input at its 230400 baud: none of it
-// lost, and its last frame preview.cc's.  The sources' first is main.cc and
-// their last vectors.s.
+// lost, and its last frame preview.cc's.  The sources' first is main.cc,
+// which preview.cc stands in for on the host.
 function paced(name, flags, sources, inputs) {
   execFileSync('tools/fcc', ['-Os', '-T', 'ld/fructus-writethru.ld', '-Iterminal', ...flags, ...sources,
                              '-o', `build/${name}`], { stdio: 'inherit' });
   execFileSync('g++', ['-std=c++17', '-O2', '-Wall', '-Iterminal', ...flags, 'terminal/preview.cc',
-                       ...sources.slice(1, -1), '-o', `build/${name}-preview`]);
+                       ...sources.slice(1), '-o', `build/${name}-preview`]);
   for (const [input, data] of inputs) {
     writeFileSync(`build/${name}.in`, data);
     rmSync(`build/${name}-frames`, { recursive: true, force: true });
@@ -281,7 +281,7 @@ if (FRUCTUS) {
   let rtl = `${SCP_RTL}${CSI}?2500h`;
   for (let i = 0; i < 100; i++) rtl += `${String(i).padStart(3)} ${SHALOM} (${OLAM}) world \u20aa${i} `.repeat(2) + '\r\n';
   paced('_terminal-main', [], ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/decompose.cc',
-                                'terminal/font.cc', 'terminal/row.cc', 'terminal/bidi.cc', 'terminal/vectors.s'],
+                                'terminal/font.cc', 'terminal/row.cc', 'terminal/bidi.cc'],
         [['the demo', execFileSync('node', ['terminal/demo.mjs'])],
          ['300 lines scrolled', Buffer.from(scroll)],
          ['100 right-to-left lines scrolled', Buffer.from(rtl)]]);
@@ -293,7 +293,7 @@ if (FRUCTUS) {
   let alt = `${CSI}44mprimary${CSI}0m\r\n${CSI}?1049h`;
   for (let i = 0; i < 70; i++) alt += `${CSI}1;${31 + i % 7}m${String(i).padStart(3)}${CSI}0m ${'jumps over the lazy dog '.repeat(5)}\r\n`;
   alt += `${CSI}?1049lback`;
-  paced('_terminal-dense-main', DENSE, ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/font5.cc', 'terminal/vectors.s'],
+  paced('_terminal-dense-main', DENSE, ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/font5.cc'],
         [['the demo', execFileSync('node', ['terminal/demo.mjs', '--dense'])],
          ['200 lines scrolled', Buffer.from(wide)],
          ['the alternate screen and back', Buffer.from(alt)]]);

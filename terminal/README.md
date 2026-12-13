@@ -16,7 +16,7 @@ as [the main README](../README.md#quick-start) says, then, in this directory:
 
 ```
 fcc -Os -T /usr/lib/fructus/ld/fructus-writethru.ld main.cc terminal.cc \
-  decompose.cc font.cc row.cc bidi.cc vectors.s -o terminal
+  decompose.cc font.cc row.cc bidi.cc -o terminal
 node demo.mjs > demo.in
 fructus-run terminal.bin --input demo.in --paced --x11 --scale 2
 ```
@@ -25,16 +25,15 @@ and the dense terminal:
 
 ```
 fcc -Os -DTERMINAL_DENSE -T /usr/lib/fructus/ld/fructus-writethru.ld main.cc \
-  terminal.cc font5.cc vectors.s -o terminal-dense
+  terminal.cc font5.cc -o terminal-dense
 node demo.mjs --dense > dense.in
 fructus-run terminal-dense.bin --input dense.in --paced --x11 --scale 2
 ```
 
 What comes from where:
 
-- **From here:** the program's own sources, `vectors.s` (the interrupt
-  vectors), and `demo.mjs`, which writes the escape sequences the demo
-  feeds in.  `demo.mjs` needs only node.
+- **From here:** the program's own sources, and `demo.mjs`, which writes
+  the escape sequences the demo feeds in.  `demo.mjs` needs only node.
 - **From the package:** `fcc` (gcc, with the C library linked in), the
   linker script, and `fructus-run`, the simulator.  The script,
   `fructus-writethru.ld`, is the board's layout for a program that draws in
@@ -44,6 +43,9 @@ What comes from where:
   the sources include are the package's too, in
   `/usr/lib/fructus/crt/include`, and the code behind them is in its C
   library - see [the main README](../README.md#the-c-library-and-the-drivers-in-it).
+  So is the interrupt vector table, which the linker script asks for and
+  which sends the UART's bytes to the event queue that `main.cc` drains:
+  that takes the package from 0.2.0 on, as 0.1.0's library has no table.
 
 `--x11` opens a window on an X display, which Wayland desktops have through
 XWayland.  Without one, `--frames DIR` writes every frame that changes as
@@ -58,7 +60,7 @@ from the repository's root:
 ```
 tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc \
   terminal/terminal.cc terminal/decompose.cc terminal/font.cc \
-  terminal/row.cc terminal/bidi.cc terminal/vectors.s -o build/terminal
+  terminal/row.cc terminal/bidi.cc -o build/terminal
 node terminal/demo.mjs > build/demo.in
 node tools/fcc-run.mjs build/terminal.bin --input build/demo.in --paced --x11 --scale 2
 ```
@@ -68,7 +70,7 @@ cells, ASCII only:
 
 ```
 tools/fcc -Os -DTERMINAL_DENSE -T ld/fructus-writethru.ld -Iterminal terminal/main.cc \
-  terminal/terminal.cc terminal/font5.cc terminal/vectors.s -o build/terminal-dense
+  terminal/terminal.cc terminal/font5.cc -o build/terminal-dense
 node terminal/demo.mjs --dense > build/dense.in
 node tools/fcc-run.mjs build/terminal-dense.bin --input build/dense.in --paced --x11 --scale 2
 ```

@@ -1,6 +1,6 @@
 /* events.c - fructus/events.h on tools/fcc-run.mjs: tests/events-check.mjs.
 
-   tools/fcc -Os -T ld/fructus-writethru.ld tests/events.c tests/events-vectors.s
+   tools/fcc -Os -T ld/fructus-writethru.ld tests/events.c
 
    1. THE RING, against a model, with interrupts off: a pseudo-random mix of
       the program's events of 0 - 40 bytes, received bytes, and takes, some

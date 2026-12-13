@@ -1,15 +1,13 @@
 // main.cc - a teletext display: pages from the serial line, drawn whole.
 //
-//   tools/fcc -Os -T ld/fructus-writethru.ld -Iteletext teletext/*.cc teletext/vectors.s -o build/teletext
+//   tools/fcc -Os -T ld/fructus-writethru.ld -Iteletext teletext/main.cc \
+//     teletext/rx.cc teletext/screen.cc teletext/font.cc -o build/teletext
 //
 // Each page that comes is drawn into the buffer not shown, which is then
 // shown at the next vertical sync, and the other buffer is drawn next time.
 // A page with flashing in it is drawn again at each change of the flash's
 // phase.  Every page is drawn whole, 9-14 ms of a 16.7 ms frame: what that
 // costs is printed with -DTELETEXT_TIMING.
-//
-// -DTELETEXT_POLL feeds the handler by brk, for tools/fcc-run.mjs, which
-// models the UART but not its interrupt.
 #include "rx.h"
 #include "screen.h"
 
@@ -55,16 +53,11 @@ int main() {
   setup_buffer();
   rx_start();
 
-  // The page shown: the handler leaves it alone until the next take_page.
+  // The page shown: nothing writes it until the next take_page gives another.
   const Page *page = nullptr;
   bool flashes = false, flash_on = true;
   uint32_t flash_at = fructus_cycles();
   for (;;) {
-#ifdef TELETEXT_POLL
-    interrupts_off();
-    while (fructus_uart_ready()) __asm__ volatile ("brk" ::: "memory");
-    interrupts_on();
-#endif
     bool draw = false;
     if (const Page *next = take_page()) {
       page = next;

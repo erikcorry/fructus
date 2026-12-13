@@ -1,16 +1,17 @@
-// rx-check.cc - rx.cc's handler, fed by the UART's interrupt;
-// teletext/rx-check.mjs runs it.
+// rx-check.cc - rx.cc's pages, from the UART's interrupt through the event
+// queue; teletext/rx-check.mjs runs it.
 //
 // tools/fcc-run.mjs --paced sends the bytes at 115200 baud and raises the
-// interrupt line for each.  Whenever a page is complete, three times, and
-// once more at the end, it prints what take_page gives:
+// interrupt line for each.  For each of the first three pages take_page
+// gives, and for one call more at the end, it prints
 //
 //     page N sum S
 //
 // N the page's index, S the sum of its 1000 bytes; "none" when there is no
-// page to take.  Then "overruns N".
+// page to take.  Then "lost N", the bytes the event queue had no room for.
 #include "rx.h"
 
+#include <fructus/events.h>
 #include <fructus/uart.h>
 
 using namespace teletext;
@@ -26,8 +27,7 @@ static void number(unsigned v) {
   while (n) fructus_uart_putc(digits[--n]);
 }
 
-static void report() {
-  const Page *p = take_page();
+static void report(const Page *p) {
   if (!p) {
     put("none\n");
     return;
@@ -44,14 +44,14 @@ static void report() {
 
 int main() {
   rx_start();
-  for (int pages = 0; pages < 3;)
-    if (rx_complete) {
-      report();
-      pages++;
+  for (int n = 0; n < 3;)
+    if (const Page *p = take_page()) {
+      report(p);
+      n++;
     }
-  report();
-  put("overruns ");
-  number(rx_overruns);
+  report(take_page());
+  put("lost ");
+  number(fructus_events.lost);
   put("\n");
   return 0;
 }

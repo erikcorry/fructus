@@ -178,7 +178,7 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
     command -v flock >/dev/null && flock 9
     stale=
     [ -f $lib ] || stale=1
-    for s in $root/crt/crt0.s $root/crt/*.c $root/crt/*.cc $root/crt/include/*.h $root/crt/include/*/*.h \
+    for s in $root/crt/crt0.s $root/crt/vectors.s $root/crt/*.c $root/crt/*.cc $root/crt/include/*.h $root/crt/include/*/*.h \
              $root/libc/*.s $B/gcc/gcc/cc1 \
              $B/gcc/gcc/cc1plus $B/binutils/gas/as-new; do
         [ $s -nt $lib ] && stale=1
@@ -225,6 +225,12 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
         # whichever language the caller brought.
         $CXXC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/new.cc -o $crt/new.o
         $X/fructus-elf-ar rc $new $crt/new.o
+        # THE VECTOR TABLE, which only ld/fructus-writethru.ld asks for, by
+        # EXTERN(__vectors): an archive member nothing wants is never linked,
+        # so the other scripts' programs don't get it.  crt/vectors.s says
+        # why it is here and how a program has its own.
+        $X/fructus-elf-as -o $crt/vectors.o $root/crt/vectors.s
+        $X/fructus-elf-ar rc $new $crt/vectors.o
         $X/fructus-elf-ranlib $new
         mv -f $crt/crt0.o.new $crt/crt0.o
         mv -f $new $lib
