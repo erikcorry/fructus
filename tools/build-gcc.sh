@@ -58,11 +58,9 @@ cd build/gcc
 # directly and neither linker script collects .init_array, so a global object
 # with a constructor comes up zero-filled out of .bss rather than constructed.
 # It fails SILENTLY, which is worth knowing before writing one.
-CFG="--target=fructus-elf --prefix=$HOME/fructus-tools \
---enable-languages=c,c++ --disable-nls --disable-shared --disable-threads \
---disable-libssp --disable-libquadmath --disable-libgomp --disable-libatomic \
---disable-hosted-libstdcxx --without-headers --with-newlib --disable-multilib \
---disable-werror --with-as=$BU/gas/as-new --with-ld=$BU/ld/ld-new"
+. "$root/tools/toolchain-flags.sh"
+CFG="--target=$TARGET --prefix=$HOME/fructus-tools $GCC_FLAGS \
+--with-as=$BU/gas/as-new --with-ld=$BU/ld/ld-new"
 
 # THE GUARD COMPARES THE FLAGS AND NOT MERELY THE MAKEFILE'S EXISTENCE.  It
 # used to be `[ -f Makefile ] || configure', which means that changing

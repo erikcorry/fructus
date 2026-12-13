@@ -1,0 +1,116 @@
+# The toolchain as a Debian package, for amd64 and arm64, attached to the
+# release of a v* tag:
+#
+#   curl -fsSLO https://github.com/erikcorry/fructus/releases/latest/download/fructus-toolchain_$(dpkg --print-architecture).deb && sudo apt install ./fructus-toolchain_$(dpkg --print-architecture).deb
+#
+# The asset names carry no version so that releases/latest/download/ finds
+# them; the version is in the package.  tools/make-deb.sh says what is in it.
+#
+# Built in Debian 12, the oldest system supported: glibc is backwards
+# compatible and not forwards, so a package linked on 12 runs on 13 and on
+# Ubuntu 24.04, and one linked on 13 would not install on 12.  Each package is
+# installed with apt on every supported system and compiles and runs a C and a
+# C++ program there before it is released.
+name: deb
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    steps:
+      # git before checkout: without it actions/checkout downloads a tarball,
+      # which has no tags for the version and no submodules.
+      - name: packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates \
+            build-essential bison flex texinfo file dpkg-dev \
+            libgmp-dev libmpfr-dev libmpc-dev zlib1g-dev nodejs npm
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The submodules at depth 1: the commits recorded here, not gcc's and
+      # binutils' whole histories, which are most of a gigabyte each.
+      - name: submodules
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git submodule update --init --depth 1
+      - run: npm ci
+      - name: build
+        run: |
+          sh tools/make-deb.sh
+          mkdir -p out
+          cp build/deb/fructus-toolchain_*_${{ matrix.arch }}.deb out/fructus-toolchain_${{ matrix.arch }}.deb
+          dpkg-deb --info out/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: out/*.deb
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:bookworm', 'debian:trixie', 'ubuntu:24.04']
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+      - name: install
+        run: |
+          apt-get update
+          apt-get install -y ./fructus-toolchain_${{ matrix.arch }}.deb
+      - name: compile and run
+        run: |
+          printf '#include <stdio.h>\nint main(void) { printf("hello %%d\\n", 6 * 7); return 0; }\n' > hello.c
+          printf '#include <stdio.h>\nstruct A { virtual int f() { return 1; } };\nstruct B : A { int f() { return 2; } };\nint main() { A *a = new B; printf("hello %%d\\n", 40 + a->f()); delete a; return 0; }\n' > hello.cc
+          fructus-elf-gcc -Os hello.c -o hello
+          fructus-elf-g++ -Os -mmul hello.cc -o hellox
+          fcc -O2 hello.c -o hello2
+          for b in hello hellox hello2; do
+            out=$(fructus-run $b.bin)
+            echo "$b: $out"
+            [ "$out" = "hello 42" ]
+          done
+          fructus-elf-objdump -d hello | head -20
+          fructus-elf-gcc --version | head -1
+          fructus-elf-as --version | head -1
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: deb-*
+          merge-multiple: true
+      - name: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes \
+              "Debian 12, Ubuntu 24.04 or newer:
+          \`\`\`
+          curl -fsSLO https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/fructus-toolchain_\$(dpkg --print-architecture).deb && sudo apt install ./fructus-toolchain_\$(dpkg --print-architecture).deb
+          \`\`\`"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber fructus-toolchain_*.deb

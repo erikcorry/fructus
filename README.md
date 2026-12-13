@@ -107,6 +107,21 @@ it's part of the documentation.
 
 ## Quick start
 
+To compile and run programs, without building anything: the toolchain is a
+Debian package, for Debian 12, Ubuntu 24.04 and newer, on amd64 and arm64.
+
+```sh
+curl -fsSLO https://github.com/erikcorry/fructus/releases/latest/download/fructus-toolchain_$(dpkg --print-architecture).deb && sudo apt install ./fructus-toolchain_$(dpkg --print-architecture).deb
+```
+
+It installs `fructus-elf-gcc` and `fructus-elf-g++` (also `fcc`), the
+binutils as `fructus-elf-as`, `-ld`, `-ar`, `-objdump` and the rest, and
+`fructus-run`, the simulator: `fructus-elf-gcc -O2 hello.c -o hello &&
+fructus-run hello.bin`.  `tools/make-deb.sh` builds it and says what is in it;
+`.github/workflows/deb.yml` builds and tests it for each `v*` tag.
+
+To work on Fructus itself, from a checkout:
+
 ```sh
 just install-deps              # the apt packages: gcc's prerequisites, iverilog, yosys
 cargo install customasm        # the second assembler the suite checks gas against

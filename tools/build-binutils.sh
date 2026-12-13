@@ -42,11 +42,8 @@ root=$(pwd)
 mkdir -p build/binutils
 cd build/binutils
 
-[ -f Makefile ] || "$root/vendor/binutils-gdb/configure" \
-    --target=fructus-elf \
-    --disable-gdb --disable-sim --disable-gprof --disable-gprofng \
-    --disable-libdecnumber --disable-readline --disable-libctf \
-    --disable-nls --disable-werror --disable-gold
+. "$root/tools/toolchain-flags.sh"
+[ -f Makefile ] || "$root/vendor/binutils-gdb/configure" $BINUTILS_FLAGS
 
 make -j"$(nproc)" MAKEINFO=true all-gas all-opcodes all-ld
 make MAKEINFO=true configure-binutils

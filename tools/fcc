@@ -13,6 +13,10 @@
 # the build tree's gcc, crt/include, libc and the simulator's link.  Through
 # the link $0 is the link, so the repository is found from what it points at.
 #
+# THE DEBIAN PACKAGE INSTALLS IT TOO, as /usr/lib/fructus/tools/fcc with the
+# same links in /usr/bin, and there it is the other of its two layouts - see
+# below and tools/make-deb.sh.
+#
 # The compiler is the one in build/gcc and the libgcc it built.  The program
 # is linked with crt/crt0.s, the assembly libc in libc/, and ld/fructus-sim.ld.
 #
@@ -23,7 +27,6 @@
 set -e
 root=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 B=$root/build
-X=$B/cross-bin
 # C OR C++, DECIDED BY THE SOURCE NAMES.  A C++ source switches the driver, the
 # include paths and the runtime library together, because on this target none
 # of the three is found by default.
@@ -62,9 +65,7 @@ cxx=
 case $(basename "$0") in *g++) cxx=1 ;; esac
 for a in "$@"; do case $a in *.cc|*.cpp|*.cxx|*.C|*.c++) cxx=1 ;; esac; done
 
-L3=$B/gcc/fructus-elf/libstdc++-v3
-CXXF="-isystem $L3/include -isystem $L3/include/fructus-elf \
-      -fno-exceptions -fno-rtti -fno-threadsafe-statics"
+CXXF="-fno-exceptions -fno-rtti -fno-threadsafe-statics"
 
 # THE LIBRARY IS ALWAYS BUILT BY THE SAME TWO COMPILERS, whatever the program
 # is.  $CC follows the caller's sources, but crt/libc.c and crt/malloc.c are C,
@@ -74,13 +75,49 @@ CXXF="-isystem $L3/include -isystem $L3/include/fructus-elf \
 # first - and the staleness check below compares only source timestamps, so it
 # would never notice.  That is the same shape as every other staleness trap
 # here: a check that compares the wrong thing.
-CCC="$B/gcc/gcc/xgcc -B$B/gcc/gcc/ -B$X/ -isystem $root/crt/include"
-CXXC="$B/gcc/gcc/xg++ -B$B/gcc/gcc/ -B$X/ -isystem $root/crt/include $CXXF"
+#
+# TWO LAYOUTS, A CHECKOUT AND AN INSTALL, told apart by whether there is a
+# built compiler in build/.
+#
+# In a checkout the compiler is the build tree's: xgcc, which finds cc1 and
+# its own headers only through -B, the binutils under build/cross-bin, and the
+# libraries in the directories they were built in.  The C library is rebuilt
+# below whenever a source is newer.
+#
+# Installed - the Debian package, tools/make-deb.sh - $root is /usr/lib/fructus
+# and is ALSO gcc's own --prefix.  The real driver is $root/bin/fructus-elf-gcc,
+# off the PATH, and finds cc1, libgcc, libsupc++, the C++ headers and the
+# binutils by itself, as any installed cross compiler does.  The C library is
+# the one the package was built with, in $root/lib/crt, and is never rebuilt:
+# /usr is not writable, and its sources are not installed to be newer than it.
+# Except once: tools/make-deb.sh sets FCC_BUILD_LIBC=1 to build it there, with
+# the installed compiler and this script's own recipe, so the package carries
+# no second copy of the recipe below to drift from this one.
+if [ -x $B/gcc/gcc/xgcc ]; then
+    installed=
+    X=$B/cross-bin
+    L3=$B/gcc/fructus-elf/libstdc++-v3
+    CCC="$B/gcc/gcc/xgcc -B$B/gcc/gcc/ -B$X/ -isystem $root/crt/include"
+    CXXC="$B/gcc/gcc/xg++ -B$B/gcc/gcc/ -B$X/ -isystem $root/crt/include \
+          -isystem $L3/include -isystem $L3/include/fructus-elf $CXXF"
+    LSUPCXX=-L$L3/libsupc++/.libs
+    LGCC=-L$B/gcc/fructus-elf/libgcc
+    crtbase=$B/crt
+else
+    installed=1
+    X=$root/bin
+    CCC="$X/fructus-elf-gcc -isystem $root/crt/include"
+    CXXC="$X/fructus-elf-g++ -isystem $root/crt/include $CXXF"
+    LSUPCXX=
+    LGCC=
+    crtbase=$root/lib/crt
+fi
+crt=$crtbase
 
 CXXLIB=
 if [ -n "$cxx" ]; then
     CC="$CXXC"
-    CXXLIB="-L$L3/libsupc++/.libs -lsupc++"
+    CXXLIB="$LSUPCXX -lsupc++"
 else
     CC="$CCC"
 fi
@@ -129,73 +166,74 @@ done
 # in libc.c, malloc.c and new.cc calls libgcc too, and a program built with
 # -mmul should not carry the shift-and-add multiplies for printf and fwrite.
 # The last of -mmul and -mno-mul wins, as it does in cc1.
-crt=$B/crt
 mflags=
 if [ -n "$mul" ]; then
-    crt=$B/crt/mmul
+    crt=$crt/mmul
     mflags=-mmul
 fi
 lib=$crt/libc.a
-mkdir -p $crt
-exec 9>$B/crt/.lock
-command -v flock >/dev/null && flock 9
-stale=
-[ -f $lib ] || stale=1
-for s in $root/crt/crt0.s $root/crt/*.c $root/crt/*.cc $root/crt/include/*.h $root/crt/include/*/*.h \
-         $root/libc/*.s $B/gcc/gcc/cc1 \
-         $B/gcc/gcc/cc1plus $B/binutils/gas/as-new; do
-    [ $s -nt $lib ] && stale=1
-done
-if [ -n "$stale" ]; then
-    new=$lib.new
-    rm -f $new
-    $X/fructus-elf-as -o $crt/crt0.o.new $root/crt/crt0.s
-    for s in $root/libc/*.s; do
-        n=$(basename $s .s)
-        # A SECTION OF ITS OWN AS WELL AS A .globl, so that the --gc-sections
-        # in the link below can drop a routine nobody calls.  These files hold
-        # more than one: memcpy.s has memmove, memset.s has bzero, setjmp.s has
-        # longjmp, and without this a program that calls either one carries
-        # both.  Anything ahead of the first label stays in plain .text and is
-        # kept by the relocation that reaches it.
-        { printf '\t.text\n'
-          sed 's/^\([A-Za-z_][A-Za-z0-9_]*\):/\t.section\t.text.\1,"ax"\n\t.globl\t\1\n\1:/' $s
-        } > $crt/$n.s
-        $X/fructus-elf-as -o $crt/$n.o $crt/$n.s
-        $X/fructus-elf-ar rc $new $crt/$n.o
+if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
+    mkdir -p $crt
+    exec 9>$crtbase/.lock
+    command -v flock >/dev/null && flock 9
+    stale=
+    [ -f $lib ] || stale=1
+    for s in $root/crt/crt0.s $root/crt/*.c $root/crt/*.cc $root/crt/include/*.h $root/crt/include/*/*.h \
+             $root/libc/*.s $B/gcc/gcc/cc1 \
+             $B/gcc/gcc/cc1plus $B/binutils/gas/as-new; do
+        [ $s -nt $lib ] && stale=1
     done
-    # The C half of the library: the odds and ends in libc.c, the heap, and
-    # the event queue, crt/include/fructus/events.h.
-    # Each is one object, but a section per function, and the link below
-    # collects garbage, so a program still carries only what it calls.
-    #
-    # -Wall -Werror IS HERE AND NOT ON $CC, and the difference matters.  This
-    # loop compiles OUR code, where a warning is a defect and should stop the
-    # build.  $CC also compiles whatever a caller hands it, and that includes
-    # every file in gcc.c-torture/execute - thousands of deliberately odd C
-    # programs whose warnings are not ours to fix.  Worse, tools/torture.mjs
-    # classifies outcomes by matching `error:' in the output, so promoting
-    # warnings to errors there would file working programs as compile
-    # failures.
-    for c in libc malloc events; do
-        $CCC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/$c.c -o $crt/$c.o
-        $X/fructus-elf-ar rc $new $crt/$c.o
-    done
-    # THE C++ RUNTIME SUPPORT, ALWAYS BUILT AND ALWAYS ARCHIVED.  A C program
-    # pays nothing for it: a member is extracted from an archive only to
-    # resolve an UNDEFINED symbol, and a C program has no operator new to
-    # resolve.  Building it unconditionally is what keeps the archive the same
-    # whichever language the caller brought.
-    $CXXC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/new.cc -o $crt/new.o
-    $X/fructus-elf-ar rc $new $crt/new.o
-    $X/fructus-elf-ranlib $new
-    mv -f $crt/crt0.o.new $crt/crt0.o
-    mv -f $new $lib
+    if [ -n "$stale" ]; then
+        new=$lib.new
+        rm -f $new
+        $X/fructus-elf-as -o $crt/crt0.o.new $root/crt/crt0.s
+        for s in $root/libc/*.s; do
+            n=$(basename $s .s)
+            # A SECTION OF ITS OWN AS WELL AS A .globl, so that the --gc-sections
+            # in the link below can drop a routine nobody calls.  These files hold
+            # more than one: memcpy.s has memmove, memset.s has bzero, setjmp.s has
+            # longjmp, and without this a program that calls either one carries
+            # both.  Anything ahead of the first label stays in plain .text and is
+            # kept by the relocation that reaches it.
+            { printf '\t.text\n'
+              sed 's/^\([A-Za-z_][A-Za-z0-9_]*\):/\t.section\t.text.\1,"ax"\n\t.globl\t\1\n\1:/' $s
+            } > $crt/$n.s
+            $X/fructus-elf-as -o $crt/$n.o $crt/$n.s
+            $X/fructus-elf-ar rc $new $crt/$n.o
+        done
+        # The C half of the library: the odds and ends in libc.c, the heap, and
+        # the event queue, crt/include/fructus/events.h.
+        # Each is one object, but a section per function, and the link below
+        # collects garbage, so a program still carries only what it calls.
+        #
+        # -Wall -Werror IS HERE AND NOT ON $CC, and the difference matters.  This
+        # loop compiles OUR code, where a warning is a defect and should stop the
+        # build.  $CC also compiles whatever a caller hands it, and that includes
+        # every file in gcc.c-torture/execute - thousands of deliberately odd C
+        # programs whose warnings are not ours to fix.  Worse, tools/torture.mjs
+        # classifies outcomes by matching `error:' in the output, so promoting
+        # warnings to errors there would file working programs as compile
+        # failures.
+        for c in libc malloc events; do
+            $CCC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/$c.c -o $crt/$c.o
+            $X/fructus-elf-ar rc $new $crt/$c.o
+        done
+        # THE C++ RUNTIME SUPPORT, ALWAYS BUILT AND ALWAYS ARCHIVED.  A C program
+        # pays nothing for it: a member is extracted from an archive only to
+        # resolve an UNDEFINED symbol, and a C program has no operator new to
+        # resolve.  Building it unconditionally is what keeps the archive the same
+        # whichever language the caller brought.
+        $CXXC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/new.cc -o $crt/new.o
+        $X/fructus-elf-ar rc $new $crt/new.o
+        $X/fructus-elf-ranlib $new
+        mv -f $crt/crt0.o.new $crt/crt0.o
+        mv -f $new $lib
+    fi
+    exec 9>&-
 fi
-exec 9>&-
 
 # The image is RAM, code and data alike, so the one segment is RWX on purpose.
 $CC -nostdlib $script -Wl,--no-warn-rwx-segments,--gc-sections \
     $crt/crt0.o "$@" \
-    -Wl,--start-group $lib $CXXLIB -L$B/gcc/fructus-elf/libgcc -lgcc -Wl,--end-group
+    -Wl,--start-group $lib $CXXLIB $LGCC -lgcc -Wl,--end-group
 $X/fructus-elf-objcopy -O binary $out $out.bin
