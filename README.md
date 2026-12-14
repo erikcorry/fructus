@@ -784,6 +784,26 @@ as before. With it the system is 4385 logic cells of the UP5K's 5280,
 against 4229, and places at 28.13 MHz against 28.31 (medians of sixteen); two
 pins, and no block RAM, DSP or SPRAM.
 
+**The USB port** is another option, `FRUCTUS_USB` and `rtl/usb.sv`: a
+low-speed host, 1.5 Mbit/s, for keyboards and mice, on two connectors that
+share one engine - ports `usb_dp` and `usb_dm`, `usb_dp2` and `usb_dm2`, each
+wanting 22 ohms in series and 15k to ground. The hardware does packets and
+software transactions. Stores to the data register at 0x0430 append the
+packets to send, a token and, for a SETUP or OUT, its DATA packet, 15 bytes
+at most; GO in the control word at 0x0434 sends them back to back, each with
+its SYNC, and waits for the answer, which goes into a buffer of its own, from
+its PID on, for loads of the data register to take. The answer's end, or 20
+bits of nothing, is the interrupt, the port's own vector. With ACK given with
+GO, an answer whose CRC16 is good is ACKed by the hardware inside the 7.5-bit
+turnaround that no interrupt could promise. The status word at 0x0432 has the
+count received, both connectors' lines, and the 1 ms frame; the keep-alive
+goes out every frame on both. `crt/include/fructus/usb.h` has the registers,
+the helpers that store tokens and data packets, and the CRCs;
+`tests/usb-check.mjs` holds the RTL to a device model on each connector.
+The two buffers are two block RAMs. With the UART and SPI, the system is 5181
+logic cells against 5121 with the single-connector port that interrupted a
+byte at a time; the HDMI build 5210 against 5166 (2026-12-14).
+
 **The SPI port** is another option, `FRUCTUS_SPI` and `rtl/spi.sv`: a byte at
 a time on the flash's own pins, which `rtl/spiboot.sv` has only while it
 boots, so a running program can read and program the flash beyond its 64 KB

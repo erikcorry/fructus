@@ -26,29 +26,31 @@ main (void)
   if (fructus_usb_crc16 (get_descriptor, 0) != 0)
     return 5;
 
-  /* Idle, nothing attached.  */
-  if (fructus_usb_attached () != FRUCTUS_USB_NOTHING || fructus_usb_ready ())
+  /* Idle, nothing received, nothing attached.  */
+  if (fructus_usb_attached (0) != FRUCTUS_USB_NOTHING
+      || fructus_usb_attached (1) != FRUCTUS_USB_NOTHING
+      || fructus_usb_busy () || fructus_usb_count ())
     return 6;
 
-  /* The helpers' stores.  */
-  fructus_usb_send (FRUCTUS_USB_SYNC);
-  if (__usb_data != 0x080)
+  /* The helpers' stores.  A token's last byte has bit 8.  */
+  fructus_usb_put_token (FRUCTUS_USB_SETUP, 0, 0);
+  if (__usb_data != 0x110)
     return 7;
-  fructus_usb_send_last (FRUCTUS_USB_ACK);
-  if (__usb_data != 0x1d2)
+  fructus_usb_put_data (FRUCTUS_USB_DATA0, get_descriptor, 8);
+  if (__usb_data != 0x194)
     return 8;
-  fructus_usb_control (FRUCTUS_USB_IRQ_RECEIVED | FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_ARM);
-  if (__usb_ctrl != (FRUCTUS_USB_IRQ_RECEIVED | FRUCTUS_USB_IRQ_EOP))
+  fructus_usb_control (FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_PORT1 | FRUCTUS_USB_GO);
+  if (__usb_ctrl != (FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_PORT1))
     return 9;
-  fructus_usb_arm_ack ();
-  if (__usb_ctrl != (FRUCTUS_USB_IRQ_RECEIVED | FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_ARM)
-      || __usb_data != FRUCTUS_USB_SYNC)
+  fructus_usb_go (1);
+  if (__usb_ctrl != (FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_PORT1 | FRUCTUS_USB_GO
+                     | FRUCTUS_USB_ACK_ANSWER))
     return 10;
-  /* ARM read back is a command written long ago, not a setting.  */
-  if (fructus_usb_controls () != (FRUCTUS_USB_IRQ_RECEIVED | FRUCTUS_USB_IRQ_EOP))
+  /* GO read back is a command written long ago, not a setting.  */
+  if (fructus_usb_controls () != (FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_PORT1))
     return 11;
-  fructus_usb_flush ();
-  if (__usb_ctrl != (FRUCTUS_USB_IRQ_RECEIVED | FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_FLUSH))
+  fructus_usb_new ();
+  if (__usb_ctrl != (FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_PORT1 | FRUCTUS_USB_CLEAR))
     return 12;
   return 0;
 }

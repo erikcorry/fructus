@@ -456,7 +456,7 @@ io_guard     = 0xffcc
 uart_rx = 0      # a byte waits at console: rtl/uart.sv, status bit 4 enables
 line    = 1      # the display's line interrupt: docs/vga.md, 0x0486 bit 0
 uart_tx = 2      # the UART's transmitter idle: status bit 5 enables
-usb     = 3      # the USB port, any of its five: rtl/usb.sv, usb_ctrl
+usb     = 3      # the USB port, any of its three: rtl/usb.sv, usb_ctrl
 pin     = 4      # the board's irq pin, while [cpu.io] irq_pin bit 0 is set
 
 
@@ -521,31 +521,33 @@ pin     = 4      # the board's irq pin, while [cpu.io] irq_pin bit 0 is set
 #                    9600.  Reads as the value last written
 #
 # THE USB PORT, an option of the system's (FRUCTUS_USB, tools/fpga-system.sv
-# and rtl/usb.sv): a low-speed host for a keyboard or a mouse, the bits in
-# hardware and the protocol in software, a byte an interrupt.  rtl/usb.sv's
-# header has the whole of it:
+# and rtl/usb.sv): a low-speed host for keyboards and mice on two
+# connectors, one engine, packets in hardware and transactions in software,
+# an interrupt a transaction.  rtl/usb.sv's header has the whole of it:
 #
-#     usb_data       a byte stored is sent - with `st', bit 8 says it is the
-#                    packet's last; `st8' never is.  A load takes the byte
-#                    received and clears `received'
-#     usb_status     bit 0  busy: a packet is going out
-#                    bit 1  a byte waits to go
-#                    bit 2  received: a byte waits at usb_data
-#                    bit 3  eop: a packet has ended         } 1s written
-#                    bit 4  crc_ok: and its CRC16 was good  } to 3, 5, 6
-#                    bit 5  timeout: nothing answered       } and 7 clear
-#                    bit 6  frame: 1 ms has passed          } them
-#                    bit 7  error: a byte lost, or a packet cut short
-#                    bits 8, 9  the line: D+, D-
-#                    bit 10 armed
-#     usb_ctrl       bits 0 - 4  interrupts: nothing waiting to go,
-#                    received, eop, timeout, frame
-#                    bit 5  keep-alive, every frame
-#                    bit 6  hold the line at SE0: a bus reset
-#                    bit 7  arm: 1 holds the byte waiting until the next
-#                           packet's end, and drops it if its CRC was bad
-#                    bit 8  flush: drop the byte waiting and disarm
-#                    Reads as the value last written
+#     usb_data       a byte stored is appended to the packets to send - with
+#                    `st', bit 8 says it is a packet's last; `st8' never is.
+#                    15 at most.  A load takes the next byte received
+#     usb_status     bit 0  busy: from GO until the transaction is over
+#                    bit 1  eop: an answer has ended       } 1s written
+#                    bit 2  crc_ok: and its CRC16 was good } to 1, 3, 4
+#                    bit 3  timeout: nothing answered      } and 5 clear
+#                    bit 4  frame: 1 ms has passed         } them
+#                    bit 5  error: a packet run out before its last byte,
+#                           or more than 15 bytes received
+#                    bits 6, 7  connector 0's line: D+, D-
+#                    bits 8, 9  connector 1's
+#                    bits 10 - 13  the bytes received, from the PID on
+#     usb_ctrl       bits 0 - 2  interrupts: eop, timeout, frame
+#                    bit 3  keep-alive, every frame, on both connectors
+#                    bits 4, 5  hold connector 0's, 1's line at SE0: a
+#                           bus reset
+#                    bit 6  the connector the engine talks to
+#                    bit 7  GO: send the packets stored, and await an answer;
+#                           clears eop and timeout
+#                    bit 8  with GO: ACK an answer whose CRC16 is good
+#                    bit 9  CLEAR: empty the packets to send
+#                    Reads as the value last written, commands too
 #
 # THE SPI PORT, an option of the system's (FRUCTUS_SPI, tools/fpga-system.sv
 # and rtl/spi.sv): a byte at a time on the flash's own pins, which

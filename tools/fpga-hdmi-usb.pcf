@@ -5,3 +5,5 @@ set_io usb_dp 18
 set_io usb_dm 19
 set_io spi_cs0_n 38
 set_io spi_cs1_n 11
+set_io usb_dp2 21
+set_io usb_dm2 23

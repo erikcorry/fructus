@@ -1,36 +1,40 @@
-/* fructus/usb.h - the low-speed USB host port.
+/* fructus/usb.h - the low-speed USB host port, on two connectors.
 
    An option of the system's, rtl/usb.sv, built with FRUCTUS_USB; [cpu.io]
    in isa/fructus.toml has the register map, and rtl/usb.sv's header the
    whole of how it behaves.  The words are symbols in the linker scripts,
    for the reason fructus/display.h gives.
 
-   THE BITS ARE THE HARDWARE'S AND THE PROTOCOL IS YOURS.  The port does
-   NRZI, bit stuffing, the end of a packet, the 1 ms keep-alive and the
-   CRC check that decides an ACK; everything else - SYNC, PIDs, tokens and
-   their CRC5s, data and its CRC16, toggles, enumeration - is bytes stored
-   and loaded here.  A packet goes out as FRUCTUS_USB_SYNC, the PID and the
-   rest, the last of them sent with fructus_usb_send_last; one comes in
-   from its PID on, the SYNC not delivered, and ends with EOP set.
+   THE PORT DOES PACKETS AND YOU DO TRANSACTIONS.  The port does NRZI, bit
+   stuffing, SYNC, the end of a packet, the 1 ms keep-alive, a transaction's
+   packets back to back and the ACK of a good answer; everything else -
+   PIDs, tokens and their CRC5s, data and its CRC16, toggles, retries,
+   enumeration - is yours.  A transaction is:
 
-   A BYTE IS ABOUT 134 CYCLES on the line, and the port holds one byte
-   waiting behind the one going out, or one received, so a loop or a
-   handler has that long to keep up.  Store a byte only while WAITING is
-   clear: one stored while another waits replaces it.
+       fructus_usb_new ();                        empty what was to send
+       fructus_usb_put_token (FRUCTUS_USB_IN, address, endpoint);
+       fructus_usb_go (1);                        send it, ACK a good answer
 
-   THE ACK.  A host must start its ACK within 7.5 bits of the device's EOP,
-   which nothing reading bytes can promise.  So on seeing a DATA PID, call
-   fructus_usb_arm_ack: the ACK's SYNC waits in the port until the packet
-   ends, and goes if its CRC16 was good - CRC_OK - or is dropped if not, so
-   that the device sends the same data again.  When WAITING clears behind
-   the SYNC, send FRUCTUS_USB_ACK as the last byte.
+   and, at the interrupt that follows - EOP or TIMEOUT - the answer from
+   its PID on, fructus_usb_count bytes taken with fructus_usb_getc.  A
+   SETUP or an OUT puts its DATA packet after the token, the PID and the
+   bytes and the CRC16, the last with fructus_usb_put_last, 15 bytes in
+   all at most: one GO sends both, as the device needs them.  fructus_usb_go
+   again sends the same, for a NAKed poll or a retry.
 
-   A STATUS OF ZERO IS IDLE.  On a machine without the port the words are
-   plain memory, so nothing here waits, and nothing is ever received or
-   attached.  tools/fcc-run.mjs has no USB device.
+   ONE CONNECTOR AT A TIME.  FRUCTUS_USB_PORT1 in the control word says
+   which the transactions go to; the keep-alive goes to both, and the
+   status has both lines, for fructus_usb_attached.
 
-   THE STATUS AND THE BYTE RECEIVED ARE LOADED THROUGH fructus/io.h's window,
-   and only so; __usb_ctrl is plain memory beneath, and reads as written.  */
+   NOTHING HERE WAITS, but for the program's own loop on BUSY: stores and
+   loads of the buffers while a transaction is going are the program's
+   mistake.  On a machine without the port the words are plain memory, so
+   a status of zero is idle, nothing received and nothing attached.
+   tools/fcc-run.mjs has no USB device.
+
+   THE STATUS AND THE BYTES RECEIVED ARE LOADED THROUGH fructus/io.h's
+   window, and only so; __usb_ctrl is plain memory beneath, and reads as
+   written.  */
 #ifndef _FRUCTUS_USB_H
 #define _FRUCTUS_USB_H
 
@@ -45,41 +49,45 @@ extern volatile uint16_t __usb_data;
 extern volatile uint16_t __usb_status;
 extern volatile uint16_t __usb_ctrl;
 
-/* __usb_data: a byte stored is sent, a load takes the byte received.  */
-#define FRUCTUS_USB_LAST       0x100  /* with a byte stored: the packet's last */
+/* __usb_data: a byte stored is appended to what GO sends; a load takes the
+   next byte received.  */
+#define FRUCTUS_USB_LAST       0x100  /* with a byte stored: a packet's last */
+#define FRUCTUS_USB_ENTRIES    15     /* bytes to send, or received, at most */
 
 /* __usb_status.  EOP, TIMEOUT, FRAME and ERROR stay set until a 1 is
-   written to them there: fructus_usb_clear.  */
-#define FRUCTUS_USB_BUSY       0x001  /* a packet is going out */
-#define FRUCTUS_USB_WAITING    0x002  /* a byte waits to go */
-#define FRUCTUS_USB_RECEIVED   0x004  /* a byte waits at __usb_data */
-#define FRUCTUS_USB_EOP        0x008  /* a packet received has ended */
-#define FRUCTUS_USB_CRC_OK     0x010  /* and its CRC16 was good */
-#define FRUCTUS_USB_TIMEOUT    0x020  /* nothing answered within 20 bits */
-#define FRUCTUS_USB_FRAME      0x040  /* 1 ms has passed */
-#define FRUCTUS_USB_ERROR      0x080  /* a byte lost, or a packet cut short */
-#define FRUCTUS_USB_DP         0x100  /* the line, D+ */
-#define FRUCTUS_USB_DM         0x200  /* and D- */
-#define FRUCTUS_USB_ARMED      0x400  /* an ACK waits for the EOP */
+   written to them there, fructus_usb_clear; GO clears EOP and TIMEOUT.  */
+#define FRUCTUS_USB_BUSY       0x001  /* from GO to the transaction's end */
+#define FRUCTUS_USB_EOP        0x002  /* an answer has ended */
+#define FRUCTUS_USB_CRC_OK     0x004  /* and its CRC16 was good */
+#define FRUCTUS_USB_TIMEOUT    0x008  /* nothing answered within 20 bits */
+#define FRUCTUS_USB_FRAME      0x010  /* 1 ms has passed */
+#define FRUCTUS_USB_ERROR      0x020  /* a packet run out, or over 15 bytes back */
+#define FRUCTUS_USB_DP0        0x040  /* connector 0's line, D+ */
+#define FRUCTUS_USB_DM0        0x080  /* and D- */
+#define FRUCTUS_USB_DP1        0x100  /* connector 1's */
+#define FRUCTUS_USB_DM1        0x200
+#define FRUCTUS_USB_COUNT_SHIFT 10    /* bits 10 - 13: the bytes received */
 #define FRUCTUS_USB_EVENTS     (FRUCTUS_USB_EOP | FRUCTUS_USB_TIMEOUT \
                                 | FRUCTUS_USB_FRAME | FRUCTUS_USB_ERROR)
 
 /* __usb_ctrl.  It reads as the value last written - plain memory beneath -
-   so ARM and FLUSH, which are commands, read back as written however long
-   ago; the helpers below leave them out of what they keep.  */
-#define FRUCTUS_USB_IRQ_EMPTY    0x001  /* interrupt while nothing WAITING */
-#define FRUCTUS_USB_IRQ_RECEIVED 0x002  /* on RECEIVED */
-#define FRUCTUS_USB_IRQ_EOP      0x004  /* on EOP */
-#define FRUCTUS_USB_IRQ_TIMEOUT  0x008  /* on TIMEOUT */
-#define FRUCTUS_USB_IRQ_FRAME    0x010  /* on FRAME */
-#define FRUCTUS_USB_KEEPALIVE    0x020  /* an EOP every frame, once attached */
-#define FRUCTUS_USB_RESET        0x040  /* hold the line at SE0: 10 ms is a bus reset */
-#define FRUCTUS_USB_ARM          0x080  /* hold the byte waiting for the next EOP */
-#define FRUCTUS_USB_FLUSH        0x100  /* drop the byte waiting, and disarm */
-#define FRUCTUS_USB_COMMANDS     (FRUCTUS_USB_ARM | FRUCTUS_USB_FLUSH)
+   so GO, ACK and CLEAR, which are commands, read back as written however
+   long ago; the helpers below leave them out of what they keep.  */
+#define FRUCTUS_USB_IRQ_EOP      0x001  /* interrupt on EOP */
+#define FRUCTUS_USB_IRQ_TIMEOUT  0x002  /* on TIMEOUT */
+#define FRUCTUS_USB_IRQ_FRAME    0x004  /* on FRAME */
+#define FRUCTUS_USB_KEEPALIVE    0x008  /* an EOP every frame, on both */
+#define FRUCTUS_USB_RESET0       0x010  /* hold connector 0 at SE0: 10 ms is a bus reset */
+#define FRUCTUS_USB_RESET1       0x020  /* and connector 1 */
+#define FRUCTUS_USB_PORT1        0x040  /* transactions to connector 1, not 0 */
+#define FRUCTUS_USB_GO           0x080  /* send what is stored, await an answer */
+#define FRUCTUS_USB_ACK_ANSWER   0x100  /* with GO: ACK an answer with a good CRC */
+#define FRUCTUS_USB_CLEAR        0x200  /* empty what is stored */
+#define FRUCTUS_USB_COMMANDS     (FRUCTUS_USB_GO | FRUCTUS_USB_ACK_ANSWER \
+                                  | FRUCTUS_USB_CLEAR)
 
-/* The bytes of a packet.  A PID's high nibble is its low one inverted.  */
-#define FRUCTUS_USB_SYNC   0x80
+/* The PIDs.  A PID's high nibble is its low one inverted; the port sends
+   the SYNC before each.  */
 #define FRUCTUS_USB_OUT    0xe1
 #define FRUCTUS_USB_IN     0x69
 #define FRUCTUS_USB_SOF    0xa5
@@ -90,7 +98,7 @@ extern volatile uint16_t __usb_ctrl;
 #define FRUCTUS_USB_NAK    0x5a
 #define FRUCTUS_USB_STALL  0x1e
 
-/* The control word's settings, ARM and FLUSH aside.  */
+/* The control word's settings, the commands aside.  */
 static inline void
 fructus_usb_control (uint16_t bits)
 {
@@ -103,6 +111,12 @@ fructus_usb_controls (void)
   return __usb_ctrl & ~FRUCTUS_USB_COMMANDS;
 }
 
+static inline uint16_t
+fructus_usb_status (void)
+{
+  return fructus_io_load (&__usb_status);
+}
+
 /* Clear any of EVENTS.  */
 static inline void
 fructus_usb_clear (uint16_t events)
@@ -110,73 +124,70 @@ fructus_usb_clear (uint16_t events)
   __usb_status = events;
 }
 
-/* What is on the end of the wire, from the pull-up a device has: on D- a
-   low-speed device, which this port speaks to; on D+ a full-speed one,
-   which it does not.  Neither: nothing, or a bus reset in progress.  */
+/* What is on the end of connector k's wire, from the pull-up a device has:
+   on D- a low-speed device, which this port speaks to; on D+ a full-speed
+   one, which it does not.  Neither: nothing, or a bus reset in progress.  */
 #define FRUCTUS_USB_NOTHING     0
 #define FRUCTUS_USB_LOW_SPEED   1
 #define FRUCTUS_USB_FULL_SPEED  2
 
 static inline int
-fructus_usb_attached (void)
+fructus_usb_attached (int k)
 {
-  uint16_t s = fructus_io_load (&__usb_status);
-  if ((s & (FRUCTUS_USB_DP | FRUCTUS_USB_DM)) == FRUCTUS_USB_DM)
+  uint16_t line = (fructus_usb_status () >> (k ? 8 : 6)) & 3;
+  if (line == 2)
     return FRUCTUS_USB_LOW_SPEED;
-  if ((s & (FRUCTUS_USB_DP | FRUCTUS_USB_DM)) == FRUCTUS_USB_DP)
+  if (line == 1)
     return FRUCTUS_USB_FULL_SPEED;
   return FRUCTUS_USB_NOTHING;
 }
 
-/* A byte of a packet, once the one before has gone into the shift
-   register; the first starts the packet.  */
+/* A new transaction: nothing stored to send.  */
 static inline void
-fructus_usb_send (uint8_t byte)
+fructus_usb_new (void)
 {
-  while (fructus_io_load (&__usb_status) & FRUCTUS_USB_WAITING)
-    ;
+  __usb_ctrl = fructus_usb_controls () | FRUCTUS_USB_CLEAR;
+}
+
+/* A byte of a packet to send, and a packet's last.  */
+static inline void
+fructus_usb_put (uint8_t byte)
+{
   __usb_data = byte;
 }
 
-/* The packet's last byte: the port ends the packet after it.  */
 static inline void
-fructus_usb_send_last (uint8_t byte)
+fructus_usb_put_last (uint8_t byte)
 {
-  while (fructus_io_load (&__usb_status) & FRUCTUS_USB_WAITING)
-    ;
   __usb_data = FRUCTUS_USB_LAST | byte;
 }
 
-static inline int
-fructus_usb_ready (void)
+/* Send what is stored, and await the answer; with ack, ACK it if its CRC16
+   is good - for an IN, whose answer is data.  */
+static inline void
+fructus_usb_go (int ack)
 {
-  return (fructus_io_load (&__usb_status) & FRUCTUS_USB_RECEIVED) != 0;
+  __usb_ctrl = fructus_usb_controls () | FRUCTUS_USB_GO
+               | (ack ? FRUCTUS_USB_ACK_ANSWER : 0);
 }
 
-/* The byte received, once fructus_usb_ready says there is one.  Reading it
-   clears RECEIVED.  */
+static inline int
+fructus_usb_busy (void)
+{
+  return (fructus_usb_status () & FRUCTUS_USB_BUSY) != 0;
+}
+
+/* The bytes received, from the PID on, and the next of them.  */
+static inline unsigned
+fructus_usb_count (void)
+{
+  return (fructus_usb_status () >> FRUCTUS_USB_COUNT_SHIFT) & 15;
+}
+
 static inline uint8_t
 fructus_usb_getc (void)
 {
-  while (!fructus_usb_ready ())
-    ;
   return (uint8_t) fructus_io_load (&__usb_data);
-}
-
-/* Having seen a DATA PID: the ACK's SYNC, waiting for the packet's end and
-   a good CRC.  Arm first, so the SYNC cannot go before the EOP.  */
-static inline void
-fructus_usb_arm_ack (void)
-{
-  __usb_ctrl = fructus_usb_controls () | FRUCTUS_USB_ARM;
-  __usb_data = FRUCTUS_USB_SYNC;
-}
-
-/* Drop a byte waiting, and disarm: after a TIMEOUT with an ACK armed.  */
-static inline void
-fructus_usb_flush (void)
-{
-  __usb_ctrl = fructus_usb_controls () | FRUCTUS_USB_FLUSH;
 }
 
 /* THE CRCS, which software makes for what it sends.  Both run over the
@@ -201,6 +212,16 @@ fructus_usb_token (uint8_t addr, uint8_t endp)
   return bits | fructus_usb_crc5 (bits) << 11;
 }
 
+/* A token packet to send: its PID, and the address, endpoint and CRC5.  */
+static inline void
+fructus_usb_put_token (uint8_t pid, uint8_t addr, uint8_t endp)
+{
+  uint16_t t = fructus_usb_token (addr, endp);
+  fructus_usb_put (pid);
+  fructus_usb_put ((uint8_t) t);
+  fructus_usb_put_last ((uint8_t) (t >> 8));
+}
+
 /* CRC16 covers a data packet's bytes after its PID, and goes after them,
    low byte first.  A received packet's is checked by the port: CRC_OK.  */
 static inline uint16_t
@@ -214,6 +235,18 @@ fructus_usb_crc16 (const uint8_t *p, unsigned n)
         c = (c & 1) ? (c >> 1) ^ 0xa001 : c >> 1;
     }
   return ~c;
+}
+
+/* A data packet to send: its PID, the n bytes and their CRC16.  */
+static inline void
+fructus_usb_put_data (uint8_t pid, const uint8_t *p, unsigned n)
+{
+  uint16_t c = fructus_usb_crc16 (p, n);
+  fructus_usb_put (pid);
+  while (n--)
+    fructus_usb_put (*p++);
+  fructus_usb_put ((uint8_t) c);
+  fructus_usb_put_last ((uint8_t) (c >> 8));
 }
 
 #ifdef __cplusplus

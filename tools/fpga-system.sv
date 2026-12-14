@@ -120,9 +120,10 @@
 // page, [cpu.io] in isa/fructus.toml.  Written and read like the GPU's
 // registers; without the define, this file's netlist is what it was.
 //
-// WITH FRUCTUS_USB, A LOW-SPEED USB HOST PORT: rtl/usb.sv, on ports usb_dp and
-// usb_dm, which want 22 ohms in series and 15k to ground each; its words at
-// 0x0430 - 0x0435.  With either option or both.
+// WITH FRUCTUS_USB, A LOW-SPEED USB HOST PORT: rtl/usb.sv, two connectors on
+// one engine, on ports usb_dp and usb_dm, and usb_dp2 and usb_dm2, which
+// want 22 ohms in series and 15k to ground each; its words at 0x0430 -
+// 0x0435.  With either option or both.
 //
 // WITH FRUCTUS_SPI, AN SPI PORT: rtl/spi.sv, on the flash's pins, which
 // rtl/spiboot.sv has while it boots, and with ports spi_cs0_n and spi_cs1_n
@@ -147,7 +148,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             , input logic uart_rx, output logic uart_tx
 `endif
 `ifdef FRUCTUS_USB
-            , inout wire usb_dp, usb_dm
+            , inout wire usb_dp, usb_dm, usb_dp2, usb_dm2
 `endif
 `ifdef FRUCTUS_SPI
             , output wire spi_cs0_n, spi_cs1_n
@@ -474,7 +475,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                       B_CTRL = `FRUCTUS_IO_USB_CTRL;
     wire bw = we_w && mask_w[0];
     wire [7:0] b_byte; wire [15:0] b_status;
-    wire b_dp_in, b_dm_in, b_dp_out, b_dm_out, b_oe;
+    wire [1:0] b_dp_in, b_dm_in, b_dp_out, b_dm_out, b_oe;
     wire b_rd = rld && late_m && ra[15:1] == B_DATA[15:1];   // only in the window
     usb port (.clk, .rst, .wr_data(bw && addr_w[15:1] == B_DATA[15:1]),
               .wr_status(bw && addr_w[15:1] == B_STAT[15:1]),
@@ -482,10 +483,14 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
               .wword({wword_w[15:9], wword_w[8] & mask_w[2], wword_w[7:0]}),
               .rd_data(b_rd), .rx_byte(b_byte), .status(b_status), .irq(usb_irq),
               .dp_in(b_dp_in), .dm_in(b_dm_in), .dp_out(b_dp_out), .dm_out(b_dm_out), .oe(b_oe));
-    SB_IO #(.PIN_TYPE(6'b1010_01)) dp_pad (.PACKAGE_PIN(usb_dp), .OUTPUT_ENABLE(b_oe),
-                                           .D_OUT_0(b_dp_out), .D_IN_0(b_dp_in));
-    SB_IO #(.PIN_TYPE(6'b1010_01)) dm_pad (.PACKAGE_PIN(usb_dm), .OUTPUT_ENABLE(b_oe),
-                                           .D_OUT_0(b_dm_out), .D_IN_0(b_dm_in));
+    SB_IO #(.PIN_TYPE(6'b1010_01)) dp_pad (.PACKAGE_PIN(usb_dp), .OUTPUT_ENABLE(b_oe[0]),
+                                           .D_OUT_0(b_dp_out[0]), .D_IN_0(b_dp_in[0]));
+    SB_IO #(.PIN_TYPE(6'b1010_01)) dm_pad (.PACKAGE_PIN(usb_dm), .OUTPUT_ENABLE(b_oe[0]),
+                                           .D_OUT_0(b_dm_out[0]), .D_IN_0(b_dm_in[0]));
+    SB_IO #(.PIN_TYPE(6'b1010_01)) dp2_pad (.PACKAGE_PIN(usb_dp2), .OUTPUT_ENABLE(b_oe[1]),
+                                            .D_OUT_0(b_dp_out[1]), .D_IN_0(b_dp_in[1]));
+    SB_IO #(.PIN_TYPE(6'b1010_01)) dm2_pad (.PACKAGE_PIN(usb_dm2), .OUTPUT_ENABLE(b_oe[1]),
+                                            .D_OUT_0(b_dm_out[1]), .D_IN_0(b_dm_in[1]));
 `endif
 
     // --- the SPI port, with FRUCTUS_SPI: rtl/spi.sv ---------------------------------
