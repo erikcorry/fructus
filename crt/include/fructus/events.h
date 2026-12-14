@@ -116,6 +116,14 @@ void event_done (struct event *e);
    handler is freed unseen.  One handler a type: a second events_on for it
    replaces the first.
 
+   THE HANDLER GETS THE EVENT WHERE IT LIES IN THE RING, not a copy: e
+   points into the ring, and is good only until the handler returns, when
+   events_run frees it.  A handler keeps nothing of it but what it copies
+   out, and calls neither event_next nor event_done, which are the loop's.
+   Its length and payload are as put, but its TYPE MAY ALREADY BE
+   OVERWRITTEN: the handler knows its type from being called, or from
+   its context if it serves several.
+
    events_start is the same start without the loop, for a program that
    takes its events itself, with event_next and event_done.  Interrupts
    off, then: the ring, if the program has given none with events_init a
