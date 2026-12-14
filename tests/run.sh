@@ -444,6 +444,12 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
     fi
     rm -f build/_usb build/_usb.bin
 
+    # --- the USB port and a keyboard on the simulator ------------------------
+    # tools/usb.js and tools/usb-keyboard.js: the keyboard alone, and
+    # tests/usb-keyboard.c enumerating it through fructus/usb.h and reading
+    # what it types.
+    if node tests/usb-keyboard-check.mjs; then :; else fail=1; fi
+
     # --- a tail call through a pointer keeps its target ---------------------
     # The epilogue runs between loading the target and the jump, and pops the
     # callee-saved registers, so the target has to be staged in r5 - which a

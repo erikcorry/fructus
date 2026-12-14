@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--frames DIR] [--x11 [--scale N]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard FILE] [--frames DIR] [--x11 [--scale N]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -46,6 +46,12 @@
 // model only; --flash-save FILE writes it out at the end if one did.  Without
 // --flash, or behind the header's selects, every byte reads 0xff.
 //
+// THE USB PORT, tools/usb.js as rtl/usb.sv has it, at 0x0430, a transaction
+// at a time: with --usb-keyboard FILE a low-speed keyboard,
+// tools/usb-keyboard.js, is on connector 0 and types FILE once it is
+// configured.  Without it nothing is plugged in.  Its interrupt is [cpu.irq]
+// usb.  --stats says how many of the keyboard's reports the program took.
+//
 // The cycle counter at 0x0424 (`__cycles') is the I/O page's own, in
 // tools/sim.js and rtl/cpu.sv alike; crt/include/fructus/cycles.h reads it.
 //
@@ -66,9 +72,11 @@ import { png } from './png.js';
 import { openWindow } from './x11.js';
 import { Flash } from './flash.js';
 import { attachSpi } from './spi.js';
+import { attachUsb } from './usb.js';
+import { UsbKeyboard } from './usb-keyboard.js';
 
 const args = process.argv.slice(2);
-let flashFile = null, flashSave = null;
+let flashFile = null, flashSave = null, keyboard = null;
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--max') max = Number(args[++i]);
@@ -77,13 +85,14 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--paced') paced = true;
   else if (args[i] === '--flash') flashFile = args[++i];
   else if (args[i] === '--flash-save') flashSave = args[++i];
+  else if (args[i] === '--usb-keyboard') keyboard = new UsbKeyboard({ text: readFileSync(args[++i], 'latin1') });
   else if (args[i] === '--frames') frames = args[++i];
   else if (args[i] === '--x11') x11 = true;
   else if (args[i] === '--scale') scale = Number(args[++i]);
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--frames DIR] [--x11 [--scale N]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard FILE] [--frames DIR] [--x11 [--scale N]]');
   process.exit(2);
 }
 
@@ -146,11 +155,13 @@ m.irq = () => {
     arrive();
     if (held >= 0) return IRQ.uart_rx;
   }
-  return gpu.irq() ? IRQ.line : -1;
+  if (gpu.irq()) return IRQ.line;
+  return usb.irq() ? IRQ.usb : -1;
 };
 
 const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined);
 attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io });
+const usb = attachUsb(m, { late: () => gpu.late(), devices: [keyboard, null], io: spec.cpu.io });
 
 const win = x11 ? await openWindow({ title: file, scale }) : null;
 if (frames) mkdirSync(frames, { recursive: true });
@@ -184,6 +195,9 @@ if (why === 'stopped') {
 }
 if (stats)
   console.error(`${m.count} instructions, ${m.cycles()} cycles, r0 = ${m.R[0]}`);
+if (keyboard && stats)
+  console.error(`fcc-run: the USB keyboard's reports, ${keyboard.typed} of ${keyboard.schedule.length} taken; `
+              + `address ${keyboard.address}, LEDs 0x${keyboard.leds.toString(16)}`);
 if (input && (stats || lost))
   console.error(`fcc-run: ${next} of ${input.length} bytes of input sent, ${lost} lost to overrun`);
 if (why !== 'halted') {

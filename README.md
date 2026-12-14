@@ -1,23 +1,40 @@
 # Fructus
 
-A 16-bit proposed retrocomputer instruction set, and a toolchain that's
-complete enough to write code and evaluate how the ISA should be changed.
+A 16-bit retrocomputer instruction set, and a toolchain that's
+complete enough to write code and evaluate how the ISA might be changed.
 
 Ports of gas, gcc, ld, objdump etc are provided.  A minimal libc
 (with an O(1) malloc implementation) and tuned
-integer math operations for libgcc are provided. Printf with optimized
-int-to-decimal.
+integer math operations for libgcc are provided. A rudimentary
+embedded OS, based on an event loop is being built.
 
 A simulator is available.
 
-A complete FPGA implementation including interrupts and VGA output is
-written, but never tested on hardware. Timing analysis puts it between about
-22 and 30 MHz on iCE40, depending on the configuration — the CPU alone or with
-the VGA frame buffers beside it, 32K or 64K of memory — and every configuration
-is fast enough to share the VGA's 25 MHz clock as a single clock domain. Most
-instructions take one cycle, whatever their length, in a three-stage pipeline.
+A single-chip SOC FPGA implementation on the iCE40 FPGA with just over 5k LUTs.  The implementation
+includes interrupts, mono audio, USB host, and VGA or HDMI output.  It's
+written, but never tested on hardware. 64k of on-chip memory and dual 32k frame buffers
+that drive a display at up to 640x480.
+The CPU runs at 30MHz on iCE40, but depending on the configuration it can be downclocked to
+the 25MHz VGA pixel clock so it can be built with a single clock domain.
+
+Because we have our own FPGA implementation, gcc/g++ fork, microkernel,
+standard library, Smalltalk implementation, and (soon) Raspberry-PI-sized prototype
+board we control the whole stack and changes can be made at whatever level
+makes most sense. This also makes the project a lot of fun! At the same time it's an
+exercise in working with limitations. In a tiny machine like this, where
+the frame buffer has less than 1 bit per pixel, can you leverage sprites,
+per-line scroll registers, character generators and a soft-CPU to deliver
+something worthwhile? Maybe even with a soundtrack from an audio implementation
+inspired by the Commordore 64?  In the 80s that was possible, why not now? It's small
+enough that you can have the whole system in your head and in the palm of your
+hand!
+
+## ISA and FPGA implementation
+
+Most instructions take one cycle, whatever their length, in a three-stage pipeline.
 Full barrel shifter and a 16×16 multiply, either half, in two of the iCE40's DSPs,
-and a dynamic branch predictor in one block RAM, but no cache.
+and a dynamic branch predictor in one block RAM, but no cache.  No memory controller
+for off-chip memory.
 
 ![The Fructus opcode map: 169 assigned first bytes in an eight-column grid, coloured by addressing mode, with a key](docs/opcodes.svg)
 
@@ -44,7 +61,7 @@ But we don't want to pay the typical code density penalty of RISC on a 64k machi
 - The length of the instructions is 1-3 bytes and the first byte determines the length.
 - Still many free opcodes for experimentation eg. instructions for garbage collectors (we already have popcount and clz).
 - Byte packing: `movhi rd, ra, rb` or `movhi rd, ra, #imm` replaces ra's high byte without a spare
-  register. With a page-aligned table, `movhi` is also the 6502's page-indexed addressing.
+  register.
 - The intention is that the assembler programmer can code as if all three-register and two-register-imm16
   forms were available, but the tooling selects the shortest possible encoding. For C code, gcc is aware
   of the encoding tradeoffs and selects instructions to match.
@@ -54,27 +71,24 @@ But we don't want to pay the typical code density penalty of RISC on a 64k machi
   `stm` stores through `r5` and `ldm` loads through `r1`, each counting up — which leaves all of
   byte 1 for the register list.
 
-It is conceived to run on the
-kind of machine a 6502 ran on — a 64K address space where every byte of code
-is one you cannot spend on anything else — so the design question behind almost
-every decision in here is *what does this cost in bytes*. The first core also
-fetched a byte a cycle, so bytes were time as well; the pipelined core that
-replaced it runs most instructions in a cycle whatever their length, and bytes
-are now space, and time only where its fetcher falls behind.
+Originally inspired by 1980s 6502 machines, it has turned into an instruction
+set for a tiny system-on-a-chip.  Because space is at a premium the instruction
+encoding is non-obvious, but all encodings map onto a regular internal
+architecture and the source-level assembly language is also regular.  The
+irregularity is hidden between the assmbler and the instruction decoder.
 
 The non-interactive SVG opcode map above and the interactive HTML form with per-cell tooltips come from
 `npm run map`.
 
 The ALU is strictly two-input, single output. Comparator operations (conditional
 branch and the "? 1 : 0" instructions iseq, isset, ishi) have a fourth 3-bit
-input which selects the condition. Unary operations will be implemented as
+input which selects the condition. Unary operations are implemented as
 binary operations where the second (immediate) input selects the operation.
 
-Right now almost half the opcode space is still free. Some short forms have been specified
-that likely aren't worth it and will be removed. The FPGA implementation will provide
-input as to which features make sense.
+Right now almost half the opcode space is still free. Common instructions have a one-byte
+encoding.
 
-Current ALU instruction forms (those requiring 9 bits take up two opcodes):
+ALU instruction forms (those requiring 9 bits take up two opcodes):
 - reg, reg, reg - *2-byte* - Any three registers
 - reg, reg, imm3 - *2-byte* - Immediate is one of -1, 0, 1, 2, 3, 4, 6, 8
 - reg, imm5 - *2-byte* - Immediate between -16 and +15
@@ -85,7 +99,7 @@ Current ALU instruction forms (those requiring 9 bits take up two opcodes):
 - reg, reg, imm10 - *3-byte* - Immediate is any value between -512 and 511
 - reg (implicit in opcode), imm16 - *3-byte* - Any immediate, only for mov and some control flow instructions
 
-Current condition forms (all *2-byte*, but the branch instructions add a third byte for the relative PC offset):
+Condition forms (all *2-byte*, but the branch instructions add a third byte for the relative PC offset):
 - reg, reg, cond - The usual 8 conditions including overflow. Their inverses are achieved by reversing the two registers
 - reg, imm5 - The imm5 selects common constant-condition pairs
 - reg, immbit5 - Immediate as above is and-ed with the register and tested for zero (brclr) or non-zero (brset, isset)
@@ -114,12 +128,13 @@ Debian package, for Debian 12, Ubuntu 24.04 and newer, on amd64 and arm64.
 curl -fsSL -o /tmp/fructus-toolchain.deb https://github.com/erikcorry/fructus/releases/latest/download/fructus-toolchain_$(dpkg --print-architecture).deb && sudo apt install /tmp/fructus-toolchain.deb
 ```
 
-It goes to /tmp because apt reads a local package as its own `_apt` user, which
-cannot see into a home directory that is private.  It installs `fructus-elf-gcc` and `fructus-elf-g++` (also `fcc`), the
+It installs `fructus-elf-gcc` and `fructus-elf-g++` (also `fcc`), the
 binutils as `fructus-elf-as`, `-ld`, `-ar`, `-objdump` and the rest, and
 `fructus-run`, the simulator: `fructus-elf-gcc -O2 hello.c -o hello &&
 fructus-run hello.bin`.  `tools/make-deb.sh` builds it and says what is in it;
 `.github/workflows/deb.yml` builds and tests it for each `v*` tag.
+
+The g++ compiler supports a subset of C++: No exceptions, std collections, RTTI.  See below.
 
 To work on Fructus itself, from a checkout:
 
@@ -223,7 +238,7 @@ you out.
 
 ### gcc
 
-There is a gas port and a gcc port.  g++ probably works with no exceptions.
+There is a gas port and a gcc port.  g++ works with no exceptions, no RTTI, no std lib.
 
 - char: 8 bit
 - short: 16 bit
@@ -800,6 +815,10 @@ count received, both connectors' lines, and the 1 ms frame; the keep-alive
 goes out every frame on both. `crt/include/fructus/usb.h` has the registers,
 the helpers that store tokens and data packets, and the CRCs;
 `tests/usb-check.mjs` holds the RTL to a device model on each connector.
+`tools/fcc-run.mjs --usb-keyboard FILE` puts the port, `tools/usb.js`, a
+transaction at a time, and a boot keyboard that types FILE,
+`tools/usb-keyboard.js`, on the simulator; `tests/usb-keyboard.c` enumerates
+it through `usb.h`.
 The two buffers are two block RAMs. With the UART and SPI, the system is 5181
 logic cells against 5121 with the single-connector port that interrupted a
 byte at a time; the HDMI build 5210 against 5166 (2026-12-14).

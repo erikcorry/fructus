@@ -30,7 +30,9 @@
    loads of the buffers while a transaction is going are the program's
    mistake.  On a machine without the port the words are plain memory, so
    a status of zero is idle, nothing received and nothing attached.
-   tools/fcc-run.mjs has no USB device.
+   tools/fcc-run.mjs has the port, tools/usb.js, and with --usb-keyboard
+   FILE a keyboard on connector 0, tools/usb-keyboard.js, that types FILE;
+   tests/usb-keyboard.c enumerates it with what is here.
 
    THE STATUS AND THE BYTES RECEIVED ARE LOADED THROUGH fructus/io.h's
    window, and only so; __usb_ctrl is plain memory beneath, and reads as

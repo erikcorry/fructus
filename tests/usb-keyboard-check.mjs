@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+// =============================================================================
+// usb-keyboard-check.mjs - tools/usb-keyboard.js, and tools/usb.js with it
+// =============================================================================
+//
+//   node tests/usb-keyboard-check.mjs
+//
+// THE KEYBOARD ALONE, its transactions made here: what it ignores - a token
+// with a bad CRC5 or PID, another address, a DATA packet with a bad CRC16 or
+// spoilt - and so leaves the host to time out; a SETUP it does not know
+// ACKed and then STALLed, until the next SETUP; endpoint 1 STALLed before
+// SET_CONFIGURATION, NAKing until a report is due, the same report with
+// the same toggle when the host did not ACK it, and the next with the
+// other when it did; SET_IDLE's default repeating the report after 500 ms.
+//
+// THE PORT AND THE KEYBOARD under tools/fcc-run.mjs: tests/usb-keyboard.c,
+// through fructus/usb.h, waits for the device, resets the bus, enumerates
+// it, sets the LEDs and prints what it types, which must be the text, and
+// fcc-run's --stats the address and LEDs the keyboard ended with.  Skipped
+// when the compiler is not built.
+// =============================================================================
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, writeFileSync, rmSync } from 'node:fs';
+import { UsbKeyboard, PID, crc5, DESCRIPTORS } from '../tools/usb-keyboard.js';
+import { crc16 } from '../tools/usb.js';
+
+let bad = 0;
+const check = (what, ok, why = '') => {
+  if (!ok) { bad++; console.log(`FAIL  ${what}${why ? `: ${why}` : ''}`); }
+};
+const MS = 25175;
+const token = (pid, addr, endp) => {
+  const bits = addr | endp << 7;
+  const v = bits | crc5(bits) << 11;
+  return [pid, v & 0xff, v >> 8];
+};
+const data = (pid, bytes) => { const c = crc16(bytes); return [pid, ...bytes, c & 0xff, c >> 8]; };
+const show = (r) => (r ? r.map((b) => b.toString(16)).join(' ') : 'null');
+
+// --- the keyboard alone -------------------------------------------------------------
+{
+  const k = new UsbKeyboard({ text: 'ab', start: 20, hold: 15, every: 30 });
+  const setup = (bytes, addr = 0, t = 0) =>
+    k.transaction([token(PID.SETUP, addr, 0), data(PID.DATA0, bytes)], t);
+  const inp = (addr, ep, t = 0) => k.transaction([token(PID.IN, addr, ep)], t);
+
+  const t = token(PID.IN, 0, 0);
+  check('a bad CRC5 is ignored', k.transaction([[t[0], t[1], t[2] ^ 0x08]], 0) === null);
+  check('a bad PID is ignored', k.transaction([[0x68, t[1], t[2]]], 0) === null);
+  check('another address is ignored', inp(5, 0) === null);
+  const s = data(PID.DATA0, [0x80, 6, 0, 1, 0, 0, 18, 0]);
+  check('a bad CRC16 is ignored',
+        k.transaction([token(PID.SETUP, 0, 0), [...s.slice(0, -1), s[s.length - 1] ^ 1]], 0) === null);
+  const spoilt = s.slice(0, 4); spoilt.spoilt = true;
+  check('a packet run out is ignored', k.transaction([token(PID.SETUP, 0, 0), spoilt], 0) === null);
+
+  check('an unknown request is ACKed', show(setup([0x80, 6, 0, 7, 0, 0, 8, 0])) === 'd2');
+  check('and STALLs', show(inp(0, 0)) === '1e');
+  check('until the next SETUP', show(setup([0x80, 6, 0, 1, 0, 0, 18, 0])) === 'd2');
+  const first = inp(0, 0);
+  check('the device descriptor, DATA1 first, 8 bytes',
+        first?.[0] === PID.DATA1 && first.length === 11 && first[1] === 18, show(first));
+  k.endIn(true);
+  const second = inp(0, 0);
+  check('then DATA0', second?.[0] === PID.DATA0 && second[1] === DESCRIPTORS.DEVICE[8], show(second));
+  k.endIn(true);
+  inp(0, 0); k.endIn(true);
+  check('the status stage, an OUT, ACKed',
+        show(k.transaction([token(PID.OUT, 0, 0), data(PID.DATA1, [])], 0)) === 'd2');
+
+  check('endpoint 1 STALLs before SET_CONFIGURATION', show(inp(0, 1)) === '1e');
+  setup([0x00, 9, 1, 0, 0, 0, 0, 0]);
+  const zl = inp(0, 0, 1000);
+  check('a request without data: its status stage a zero-length DATA1', show(zl) === '4b 0 0', show(zl));
+  k.endIn(true);
+  check('configured from the status stage', k.configuration === 1 && k.configuredAt === 1000);
+  check('NAK before the first key is due', show(inp(0, 1, 1000 + 19 * MS)) === '5a');
+  const a = inp(0, 1, 1000 + 21 * MS);
+  check('the first report, DATA0, an a', a?.[0] === PID.DATA0 && a[3] === 0x04, show(a));
+  k.endIn(false);
+  const again = inp(0, 1, 1000 + 22 * MS);
+  check('not ACKed: the same report, the same toggle', show(again) === show(a), show(again));
+  k.endIn(true);
+  const up = inp(0, 1, 1000 + 40 * MS);
+  check('ACKed: the next, DATA1, the release', up?.[0] === PID.DATA1 && up[3] === 0, show(up));
+  k.endIn(true);
+  check('two reports taken', k.typed === 2);
+  const repeat = inp(0, 1, 1000 + 40 * MS + 501 * MS);
+  check('SET_IDLE\'s default: the report again after 500 ms',
+        repeat !== null && repeat[0] !== PID.NAK && k.next === 2, show(repeat));
+}
+
+// --- the port and the keyboard under fcc-run ---------------------------------------
+let ran = false, cycles = '';
+if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 0) {
+  const TEXT = 'Hello, World! 123 fructus_usb?\n';
+  writeFileSync('build/_kin.txt', TEXT);
+  execFileSync('tools/fcc', ['-O2', 'tests/usb-keyboard.c', '-o', 'build/_kbd']);
+  const r = spawnSync('node', ['tools/fcc-run.mjs', 'build/_kbd.bin', '--usb-keyboard', 'build/_kin.txt',
+                               '--stats', '--max', '2e8'], { encoding: 'utf8' });
+  check('tests/usb-keyboard.c exits 0', r.status === 0, `exit ${r.status} ${r.stderr.trim()}`);
+  check('and prints what was typed', r.stdout === TEXT, JSON.stringify(r.stdout));
+  check('the keyboard at address 1, caps lock on', /address 1, LEDs 0x2/.test(r.stderr), r.stderr.trim());
+  cycles = /(\d+) cycles/.exec(r.stderr)?.[1] ?? '?';
+  ran = true;
+  for (const f of ['_kin.txt', '_kbd', '_kbd.bin']) rmSync(`build/${f}`, { force: true });
+}
+
+if (bad === 0)
+  console.log(`ok    tools/usb-keyboard.js: what it ignores, STALL, NAK, toggles and retries; `
+            + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles`
+                   : 'tests/usb-keyboard.c skipped, no compiler'));
+else {
+  console.log(`FAIL  tools/usb-keyboard.js: ${bad} checks failed`);
+  process.exit(1);
+}

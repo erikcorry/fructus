@@ -1,6 +1,6 @@
-/* usb.c - fructus/usb.h on tools/fcc-run.mjs, which has no USB port: its
-   words are plain memory there, so a status of zero says idle and nothing
-   attached, and nothing waits.  What is checked is what software makes -
+/* usb.c - fructus/usb.h on tools/fcc-run.mjs with nothing plugged in: a
+   status that says idle, nothing received and nothing attached, so
+   nothing waits.  What is checked is what software makes -
    the CRCs, against packets as USB analysers show them - and that the
    helpers store the words they should.  Exits with the number of the first
    check that failed, 0 if none did.  */
