@@ -44,7 +44,7 @@ What comes from where:
   `/usr/lib/fructus/crt/include`, and the code behind them is in its C
   library - see [the main README](../README.md#the-c-library-and-the-drivers-in-it).
   So is the interrupt vector table, which the linker script asks for and
-  which sends the UART's bytes to the event queue that `main.cc` drains:
+  which sends the UART's bytes to the event queue whose handlers `main.cc` is:
   that takes the package from 0.2.0 on, as 0.1.0's library has no table.
 
 `--x11` opens a window on an X display, which Wayland desktops have through
@@ -273,7 +273,7 @@ nothing on the scrolling input, and 460800 would take every cycle.
 The 80×28 terminal draws from a copy of the screen in `.upper`, taken before
 each pass from the rows changed, so that bytes can go on arriving between its
 rows. The dense one has no room for a copy and draws from the screen itself,
-so it drains nothing while it draws: its rows are plain copies, some 1,100
+so it takes no bytes while it draws: its rows are plain copies, some 1,100
 cycles each by `memcpy`, and a pass of all 60 is about 65,000 cycles, 60
 bytes' time at 230400 baud, which wait in the queue. Either way a buffer
 holds one state of the screen, never a mix.

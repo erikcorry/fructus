@@ -53,21 +53,23 @@
 // at most, idle or at 230400 baud, where COPY's pass every other frame took
 // 1.58 and 3.05 at that rate (tools/fcc-run.mjs's model, 1,440 bytes).
 //
-// THE SERIAL LINE FILLS THE EVENT QUEUE, crt/include/fructus/events.h: the
-// UART's receive interrupt enters its own vector (crt/vectors.s), whose
-// handler puts each byte into an EVENT_RX, and drain() empties the queue into the
-// screen: at the start of each pass, before each row the normal terminal
-// draws, and all through the waits for the vertical syncs.  The line runs at 230400 baud.
-// The UART holds one byte, and the next comes 1,090 cycles later; a row is some 30,000 cycles, or 38,000 right
-// to left through bidi.cc, and the bytes that come meanwhile coalesce into
-// one event, so the ring holds what comes during a row and a drain with
+// THE SERIAL LINE FILLS THE EVENT QUEUE, crt/include/fructus/events.h, and
+// the terminal is events_run's handlers: the UART's receive interrupt
+// enters its own vector (crt/vectors.s), whose handler puts each byte into
+// an EVENT_RX, and bytes() puts them into the screen.  The drawing is in
+// steps, EVENT_STEPs, each queued behind what came during the one before:
+// a row each for the normal terminal, a whole pass for the dense one.  The
+// line runs at 230400 baud.  The UART holds one byte, and the next comes
+// 1,090 cycles later; a row is some 30,000 cycles, or 38,000 right to left
+// through bidi.cc, and the bytes that come meanwhile coalesce into one
+// event, so the ring holds what comes during a row and a handler with
 // little more than the bytes themselves.  put() is some 550 cycles a byte,
 // and at 460800 baud it would be all of them.
 //
 // THE WAIT FOR A VERTICAL SYNC is for an EVENT_LINE at line -32, the back
 // porch's first of 8n, so after the sync.  The normal terminal has the line
-// interrupt on only for the wait, which is all drain anyway; the dense one
-// has it on always, for line 472's event.
+// interrupt on only for its two waits, in which the bytes are put but
+// nothing drawn; the dense one has it on always, for line 472's event.
 #ifdef TERMINAL_DENSE
 #include "font5.h"
 #include "terminal.h"
@@ -126,7 +128,7 @@ void set_mode(uint16_t m) {
 // while nothing is drawn, so that put() can go on between its rows: in
 // .upper, which WRITETHRU's loads see and its stores do not reach, so it is
 // written in DISPLAY_CPU.  The dense terminal has no room for one and draws
-// from the screen itself, so its pass drains nothing until it is done: its
+// from the screen itself, so its pass puts nothing until it is done: its
 // rows are plain copies, some 1,100 cycles each, so a pass of all 60 is
 // some 70,000 cycles - 65 bytes' time at 230400 baud, which wait in the
 // queue.  Either way A has one state of the screen, never a mix.
@@ -250,29 +252,175 @@ bool differs(int k) {
 int8_t cursor_row = -1, cursor_cell;
 #endif
 
-// What has come from the line, into the screen, until the queue is empty
-// or an EVENT_LINE: true for that.
-bool drain() {
-  while (struct event *e = event_next()) {
-    bool line = e->type == EVENT_LINE;
-    if (e->type == EVENT_RX)
-      for (int i = 0; i < e->length; i++) put(e->data[i]);
-    event_done(e);
-    if (line) return true;
-  }
-  return false;
+// THE WORK IS IN STEPS, each an EVENT_STEP's handler, so that what comes
+// from the line is put() between them: a step queues the next when it ends,
+// behind the events that came while it ran.  At most one is in the ring;
+// one the ring had no room for is queued again by the next bytes.
+constexpr uint8_t EVENT_STEP = EVENT_USER;
+bool queued;
+
+void kick() {
+  if (!queued) queued = event_append(EVENT_STEP, nullptr, 0);
 }
 
-#ifndef TERMINAL_DENSE
-// Drain until a vertical sync has passed since the call, and so the mode
-// written before it has taken effect: until line -32, the back porch's
-// first of 8n, has begun.
-void wait_sync() {
+#ifdef TERMINAL_DENSE
+// PAGE FLIPPING.  One buffer is shown and the other, h, drawn, and they
+// trade at a vertical sync.  Drawing and flipping are apart:
+//
+// - Whenever the screen has changed and h may be written, h is brought up
+//   to date at once, in one step: the rows it is missing, those changed
+//   since and those the other buffer was given last time, its line tables,
+//   its cursor.  With nothing put() between, so h has one state of the
+//   screen.
+// - At line FLIP_LINE's event, if h has anything the shown buffer lacks,
+//   it is asked to be shown: from the sync at 490.  The flip is late in
+//   the frame so that all that comes before it shows in the next; and a
+//   pass that ends between that event and the sync asks for itself.
+// - Then the buffers have traded only once the sync is over.  The line at
+//   the asking says when, (492 - line) lines on, as the wait for a sync
+//   once did; and until then nothing is drawn, for the stores would go to
+//   the buffer still shown, and be dropped: the step queues itself again
+//   until then.
+int h = 0;                            // the hidden buffer: A, from the setup
+uint32_t traded_at;
+
+bool trading() { return (int32_t) (fructus_cycles() - traded_at) < 0; }
+
+// Show h from the next sync, if it has anything new; `late` only if that
+// is soon, a pass that ends after FLIP_LINE's event.
+void show(bool late) {
+  if (trading()) return;              // one at a time
+  if (!differs(h)) return;
+  int l = DISPLAY_LINE(DISPLAY_STATUS);
+  if (late && (l < FLIP_LINE || l > 489)) return;
+  flip(h);
+  // In the sync a mode takes at once; at its last line it might just
+  // miss, and take a frame later.
+  int lines = (l >= 491 ? 492 + 525 : 492) - l;
+  traded_at = fructus_cycles() + (uint32_t) lines * 800;
+  h = 1 - h;
+}
+
+void step(struct event *, void *) {
+  queued = false;
+  if (trading()) {
+    kick();
+    return;
+  }
+  Rows rows = dirty;
+  bool tables = moved;
+  dirty = 0;
+  moved = false;
+  missing[0] |= rows;
+  missing[1] |= rows;
+  stale[0] |= tables;
+  stale[1] |= tables;
+  int x = cursor_x;
+  int cursor = cursor_shown ? view().line[cursor_y] : -1;
+  Rows draw_rows = missing[h];
+  if (cursor != cursor_row[h] || x != cursor_cell[h]) {
+    if (cursor_row[h] >= 0) draw_rows |= (Rows) 1 << cursor_row[h];
+    if (cursor >= 0) draw_rows |= (Rows) 1 << cursor;
+  }
+  if (!draw_rows && !stale[h]) return;
+
+  if (stale[h]) line_tables();
+  for (int r = 0; r < ROWS; r++)
+    if (draw_rows >> r & 1) draw(r);
+  if (cursor >= 0 && draw_rows >> cursor & 1) draw_cursor(cursor, x, x);
+  missing[h] = 0;
+  stale[h] = false;
+  cursor_row[h] = cursor;
+  cursor_cell[h] = x;
+  show(true);
+  kick();                             // a flip leaves the other to bring up
+}
+
+void line(struct event *, void *) {
+  show(false);
+  kick();
+}
+
+void bytes(struct event *e, void *) {
+  for (int i = 0; i < e->length; i++) put(e->data[i]);
+  kick();
+}
+#else
+// B is shown and A drawn, from view(), a row a step.  Then A is shown for a
+// frame in COPY, which copies it into B, and B is shown again.  Every
+// change is drawn once, into A, and put() goes on all the while but for
+// the copy into view().
+enum Phase : uint8_t {
+  PASS,       // the next step takes the screen's changes, if any
+  ROW,        // the next draws a row
+  COPYING,    // A shown in COPY, until line -32's event: its frame has begun
+  SHOWING_B,  // B shown again, until the next -32: the copy's frame is over
+};
+Phase phase = PASS;
+Rows rows;
+int row, cursor, cell, at;
+
+void step(struct event *, void *) {
+  queued = false;
+  if (phase == PASS) {
+    Rows r = dirty;
+    bool tables = moved;
+    dirty = 0;
+    moved = false;
+    if (r || tables) {
+      set_mode(DISPLAY_CPU);
+      for (int y = 0; y < ROWS; y++)
+        if (r >> y & 1) copy.rows[y] = screen->rows[y];
+      for (int y = 0; y < ROWS; y++) copy.line[y] = screen->line[y];
+      set_mode(DISPLAY_WRITETHRU);
+    }
+    cell = cursor_x;
+    cursor = cursor_shown ? view().line[cursor_y] : -1;
+    if (cursor != cursor_row || cell != cursor_cell) {
+      if (cursor_row >= 0) r |= (Rows) 1 << cursor_row;
+      if (cursor >= 0) r |= (Rows) 1 << cursor;
+    }
+    if (!r && !tables) return;
+    if (tables) line_tables();
+    rows = r;
+    row = 0;
+    at = cell;
+    phase = ROW;
+    kick();
+    return;
+  }
+  if (phase != ROW) return;
+  while (!(rows >> row & 1)) row++;
+  int v = draw(row, cell);
+  if (row == cursor) at = v;
+  if (rows >> ++row) {
+    kick();
+    return;
+  }
+  if (cursor >= 0 && rows >> cursor & 1) draw_cursor(cursor, at, cell);
+  cursor_row = cursor;
+  cursor_cell = cell;
+  set_mode(DISPLAY_SHOW_A | DISPLAY_COPY);
   fructus_events.line[0] = -32;
   DISPLAY_LINE_IRQ_WORD = DISPLAY_LINE_IRQ_ON;
-  while (!drain()) {}
-  DISPLAY_LINE_IRQ_WORD = 0;
-  fructus_events.line[0] = EVENT_NO_LINE;
+  phase = COPYING;
+}
+
+void line(struct event *, void *) {
+  if (phase == COPYING) {
+    set_mode(DISPLAY_WRITETHRU);
+    phase = SHOWING_B;
+  } else if (phase == SHOWING_B) {
+    DISPLAY_LINE_IRQ_WORD = 0;
+    fructus_events.line[0] = EVENT_NO_LINE;
+    phase = PASS;
+    kick();
+  }
+}
+
+void bytes(struct event *e, void *) {
+  for (int i = 0; i < e->length; i++) put(e->data[i]);
+  if (phase == PASS || phase == ROW) kick();
 }
 #endif
 
@@ -311,124 +459,16 @@ int main() {
   dirty = 0;
   moved = false;
 
-  // The two getters are what link the UART's and the line's drivers; drain()
-  // takes the events itself, so events_start rather than events_run: the
-  // default ring, 1K, and the receive interrupt on.
-  events_uart_rx();
-  events_display_line();
+  // The two getters are what link the UART's and the line's drivers, and
+  // the receive interrupt on; events_run starts the default ring, 1K.
+  events_on(events_uart_rx(), bytes, nullptr);
+  events_on(events_display_line(), line, nullptr);
+  events_on(EVENT_STEP, step, nullptr);
   __uart_divisor = FRUCTUS_UART_DIV_230400;
 #ifdef TERMINAL_DENSE
+  traded_at = fructus_cycles();
   fructus_events.line[0] = FLIP_LINE;
   DISPLAY_LINE_IRQ_WORD = DISPLAY_LINE_IRQ_ON;
 #endif
-  events_start();
-
-#ifdef TERMINAL_DENSE
-  // PAGE FLIPPING.  One buffer is shown and the other, h, drawn, and they
-  // trade at a vertical sync.  Drawing and flipping are apart:
-  //
-  // - Whenever the screen has changed and h may be written, h is brought up
-  //   to date at once: the rows it is missing, those changed since and
-  //   those the other buffer was given last time, its line tables, its
-  //   cursor.  With nothing drained between, so h has one state of the
-  //   screen.
-  // - At line FLIP_LINE's event, if h has anything the shown buffer lacks,
-  //   it is asked to be shown: from the sync at 490.  The flip is late in
-  //   the frame so that all that comes before it shows in the next; and a
-  //   pass that ends between that event and the sync asks for itself.
-  // - Then the buffers have traded only once the sync is over.  The line at
-  //   the asking says when, (492 - line) lines on, as the wait for a sync
-  //   once did; and until then nothing is drawn, for the stores would go to
-  //   the buffer still shown, and be dropped.
-  int h = 0;                          // the hidden buffer: A, from the setup
-  uint32_t traded_at = fructus_cycles();
-  // Show h from the next sync, if it has anything new; `late` only if that
-  // is soon, a pass that ends after FLIP_LINE's event.
-  auto show = [&](bool late) {
-    if ((int32_t) (fructus_cycles() - traded_at) < 0) return;   // one at a time
-    if (!differs(h)) return;
-    int l = DISPLAY_LINE(DISPLAY_STATUS);
-    if (late && (l < FLIP_LINE || l > 489)) return;
-    flip(h);
-    // In the sync a mode takes at once; at its last line it might just
-    // miss, and take a frame later.
-    int lines = (l >= 491 ? 492 + 525 : 492) - l;
-    traded_at = fructus_cycles() + (uint32_t) lines * 800;
-    h = 1 - h;
-  };
-  for (;;) {
-    if (drain()) show(false);
-    if ((int32_t) (fructus_cycles() - traded_at) < 0) continue;
-
-    Rows rows = dirty;
-    bool tables = moved;
-    dirty = 0;
-    moved = false;
-    missing[0] |= rows;
-    missing[1] |= rows;
-    stale[0] |= tables;
-    stale[1] |= tables;
-    int x = cursor_x;
-    int cursor = cursor_shown ? view().line[cursor_y] : -1;
-    Rows draw_rows = missing[h];
-    if (cursor != cursor_row[h] || x != cursor_cell[h]) {
-      if (cursor_row[h] >= 0) draw_rows |= (Rows) 1 << cursor_row[h];
-      if (cursor >= 0) draw_rows |= (Rows) 1 << cursor;
-    }
-    if (!draw_rows && !stale[h]) continue;
-
-    if (stale[h]) line_tables();
-    for (int r = 0; r < ROWS; r++)
-      if (draw_rows >> r & 1) draw(r);
-    if (cursor >= 0 && draw_rows >> cursor & 1) draw_cursor(cursor, x, x);
-    missing[h] = 0;
-    stale[h] = false;
-    cursor_row[h] = cursor;
-    cursor_cell[h] = x;
-    show(true);
-  }
-#else
-  // B is shown and A drawn, from view(), with a drain between rows.  Then A
-  // is shown for a frame in COPY, which copies it into B, and B is shown
-  // again.  Every change is drawn once, into A, and put() goes on all the
-  // while but for the copy into view().
-  for (;;) {
-    drain();
-    Rows rows = dirty;
-    bool tables = moved;
-    dirty = 0;
-    moved = false;
-    if (rows || tables) {
-      set_mode(DISPLAY_CPU);
-      for (int r = 0; r < ROWS; r++)
-        if (rows >> r & 1) copy.rows[r] = screen->rows[r];
-      for (int y = 0; y < ROWS; y++) copy.line[y] = screen->line[y];
-      set_mode(DISPLAY_WRITETHRU);
-    }
-    int x = cursor_x;
-    int cursor = cursor_shown ? view().line[cursor_y] : -1;
-    if (cursor != cursor_row || x != cursor_cell) {
-      if (cursor_row >= 0) rows |= (Rows) 1 << cursor_row;
-      if (cursor >= 0) rows |= (Rows) 1 << cursor;
-    }
-    if (!rows && !tables) continue;
-
-    if (tables) line_tables();
-    int at = x;
-    for (int r = 0; r < ROWS; r++)
-      if (rows >> r & 1) {
-        drain();
-        int v = draw(r, x);
-        if (r == cursor) at = v;
-      }
-    if (cursor >= 0 && rows >> cursor & 1) draw_cursor(cursor, at, x);
-    cursor_row = cursor;
-    cursor_cell = x;
-
-    set_mode(DISPLAY_SHOW_A | DISPLAY_COPY);
-    wait_sync();                      // the copy's frame has begun
-    set_mode(DISPLAY_WRITETHRU);
-    wait_sync();                      // and ended, with B shown
-  }
-#endif
+  events_run();
 }
