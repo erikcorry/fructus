@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard FILE] [--frames DIR] [--x11 [--scale N]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N]] [--frames DIR] [--x11 [--scale N]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -49,8 +49,12 @@
 // THE USB PORT, tools/usb.js as rtl/usb.sv has it, at 0x0430, a transaction
 // at a time: with --usb-keyboard FILE a low-speed keyboard,
 // tools/usb-keyboard.js, is on connector 0 and types FILE once it is
-// configured.  Without it nothing is plugged in.  Its interrupt is [cpu.irq]
-// usb.  --stats says how many of the keyboard's reports the program took.
+// configured, and --usb-keyboard1 FILE one on connector 1.  Without them
+// nothing is plugged in.  --usb-unplug FROM,TO unplugs each keyboard from
+// FROM ms to TO ms of the machine's time, and --usb-noise N disturbs one
+// transaction in N, as tools/usb.js says.  Its interrupt is [cpu.irq] usb.
+// --stats says how many of each keyboard's reports the program took, and
+// how often it was configured.
 //
 // The cycle counter at 0x0424 (`__cycles') is the I/O page's own, in
 // tools/sim.js and rtl/cpu.sv alike; crt/include/fructus/cycles.h reads it.
@@ -76,7 +80,8 @@ import { attachUsb } from './usb.js';
 import { UsbKeyboard } from './usb-keyboard.js';
 
 const args = process.argv.slice(2);
-let flashFile = null, flashSave = null, keyboard = null;
+let flashFile = null, flashSave = null, unplug = null, noise = 0;
+const keyboards = [null, null], texts = [null, null];
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--max') max = Number(args[++i]);
@@ -85,14 +90,17 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--paced') paced = true;
   else if (args[i] === '--flash') flashFile = args[++i];
   else if (args[i] === '--flash-save') flashSave = args[++i];
-  else if (args[i] === '--usb-keyboard') keyboard = new UsbKeyboard({ text: readFileSync(args[++i], 'latin1') });
+  else if (args[i] === '--usb-keyboard') texts[0] = readFileSync(args[++i], 'latin1');
+  else if (args[i] === '--usb-keyboard1') texts[1] = readFileSync(args[++i], 'latin1');
+  else if (args[i] === '--usb-unplug') unplug = args[++i].split(',').map(Number);
+  else if (args[i] === '--usb-noise') noise = Number(args[++i]);
   else if (args[i] === '--frames') frames = args[++i];
   else if (args[i] === '--x11') x11 = true;
   else if (args[i] === '--scale') scale = Number(args[++i]);
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard FILE] [--frames DIR] [--x11 [--scale N]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N]] [--frames DIR] [--x11 [--scale N]]');
   process.exit(2);
 }
 
@@ -161,7 +169,9 @@ m.irq = () => {
 
 const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined);
 attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io });
-const usb = attachUsb(m, { late: () => gpu.late(), devices: [keyboard, null], io: spec.cpu.io });
+for (let k = 0; k < 2; k++)
+  if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug });
+const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.cpu.io, noise });
 
 const win = x11 ? await openWindow({ title: file, scale }) : null;
 if (frames) mkdirSync(frames, { recursive: true });
@@ -195,9 +205,12 @@ if (why === 'stopped') {
 }
 if (stats)
   console.error(`${m.count} instructions, ${m.cycles()} cycles, r0 = ${m.R[0]}`);
-if (keyboard && stats)
-  console.error(`fcc-run: the USB keyboard's reports, ${keyboard.typed} of ${keyboard.schedule.length} taken; `
-              + `address ${keyboard.address}, LEDs 0x${keyboard.leds.toString(16)}`);
+if (noise && stats) console.error(`fcc-run: USB noise disturbed ${usb.noisy} of ${usb.transactions} transactions`);
+keyboards.forEach((keyboard, k) => {
+  if (keyboard && stats)
+    console.error(`fcc-run: the USB keyboard on connector ${k}: its reports, ${keyboard.typed} of ${keyboard.schedule.length} taken; `
+                + `address ${keyboard.address}, LEDs 0x${keyboard.leds.toString(16)}, configured ${keyboard.configurations} times`);
+});
 if (input && (stats || lost))
   console.error(`fcc-run: ${next} of ${input.length} bytes of input sent, ${lost} lost to overrun`);
 if (why !== 'halted') {

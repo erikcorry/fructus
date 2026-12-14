@@ -216,7 +216,7 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
         # classifies outcomes by matching `error:' in the output, so promoting
         # warnings to errors there would file working programs as compile
         # failures.
-        for c in libc malloc events events-uart events-line; do
+        for c in libc malloc events events-uart events-line events-usb; do
             $CCC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/$c.c -o $crt/$c.o
             $X/fructus-elf-ar rc $new $crt/$c.o
         done

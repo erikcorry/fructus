@@ -29,6 +29,13 @@
 //
 // TIME is the port's cycle count at 25.175 MHz: typing starts `start' ms
 // after SET_CONFIGURATION, each key held `hold' ms, the next `every' ms on.
+//
+// UNPLUGGED, with `unplug: [from, to]' in ms of the machine's time: its wire
+// is SE0 and it answers nothing, and plugged in again it has lost its
+// address and configuration, as a device that lost its power has.  The
+// typing goes on from where it stopped, `start' ms after it is configured
+// again - a release first if a key was down.  `configurations' counts the
+// SET_CONFIGURATIONs.
 // =============================================================================
 
 import { crc16 } from './usb.js';
@@ -80,8 +87,13 @@ export const keyOf = (c) => KEYS.get(c);
 const report = (mods, usage) => [mods, 0, usage, 0, 0, 0, 0, 0];
 
 export class UsbKeyboard {
-  constructor({ text = '', start = 20, hold = 15, every = 30 } = {}) {
+  constructor({ text = '', start = 20, hold = 15, every = 30, unplug = null } = {}) {
     this.schedule = [];
+    this.start = start * MS;
+    this.unplug = unplug && unplug.map((ms) => ms * MS);
+    this.off = false;
+    this.configurations = 0;
+    this.next = 0;                        // the next report of the schedule
     let at = start * MS;
     for (const c of text) {
       const k = KEYS.get(c);
@@ -105,13 +117,19 @@ export class UsbKeyboard {
     this.idle = 125;                      // 500 ms, in 4 ms
     this.ep0 = { stage: 'idle', stall: false };
     this.toggle1 = 0;
-    this.next = 0;                        // the next report of the schedule
     this.current = report(0, 0);
     this.lastSent = -1;
     this.inFlight = null;
   }
 
   suspend() { this.suspended = true; }
+
+  plugged(now) {
+    const off = this.unplug !== null && now >= this.unplug[0] && now < this.unplug[1];
+    if (off && !this.off) { this.busReset(); this.suspended = false; }
+    this.off = off;
+    return !off;
+  }
 
   // A token's three bytes, or null if it is not one for this device.
   token(p) {
@@ -207,8 +225,11 @@ export class UsbKeyboard {
     }
     if (e.stage === 'status-out' || e.stage === 'in') {          // the status stage
       e.stage = 'idle';
+      e.done = true;
       return [PID.ACK];
     }
+    // The status stage's OUT again, its ACK lost: ACKed again.
+    if (e.stage === 'idle' && e.done && bytes.length === 0) return [PID.ACK];
     return [PID.STALL];
   }
 
@@ -218,7 +239,9 @@ export class UsbKeyboard {
     if (e.type === 0x00 && e.req === 5) this.address = e.value & 0x7f;
     if (e.type === 0x00 && e.req === 9) {
       this.configuration = e.value;
-      this.configuredAt = e.value ? now : -1;
+      const n = this.next < this.schedule.length ? this.schedule[this.next].at - this.start : 0;
+      this.configuredAt = e.value ? now - n : -1;
+      if (e.value) this.configurations++;
       this.toggle1 = 0;
     }
     if (e.type === 0x21 && e.req === 0x0a) this.idle = e.value >> 8;

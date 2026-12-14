@@ -47,13 +47,29 @@ extern "C" {
 #define EVENT_NOP   0      /* nothing: padding */
 #define EVENT_RX    1      /* bytes from the UART, 1 - 255 of them */
 #define EVENT_LINE  2      /* the display reached a line: int16_t, 2 bytes */
-/* 3 - 7 are the system's to come; 8 - 15 the program's own.  Those sixteen
+#define EVENT_USB   3      /* the USB port's interrupt: its driver's own */
+#define EVENT_KEY   4      /* a key pressed or released: struct event_key */
+/* 5 - 7 are the system's to come; 8 - 15 the program's own.  Those sixteen
    have handlers, events_on; a type above them may be appended and taken
    with event_next, but events_run frees it unseen.  */
 #define EVENT_USER  8
 #define EVENT_TYPES 16
 
 #define EVENT_NO_LINE ((int16_t) 0x8000)
+
+/* EVENT_KEY's payload.  `usage' is the key, by the HID usage tables'
+   keyboard page: 0x04 - 0x1d a - z, 0x28 Enter, 0x4f - 0x52 the arrows,
+   0xe0 - 0xe7 the modifiers - left control, shift, alt, GUI, then the
+   right ones - which come as keys of their own as well as bits in
+   `modifiers', in the same order.  `ch' is the character, US layout with
+   shift heeded and nothing else, or 0 for a key that has none.  */
+struct event_key {
+  uint8_t usage;
+  uint8_t modifiers;
+  uint8_t down;                /* 1 pressed, 0 released */
+  char ch;
+  uint8_t port;                /* the USB connector, 0 or 1 */
+};
 
 struct event {
   uint8_t type;
@@ -156,9 +172,19 @@ void events_run (void) __attribute__ ((noreturn));
    events_display_line: EVENT_LINE, the display's line interrupt, for the
    lines in fructus_events.line.  The program turns the interrupt on,
    DISPLAY_LINE_IRQ_WORD, and may keep it on only while it waits: it comes
-   every eighth line.  */
+   every eighth line.
+
+   events_usb_keyboard: EVENT_KEY, a key pressed or released on a boot
+   keyboard on either of the USB port's connectors, crt/events-usb.c,
+   which has the whole of how.  The port's interrupt only puts an
+   EVENT_USB, and the driver is events_run's handler for those, so the
+   keyboards need events_run, and the program leaves EVENT_USB alone.  A
+   keyboard is found within about 150 ms of being plugged in, and one
+   unplugged has its keys still down released.  The port is the driver's:
+   fructus/usb.h is for a program without it.  */
 uint8_t events_uart_rx (void);
 uint8_t events_display_line (void);
+uint8_t events_usb_keyboard (void);
 
 /* A DRIVER, for one more device: a file of its own in crt/ - fcc builds
    each into libc.a - with a getter that turns the device's interrupt on,

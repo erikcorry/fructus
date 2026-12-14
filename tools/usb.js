@@ -34,9 +34,18 @@
 //   endIn(acked) - after an answer that was data: whether the host ACKed.
 //   busReset() - its connector's reset bit has been set and cleared.
 //   suspend() - 3 ms passed with no packet and no keep-alive.
+//   plugged(now) - optional: false while it is unplugged, when its wire
+//       is SE0 and nothing answers.
 //
 // A suspended device is woken by the next transaction, which it misses:
 // as near as this comes to a resume's ten milliseconds.
+//
+// NOISE, with `noise: N': one transaction in N, picked by a fixed
+// pseudo-random sequence, goes wrong in one of four ways, in turn - the
+// host's packets never reach the device; the device's answer never reaches
+// the host; a DATA answer has a bit flipped, so the port does not ACK it;
+// the port's ACK of one never reaches the device - which a driver's
+// retries and toggles are for.  `port.noisy' counts them.
 // =============================================================================
 
 import { loadSpec } from './isa.js';
@@ -71,7 +80,7 @@ export function crc16(bytes) {
 // A data packet's CRC16 is good, as the port's residue check finds it.
 const crcGood = (p) => p.length >= 3 && crc16(p.slice(1, -2)) === (p[p.length - 2] | p[p.length - 1] << 8);
 
-export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu.io } = {}) {
+export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu.io, noise = 0 } = {}) {
   const DATA = io.usb_data, STAT = io.usb_status, CTRL = io.usb_ctrl;
   const peek = m.peek.bind(m), poke = m.poke.bind(m);
   const now = () => m.cyc;
@@ -82,16 +91,27 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
   let ctrl = 0;                                // the settings, commands aside
   let doneAt = 0, eopAt = Infinity, tmoAt = Infinity, replyAt = Infinity;
   let crcOk = false, error = false, frameCleared = 0, pendingCount = 0;
+  let crcShown = false;                        // crc_ok, the last answer's, kept as the RTL's register is
   let dataCount = -1, ctrlLo = null, ctrlCount = -1;
   const resetFrom = [-1, -1];
   const quietFrom = [0, 0];                    // when each wire last saw traffic
 
+  let seed = 1, turn = 0;
+  const disturb = () => {
+    if (!noise) return null;
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0;
+    if (seed % noise) return null;
+    port.noisy++;
+    return ['lost', 'unheard', 'spoilt', 'unacked'][turn++ & 3];
+  };
+
   const port = {
-    devices, transactions: 0,
+    devices, transactions: 0, noisy: 0,
     get ctrl() { return ctrl; },
   };
 
   const keepalive = () => (ctrl & 0x008) !== 0;
+  const plugged = (k, t) => devices[k] !== null && (!devices[k].plugged || devices[k].plugged(t));
   const which = () => (ctrl & 0x040) ? 1 : 0;
 
   // A wire with keep-alive on is never quiet; one without it has been
@@ -121,9 +141,19 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     if (keepalive()) quietFrom[0] = quietFrom[1] = s;
     quietFrom[k] = end;
     let reply = null;
-    if (d && !(ctrl & (k ? 0x020 : 0x010))) {
+    const fault = plugged(k, s) ? disturb() : null;
+    if (plugged(k, s) && !(ctrl & (k ? 0x020 : 0x010)) && fault !== 'lost') {
       if (d.suspended) d.suspended = false;     // woken, and the packet missed
       else reply = d.transaction(packets, s);
+    }
+    const replyData = reply && ((reply[0] & 0x0f) === 0x03 || (reply[0] & 0x0f) === 0x0b);
+    if (reply && fault === 'unheard') {
+      if (replyData) d.endIn(false);
+      reply = null;
+    }
+    if (replyData && fault === 'spoilt') {
+      reply = reply.slice();
+      reply[1] ^= 0x01;                         // a byte of the data, or of the CRC
     }
     if (!reply) {
       tmoAt = end + 20 * BIT;
@@ -141,7 +171,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     const isData = (reply[0] & 0x0f) === 0x03 || (reply[0] & 0x0f) === 0x0b;
     if (ack && crcOk) {
       doneAt = eopAt + 4 * BIT + packetBits([0xd2]) * BIT;
-      if (isData) d.endIn(true);
+      if (isData) d.endIn(fault !== 'unacked');
     } else {
       doneAt = eopAt + 2 * BIT;
       if (isData) d.endIn(false);
@@ -177,13 +207,14 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
   function status(t) {
     const busy = t < doneAt;
     const eop = t >= eopAt, tmo = t >= tmoAt;
+    if (eop) crcShown = crcOk;
     if (t >= replyAt) rxw = pendingCount;
     const frame = Math.floor(t / FRAME) > frameCleared;
     const line = (k) => {
-      if (!devices[k] || resetFrom[k] >= 0) return 0;
+      if (!plugged(k, t) || resetFrom[k] >= 0) return 0;
       return 2;                                 // J: D- high, low speed
     };
-    return (busy ? 1 : 0) | (eop ? 0x002 : 0) | (eop && crcOk ? 0x004 : 0) | (tmo ? 0x008 : 0)
+    return (busy ? 1 : 0) | (eop ? 0x002 : 0) | (crcShown ? 0x004 : 0) | (tmo ? 0x008 : 0)
          | (frame ? 0x010 : 0) | (error ? 0x020 : 0) | line(0) << 6 | line(1) << 8 | (rxw & 15) << 10;
   }
 
@@ -199,7 +230,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
       if (m.count === dataCount) txm[(txw - 1) & 15] |= (v & 1) << 8;
     } else if (a === STAT) {
       const s = status(t);
-      if ((v & 0x002) && (s & 0x002)) eopAt = Infinity;
+      if ((v & 0x002) && (s & 0x002)) eopAt = Infinity;   // crc_ok stays
       if ((v & 0x008) && (s & 0x008)) tmoAt = Infinity;
       if (v & 0x010) frameCleared = Math.floor(t / FRAME);
       if (v & 0x020) error = false;

@@ -447,7 +447,8 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
     # --- the USB port and a keyboard on the simulator ------------------------
     # tools/usb.js and tools/usb-keyboard.js: the keyboard alone, and
     # tests/usb-keyboard.c enumerating it through fructus/usb.h and reading
-    # what it types.
+    # what it types; and crt/events-usb.c, the driver, through
+    # tests/usb-keys.c, on either connector, both, with noise and unplugged.
     if node tests/usb-keyboard-check.mjs; then :; else fail=1; fi
 
     # --- a tail call through a pointer keeps its target ---------------------

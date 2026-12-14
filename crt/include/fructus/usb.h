@@ -32,7 +32,9 @@
    a status of zero is idle, nothing received and nothing attached.
    tools/fcc-run.mjs has the port, tools/usb.js, and with --usb-keyboard
    FILE a keyboard on connector 0, tools/usb-keyboard.js, that types FILE;
-   tests/usb-keyboard.c enumerates it with what is here.
+   tests/usb-keyboard.c enumerates it with what is here.  A program on
+   events_run has the keyboard driver instead, events_usb_keyboard in
+   fructus/events.h, and then the port is the driver's.
 
    THE STATUS AND THE BYTES RECEIVED ARE LOADED THROUGH fructus/io.h's
    window, and only so; __usb_ctrl is plain memory beneath, and reads as

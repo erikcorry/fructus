@@ -276,9 +276,10 @@ so a program carries only what it calls.
 - `crt/libc.c`: strings, `ctype`, `strtol`, `qsort`, `printf`
 - `crt/malloc.c`: the heap
 - `crt/events.c`: the event queue and the event loop
-- `crt/events-uart.c`, `crt/events-line.c`: the drivers, one member each, for
-  the UART's received bytes and the display's line interrupt, each with the
-  handler for its interrupt line
+- `crt/events-uart.c`, `crt/events-line.c`, `crt/events-usb.c`: the drivers,
+  one member each, for the UART's received bytes, the display's line
+  interrupt and keyboards on the USB port, each with the handler for its
+  interrupt line
 - `crt/vectors.s`: the interrupt vector table, linked only by
   `ld/fructus-writethru.ld`, which asks for it: each interrupt line goes to
   its driver's handler, and every fault halts
@@ -817,8 +818,17 @@ the helpers that store tokens and data packets, and the CRCs;
 `tests/usb-check.mjs` holds the RTL to a device model on each connector.
 `tools/fcc-run.mjs --usb-keyboard FILE` puts the port, `tools/usb.js`, a
 transaction at a time, and a boot keyboard that types FILE,
-`tools/usb-keyboard.js`, on the simulator; `tests/usb-keyboard.c` enumerates
-it through `usb.h`.
+`tools/usb-keyboard.js`, on the simulator - `--usb-keyboard1` on the other
+connector, `--usb-unplug` and `--usb-noise` for what goes wrong on a real
+wire; `tests/usb-keyboard.c` enumerates it through `usb.h`.
+`crt/events-usb.c` is the driver, for a program on `events_run`: the port's
+interrupt only puts an event, and the driver, that event's handler, finds,
+resets and enumerates a boot keyboard on either connector, polls it, and
+puts an `EVENT_KEY` for each key pressed or released. Its own code takes
+about 2% of the processor with nothing plugged in, most of it looking at
+both wires every 1 ms frame, and 3% with a keyboard, besides the queue's
+share of a thousand events a second (tests/usb-keys.c and a profile,
+2026-12-14).
 The two buffers are two block RAMs. With the UART and SPI, the system is 5181
 logic cells against 5121 with the single-connector port that interrupted a
 byte at a time; the HDMI build 5210 against 5166 (2026-12-14).

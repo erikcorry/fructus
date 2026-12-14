@@ -16,8 +16,16 @@
 // THE PORT AND THE KEYBOARD under tools/fcc-run.mjs: tests/usb-keyboard.c,
 // through fructus/usb.h, waits for the device, resets the bus, enumerates
 // it, sets the LEDs and prints what it types, which must be the text, and
-// fcc-run's --stats the address and LEDs the keyboard ended with.  Skipped
-// when the compiler is not built.
+// fcc-run's --stats the address and LEDs the keyboard ended with.
+//
+// THE DRIVER, crt/events-usb.c, under fcc-run: tests/usb-keys.c, an
+// events_run program that prints the key events' characters, each after
+// its connector's number, and checks the presses and releases pair up.  A
+// keyboard on connector 0, on 1, and on both with --usb-noise - packets
+// lost, answers lost, data spoilt, ACKs lost - must each have its line
+// come out whole; unplugged while a key is down, and for a 1 ms glitch
+// that only the unanswered polls show, it must be configured again and
+// lose nothing.  Skipped when the compiler is not built.
 // =============================================================================
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -92,7 +100,7 @@ const show = (r) => (r ? r.map((b) => b.toString(16)).join(' ') : 'null');
 }
 
 // --- the port and the keyboard under fcc-run ---------------------------------------
-let ran = false, cycles = '';
+let ran = false, cycles = '', driverCycles = '';
 if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 0) {
   const TEXT = 'Hello, World! 123 fructus_usb?\n';
   writeFileSync('build/_kin.txt', TEXT);
@@ -104,13 +112,37 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
   check('the keyboard at address 1, caps lock on', /address 1, LEDs 0x2/.test(r.stderr), r.stderr.trim());
   cycles = /(\d+) cycles/.exec(r.stderr)?.[1] ?? '?';
   ran = true;
-  for (const f of ['_kin.txt', '_kbd', '_kbd.bin']) rmSync(`build/${f}`, { force: true });
+
+  const TEXT1 = 'connector one\n';
+  writeFileSync('build/_kin1.txt', TEXT1);
+  execFileSync('tools/fcc', ['-O2', '-T', 'ld/fructus-writethru.ld', 'tests/usb-keys.c', '-o', 'build/_keys']);
+  const drive = (what, args, lines, configured) => {
+    const r = spawnSync('node', ['tools/fcc-run.mjs', 'build/_keys.bin', ...args, '--stats', '--max', '2e8'],
+                        { encoding: 'latin1' });
+    const got = [0, 1].map((k) => [...r.stdout.matchAll(/(\d)([\s\S])/g)]
+      .filter((m) => Number(m[1]) === k).map((m) => m[2]).join(''));
+    const times = [...r.stderr.matchAll(/configured (\d+) times/g)].map((m) => Number(m[1]));
+    check(`the driver, ${what}: exits 0`, r.status === 0, `exit ${r.status} ${r.stderr.trim()}`);
+    check(`the driver, ${what}: the lines typed`, got[0] === lines[0] && got[1] === lines[1], JSON.stringify(got));
+    check(`the driver, ${what}: configured ${configured}`, times.join() === configured.join(), r.stderr.trim());
+    return /(\d+) cycles/.exec(r.stderr)?.[1] ?? '?';
+  };
+  driverCycles = drive('connector 0', ['--usb-keyboard', 'build/_kin.txt'], [TEXT, ''], [1]);
+  drive('connector 1', ['--usb-keyboard1', 'build/_kin1.txt'], ['', TEXT1], [1]);
+  for (const n of [3, 5])
+    drive(`both, noise 1 in ${n}`, ['--usb-keyboard', 'build/_kin.txt', '--usb-keyboard1', 'build/_kin1.txt',
+                                    '--usb-noise', String(n)], [TEXT, TEXT1], [1, 1]);
+  drive('unplugged 100 ms', ['--usb-keyboard', 'build/_kin.txt', '--usb-unplug', '405,505'], [TEXT, ''], [2]);
+  drive('unplugged 1 ms', ['--usb-keyboard', 'build/_kin.txt', '--usb-unplug', '300,301'], [TEXT, ''], [2]);
+  for (const f of ['_kin.txt', '_kin1.txt', '_kbd', '_kbd.bin', '_keys', '_keys.bin'])
+    rmSync(`build/${f}`, { force: true });
 }
 
 if (bad === 0)
   console.log(`ok    tools/usb-keyboard.js: what it ignores, STALL, NAK, toggles and retries; `
-            + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles`
-                   : 'tests/usb-keyboard.c skipped, no compiler'));
+            + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles; `
+                   + `crt/events-usb.c on either connector, both with noise, unplugged: the line in ${driverCycles}`
+                   : 'tests/usb-keyboard.c and crt/events-usb.c skipped, no compiler'));
 else {
   console.log(`FAIL  tools/usb-keyboard.js: ${bad} checks failed`);
   process.exit(1);
