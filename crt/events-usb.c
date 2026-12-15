@@ -29,7 +29,7 @@
    keyboard that goes is sent releases for its keys still down.
 
    THE KEYS' CHARACTERS are here, below: three layouts, DK's dead keys and
-   the letters they make, and the repeat, so a program has a key's
+   the letters they make, Caps Lock and its light, and the repeat, so a program has a key's
    character as a code point and needs no tables of its own.
 
    ONE ENGINE, TWO WIRES: a transaction at a time, `busy' the connector
@@ -96,9 +96,11 @@ enum { EMPTY, DEBOUNCE, RESET, RECOVER, ENUMERATE, RUN, DEAD };
 /* The control transfers of an enumeration, in order.  SET_IDLE and the
    report descriptor may be STALLed: some keyboards do.  The report
    descriptor is fetched and thrown away, as some keyboards send no
-   reports until it has been asked for.  */
+   reports until it has been asked for.  SET_LEDS, SET_REPORT of the
+   output report, is the last, and is also sent alone, from RUN and back to
+   it, when the lights change; it may be STALLed too.  */
 enum { GET_DEVICE, SET_ADDRESS, GET_CONFIG, SET_CONFIG, SET_IDLE, GET_REPORT,
-       SET_PROTOCOL, STEPS };
+       SET_PROTOCOL, SET_LEDS, STEPS };
 
 /* A control transfer's stages.  */
 enum { SETUP, DATA, STATUS };
@@ -123,6 +125,8 @@ struct keyboard
 
   uint8_t report[8];            /* the last report, for what changed */
   uint8_t dead;                 /* a dead key's accent, 1 + its index, or 0 */
+  uint8_t leds;                 /* the lights last sent */
+  uint8_t run_toggle;           /* endpoint 1's, while SET_LEDS is out */
   uint8_t repeat;               /* the key that repeats, or 0 */
   uint16_t repeat_ch, repeat_at;  /* its character, and when next */
 };
@@ -153,6 +157,13 @@ reached (uint16_t now, uint16_t t)
    repeat, SET_IDLE's, is a report again, which changes nothing.  */
 enum { US, UK, DK, LAYOUTS };
 static uint8_t layout;
+
+/* CAPS LOCK is one for both connectors, as the layout is, and their
+   lights show it: HID's output report, bit 1.  It shifts a key whose
+   plain character is a small letter, ASCII's or Latin-1's - DK's æ ø å
+   too - and shift with it unshifts.  */
+#define CAPS_LIGHT 0x02
+static uint8_t lights;
 
 static const char plain[] =
   "abcdefghijklmnopqrstuvwxyz1234567890\n\x1b\b\t -=[]\\#;'`,./";
@@ -227,7 +238,14 @@ character (uint8_t usage, uint8_t *modifiers)
           return c;
         }
     }
-  return lookup (usage, *modifiers & 0x22 ? SHIFT : PLAIN);
+  uint8_t shift = (*modifiers & 0x22) != 0;
+  if (lights & CAPS_LIGHT)
+    {
+      uint16_t c = lookup (usage, PLAIN);
+      if ((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7))
+        shift ^= 1;
+    }
+  return lookup (usage, shift ? SHIFT : PLAIN);
 }
 
 /* THE ACCENTED LETTERS, every one Unicode has that is an ASCII letter and
@@ -299,6 +317,12 @@ key (struct keyboard *d, uint8_t usage, uint8_t modifiers, uint8_t down, uint16_
     }
   uint16_t ch = character (usage, &modifiers);
   d->repeat = 0;
+  if (usage == 0x39)
+    {
+      lights ^= CAPS_LIGHT;
+      put_key (d, usage, modifiers, 1, 0);
+      return;
+    }
   if (usage == 0x2c && (modifiers & 0x11) && !(modifiers & ~0x11))
     {
       layout = layout + 1 < LAYOUTS ? layout + 1 : 0;
@@ -451,6 +475,7 @@ setup_packet (struct keyboard *d, uint8_t s[8])
     [SET_IDLE] = { 0x21, 0x0a, 0, 0, 0, 0, 0, 0 },
     [GET_REPORT] = { 0x81, 6, 0, 0x22, 0, 0, 255, 0 },
     [SET_PROTOCOL] = { 0x21, 0x0b, 0, 0, 0, 0, 0, 0 },
+    [SET_LEDS] = { 0x21, 0x09, 0, 2, 0, 0, 1, 0 },
   };
   for (int i = 0; i < 8; i++)
     s[i] = requests[d->step][i];
@@ -476,12 +501,21 @@ start (struct keyboard *d, uint16_t now)
     {
       uint8_t s[8];
       setup_packet (d, s);
+      if (d->step == SET_LEDS)
+        d->leds = lights;
       d->in = s[0] & 0x80;
       d->length = s[6] | s[7] << 8;
       d->got = 0;
       d->pos = 0;
       fructus_usb_put_token (FRUCTUS_USB_SETUP, d->address, 0);
       fructus_usb_put_data (FRUCTUS_USB_DATA0, s, 8);
+      go (k, 0, now);
+    }
+  else if (d->stage == DATA && !d->in)
+    {
+      /* SET_LEDS's one byte.  */
+      fructus_usb_put_token (FRUCTUS_USB_OUT, d->address, 0);
+      fructus_usb_put_data (FRUCTUS_USB_DATA1, &d->leds, 1);
       go (k, 0, now);
     }
   else if (d->stage == DATA || !d->in)
@@ -532,6 +566,26 @@ enumerate (struct keyboard *d, uint8_t step, uint16_t due)
   d->due = due;
 }
 
+/* Enumerated, or SET_LEDS sent: endpoint 1 is polled, its toggle as it
+   was - 0 after SET_CONFIG, which the struct starts with.  */
+static void
+finish (struct keyboard *d)
+{
+  d->state = RUN;
+  d->toggle = d->run_toggle;
+  tries[d->port] = 0;
+}
+
+/* The lights, if they have changed: SET_LEDS, from RUN and back.  */
+static void
+light (struct keyboard *d, uint16_t now)
+{
+  if (d->state != RUN || d->leds == lights || busy == d->port)
+    return;
+  d->run_toggle = d->toggle;
+  enumerate (d, SET_LEDS, now);
+}
+
 /* A stage of a control transfer is over, well: the next, or the next
    step.  */
 static void
@@ -540,7 +594,7 @@ advance (struct keyboard *d, uint16_t now)
   d->due = now;
   if (d->stage == SETUP)
     {
-      d->stage = d->in && d->length ? DATA : STATUS;
+      d->stage = d->length ? DATA : STATUS;
       d->toggle = 1;
       return;
     }
@@ -565,9 +619,7 @@ advance (struct keyboard *d, uint16_t now)
       enumerate (d, d->step + 1, d->due);
       return;
     }
-  d->state = RUN;
-  d->toggle = 0;
-  tries[d->port] = 0;
+  finish (d);
 }
 
 /* Connector k's transaction has ended, with status s: an answer, from its
@@ -640,8 +692,16 @@ answer (struct keyboard *d, uint16_t s, uint16_t now)
          device out of step with us - an ACK lost - so start again.  */
       if (d->step == SET_IDLE || d->step == GET_REPORT)
         enumerate (d, d->step + 1, now);
+      else if (d->step == SET_LEDS)
+        finish (d);
       else
         forget (d, now);
+      return;
+    }
+  if (d->stage == DATA && !d->in)
+    {
+      if (pid == FRUCTUS_USB_ACK)
+        advance (d, now);
       return;
     }
   if (d->stage == DATA)
@@ -748,6 +808,8 @@ usb (struct event *e, void *context)
   watch (&keyboards[1], now);
   repeat (&keyboards[0], now);
   repeat (&keyboards[1], now);
+  light (&keyboards[0], now);
+  light (&keyboards[1], now);
   if (busy < 0)
     {
       int k = last ^ 1;

@@ -138,7 +138,7 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
   const TEXT1 = 'connector one\n';
   writeFileSync('build/_kin1.txt', TEXT1);
   execFileSync('tools/fcc', ['-O2', 'tests/usb-keys.c', '-o', 'build/_keys']);
-  const drive = (what, args, lines, configured) => {
+  const drive = (what, args, lines, configured, leds = null) => {
     const r = spawnSync('node', ['tools/fcc-run.mjs', 'build/_keys.bin', ...args, '--stats', '--max', '2e8'],
                         { encoding: 'utf8' });
     // fcc-run writes a byte as the character of that number, so the UTF-8
@@ -150,6 +150,10 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
     check(`the driver, ${what}: exits 0`, r.status === 0, `exit ${r.status} ${r.stderr.trim()}`);
     check(`the driver, ${what}: the lines typed`, got[0] === lines[0] && got[1] === lines[1], JSON.stringify(got));
     check(`the driver, ${what}: configured ${configured}`, times.join() === configured.join(), r.stderr.trim());
+    if (leds) {
+      const lit = [...r.stderr.matchAll(/LEDs 0x(\w+)/g)].map((m) => Number.parseInt(m[1], 16));
+      check(`the driver, ${what}: the lights ${leds}`, lit.join() === leds.join(), r.stderr.trim());
+    }
     return /(\d+) cycles/.exec(r.stderr)?.[1] ?? '?';
   };
   driverCycles = drive('connector 0', ['--usb-keyboard', 'build/_kin.txt'], [TEXT, ''], [1]);
@@ -168,17 +172,27 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
   writeFileSync('build/_kdk.txt', DK);
   drive('UK', ['--usb-keyboard', 'build/_kuk.txt'], [UK.replaceAll('\0', ''), ''], [1]);
   drive('DK', ['--usb-keyboard', 'build/_kdk.txt'], [DK.replaceAll('\0', ''), ''], [1]);
+  // Caps Lock: letters, Latin-1's too, shifted, and shift unshifting them;
+  // both keyboards lit; then off again.
+  const CAPS = '\x1fab1 Ab\0\0æ\n', CAPS1 = '12345x\n', CAPS_OFF = '\x1fa\x1fb\n';
+  writeFileSync('build/_kcaps.txt', CAPS);
+  writeFileSync('build/_kcaps1.txt', CAPS1);
+  writeFileSync('build/_kcapsoff.txt', CAPS_OFF);
+  drive('Caps Lock', ['--usb-keyboard', 'build/_kcaps.txt'], ['AB1 aB\u00c6\n', ''], [1], [2]);
+  drive('Caps Lock on both', ['--usb-keyboard', 'build/_kcaps.txt', '--usb-keyboard1', 'build/_kcaps1.txt'],
+        ['AB1 aB\u00c6\n', '12345X\n'], [1, 1], [2, 2]);
+  drive('Caps Lock off', ['--usb-keyboard', 'build/_kcapsoff.txt'], ['Ab\n', ''], [1], [0]);
   // Each key held 650 ms: down at 0, again at 500, 533, 566, 599 and 632.
   writeFileSync('build/_krep.txt', 'ab\n');
   drive('keys held', ['--usb-keyboard', 'build/_krep.txt', '--usb-hold', '650'], ['aaaaaabbbbbb\n', ''], [1]);
-  for (const f of ['_kin.txt', '_kin1.txt', '_kuk.txt', '_kdk.txt', '_krep.txt', '_kbd', '_kbd.bin', '_keys', '_keys.bin'])
+  for (const f of ['_kin.txt', '_kin1.txt', '_kuk.txt', '_kdk.txt', '_krep.txt', '_kcaps.txt', '_kcaps1.txt', '_kcapsoff.txt', '_kbd', '_kbd.bin', '_keys', '_keys.bin'])
     rmSync(`build/${f}`, { force: true });
 }
 
 if (bad === 0)
   console.log(`ok    tools/usb-keyboard.js and x11-keys.js: what it ignores, STALL, NAK, toggles and retries; `
             + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles; `
-                   + `crt/events-usb.c on either connector, both with noise, unplugged, UK, DK and repeat: the line in ${driverCycles}`
+                   + `crt/events-usb.c on either connector, both with noise, unplugged, UK, DK, repeat and Caps Lock: the line in ${driverCycles}`
                    : 'tests/usb-keyboard.c and crt/events-usb.c skipped, no compiler'));
 else {
   console.log(`FAIL  tools/usb-keyboard.js: ${bad} checks failed`);

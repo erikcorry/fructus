@@ -74,7 +74,9 @@ extern "C" {
    DK's dead keys, the accents ` ´ ^ ~ and ¨, type nothing, and the next
    key types the letter with its accent, one of the 111 there are for
    ASCII letters, or the accent and then its own character; space types
-   the accent alone.
+   the accent alone.  Caps Lock, one for both connectors as the layout is,
+   shifts a key whose plain character is a small letter, ASCII's or
+   Latin-1's, and shift with it unshifts; both keyboards' lights show it.
 
    A key held repeats, the last pressed, from 500 ms 30 times a second
    until it is released or another is pressed: down 2, with the

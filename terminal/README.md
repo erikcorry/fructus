@@ -169,7 +169,7 @@ going to the next - with characters beyond ASCII in UTF-8.
 With shift, alt or control an arrow or function key is `CSI 1 ; m` and its
 final, or `CSI n ; m ~`, with m one more than shift 1, alt 2, control 4.
 
-**Not yet:** Caps Lock and its light, the
+**Not yet:** the
 application keypad (`ESC =` is still ignored).
 
 ## The font

@@ -836,7 +836,7 @@ resets and enumerates a boot keyboard on either connector, polls it, and
 puts an `EVENT_KEY` for each key pressed, released or repeated, with its
 character as a Unicode code point in one of three layouts, US, UK and DK,
 which control-space cycles through, DK's five dead keys composing all 111
-accented letters Unicode has for them. Its own code takes
+accented letters Unicode has for them, and Caps Lock with its light. Its own code takes
 about 2% of the processor with nothing plugged in, most of it looking at
 both wires every 1 ms frame, and 3% with a keyboard, besides the queue's
 share of a thousand events a second (tests/usb-keys.c and a profile,
