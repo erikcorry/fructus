@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -82,10 +82,12 @@
 // board's, and ends when the shell does or the window is closed.  --trace
 // says on stderr when each thing happens, the wall's time and the
 // machine's: each X key event, each report the driver takes, the bytes
-// sent and received, and each frame drawn.
+// sent and received, and each frame drawn.  --tty-log FILE keeps every
+// byte the shell wrote, and a byte lost to overrun is told on stderr with
+// its offset in FILE, so that a stream that drew wrongly can be replayed.
 // =============================================================================
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
 import { loadSpec } from './isa.js';
 import { Machine } from './sim.js';
 import { Gpu } from './gpu.js';
@@ -101,7 +103,7 @@ import { UsbKeyboard } from './usb-keyboard.js';
 const args = process.argv.slice(2);
 let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null];
-let trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
+let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
 function number(option, v) {
@@ -129,6 +131,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--scale') scale = Math.max(1, Math.round(number(args[i], args[++i])));
   else if (args[i] === '--tty') tty = true;
   else if (args[i] === '--trace') trace = true;
+  else if (args[i] === '--tty-log') ttyLog = args[++i];
   else if (args[i] === '--tty-command') ttyCommand = args[++i];
   else if (args[i] === '--tty-size') {
     ttySize = args[++i];
@@ -137,11 +140,12 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
 if (tty) {
+  if (ttyLog) writeFileSync(ttyLog, "");
   x11 = true;
   paced = true;
   input = [];                           // grows as the shell writes
@@ -173,6 +177,7 @@ m.wr8 = (a, v) => {
 const STATUS = spec.cpu.io.uart_status, DIVISOR = spec.cpu.io.uart_divisor;
 const peek = m.peek.bind(m);
 const word = (a) => (m.little ? peek(a) | peek(a + 1) << 8 : peek(a) << 8 | peek(a + 1));
+const lostAt = [];                      // offsets in --tty-log of bytes lost
 let next = 0, held = -1, overrun = false, lost = 0, due = -1;
 function arrive() {
   if (!input) return;
@@ -182,7 +187,11 @@ function arrive() {
   }
   if (due < 0) due = m.cyc;
   while (next < input.length && m.cyc >= due) {
-    if (held >= 0) { overrun = true; lost++; }
+    if (held >= 0) {
+      overrun = true;
+      lost++;
+      if (ttyLog) lostAt.push(inputBase + next);
+    }
     else held = input[next];
     next++;
     due += 10 * ((word(DIVISOR) || 217) + 1);
@@ -254,7 +263,8 @@ if (tty) {
   // fcc-run, which hangs the shell up, rather than reaching script itself.
   process.on('SIGINT', () => { shellStatus = 130; });
   shell.stdout.on('data', (b) => {
-    if (next >= input.length) { input.length = 0; next = 0; due = -1; }
+    if (next >= input.length) { inputBase += input.length; input.length = 0; next = 0; due = -1; }
+    if (ttyLog) appendFileSync(ttyLog, b);
     note?.(`the shell wrote ${JSON.stringify(b.toString('latin1').slice(0, 40))}${b.length > 40 ? '...' : ''}`);
     for (const c of b) input.push(c);
   });
@@ -300,7 +310,11 @@ for (;;) {
       drawn = Date.now();
     }
   }
-  if (tty && lost > told) { console.error(`fcc-run: ${lost} bytes from the shell lost to overrun`); told = lost; }
+  if (tty && lost > told) {
+    console.error(`fcc-run: ${lost} bytes from the shell lost to overrun`
+                + (lostAt.length ? `, at ${lostAt.splice(0).join(', ')} in ${ttyLog}` : ''));
+    told = lost;
+  }
   const ahead = tty ? (m.cyc - cyc0) / HZ * 1000 - (Date.now() - began) : 0;
   await new Promise((r) => (ahead > 2 ? setTimeout(r, ahead) : setImmediate(r)));
 }
