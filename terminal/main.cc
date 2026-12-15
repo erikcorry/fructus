@@ -2,8 +2,9 @@
 // and the USB keyboard's keys sent back on it.
 //
 //   tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc
-//     terminal/terminal.cc terminal/keys.cc terminal/decompose.cc
-//     terminal/font.cc terminal/row.cc terminal/bidi.cc -o build/terminal
+//     terminal/terminal.cc terminal/keys.cc terminal/label.cc
+//     terminal/decompose.cc terminal/font.cc terminal/row.cc terminal/bidi.cc
+//     -o build/terminal
 //   node tools/fcc-run.mjs build/terminal.bin --input bytes --paced --x11 --scale 2
 //     [--usb-keyboard typed]
 //
@@ -73,7 +74,8 @@
 // the line, waiting on the UART a byte at a time - 8 bytes at most, some
 // 8,700 cycles, while the receive interrupt goes on filling the ring.  A
 // release sends nothing; a key held repeats, which the driver does, and
-// its layout, US, UK or DK, is the driver's too: control-space.  The driver
+// its layout, US, UK or DK, is the driver's too: control-space, which
+// label.cc shows in the top right corner for a second.  The driver
 // takes an event a millisecond: with its interrupt, some 480 cycles with
 // nothing plugged in, 1.9% of the processor, and 660 with a keyboard.
 //
@@ -87,6 +89,8 @@
 #else
 #include "row.h"
 #endif
+
+#include "label.h"
 
 #include <fructus/cycles.h>
 #include <fructus/display.h>
@@ -347,7 +351,11 @@ void step(struct event *, void *) {
   kick();                             // a flip leaves the other to bring up
 }
 
-void line(struct event *, void *) {
+void line(struct event *e, void *) {
+  if (*(const int16_t *) e->data == LABEL_LINE) {
+    label_line();
+    return;
+  }
   show(false);
   kick();
 }
@@ -417,12 +425,16 @@ void step(struct event *, void *) {
   phase = COPYING;
 }
 
-void line(struct event *, void *) {
+void line(struct event *e, void *) {
+  if (*(const int16_t *) e->data == LABEL_LINE) {
+    if (label_line() && phase != COPYING && phase != SHOWING_B) DISPLAY_LINE_IRQ_WORD = 0;
+    return;
+  }
   if (phase == COPYING) {
     set_mode(DISPLAY_WRITETHRU);
     phase = SHOWING_B;
   } else if (phase == SHOWING_B) {
-    DISPLAY_LINE_IRQ_WORD = 0;
+    if (!label_shown()) DISPLAY_LINE_IRQ_WORD = 0;
     fructus_events.line[0] = EVENT_NO_LINE;
     phase = PASS;
     kick();
@@ -485,6 +497,8 @@ int main() {
   events_on(events_display_line(), line, nullptr);
   events_on(events_usb_keyboard(), typed, nullptr);
   events_on(EVENT_STEP, step, nullptr);
+  events_on(EVENT_LAYOUT, label_layout, nullptr);
+  label_setup();
   __uart_divisor = FRUCTUS_UART_DIV_230400;
 #ifdef TERMINAL_DENSE
   traded_at = fructus_cycles();

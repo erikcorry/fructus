@@ -49,7 +49,8 @@ extern "C" {
 #define EVENT_LINE  2      /* the display reached a line: int16_t, 2 bytes */
 #define EVENT_USB   3      /* the USB port's interrupt: its driver's own */
 #define EVENT_KEY   4      /* a key pressed or released: struct event_key */
-/* 5 - 7 are the system's to come; 8 - 15 the program's own.  Those sixteen
+#define EVENT_LAYOUT 5     /* the keyboard's layout changed: struct event_layout */
+/* 6 - 7 are the system's to come; 8 - 15 the program's own.  Those sixteen
    have handlers, events_on; a type above them may be appended and taken
    with event_next, but events_run frees it unseen.  */
 #define EVENT_USER  8
@@ -81,6 +82,14 @@ extern "C" {
    A key held repeats, the last pressed, from 500 ms 30 times a second
    until it is released or another is pressed: down 2, with the
    character it typed when pressed.  Modifiers and dead keys do not.  */
+/* EVENT_LAYOUT's payload, from the keyboard's driver after control-space,
+   for a program that shows the layout; one that does not leaves the type
+   alone.  `layout' is 0 US, 1 UK or 2 DK, and `name' those two letters.  */
+struct event_layout {
+  uint8_t layout;
+  char name[2];
+};
+
 struct event_key {
   uint8_t usage;
   uint8_t modifiers;

@@ -249,12 +249,13 @@ function pngPixels(file) {
 
 // main.cc, from the sources, played each input at its 230400 baud: none of it
 // lost, and its last frame preview.cc's.  The sources' first is main.cc,
-// which preview.cc stands in for on the host.
+// which preview.cc stands in for on the host, and label.cc, the sprite's,
+// is the hardware's alone.
 function paced(name, flags, sources, inputs) {
   execFileSync('tools/fcc', ['-Os', '-T', 'ld/fructus-writethru.ld', '-Iterminal', ...flags, ...sources,
                              '-o', `build/${name}`], { stdio: 'inherit' });
   execFileSync('g++', ['-std=c++17', '-O2', '-Wall', '-Iterminal', ...flags, 'terminal/preview.cc',
-                       ...sources.slice(1), '-o', `build/${name}-preview`]);
+                       ...sources.slice(1).filter((f) => !f.endsWith('label.cc')), '-o', `build/${name}-preview`]);
   for (const [input, data] of inputs) {
     writeFileSync(`build/${name}.in`, data);
     rmSync(`build/${name}-frames`, { recursive: true, force: true });
@@ -286,7 +287,7 @@ if (FRUCTUS) {
   // brackets and Latin in right-to-left paragraphs.
   let rtl = `${SCP_RTL}${CSI}?2500h`;
   for (let i = 0; i < 100; i++) rtl += `${String(i).padStart(3)} ${SHALOM} (${OLAM}) world \u20aa${i} `.repeat(2) + '\r\n';
-  paced('_terminal-main', [], ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/decompose.cc',
+  paced('_terminal-main', [], ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/label.cc', 'terminal/decompose.cc',
                                 'terminal/font.cc', 'terminal/row.cc', 'terminal/bidi.cc'],
         [['the demo', execFileSync('node', ['terminal/demo.mjs'])],
          ['300 lines scrolled', Buffer.from(scroll)],
@@ -299,7 +300,7 @@ if (FRUCTUS) {
   let alt = `${CSI}44mprimary${CSI}0m\r\n${CSI}?1049h`;
   for (let i = 0; i < 70; i++) alt += `${CSI}1;${31 + i % 7}m${String(i).padStart(3)}${CSI}0m ${'jumps over the lazy dog '.repeat(5)}\r\n`;
   alt += `${CSI}?1049lback`;
-  paced('_terminal-dense-main', DENSE, ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/font5.cc'],
+  paced('_terminal-dense-main', DENSE, ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/label.cc', 'terminal/font5.cc'],
         [['the demo', execFileSync('node', ['terminal/demo.mjs', '--dense'])],
          ['200 lines scrolled', Buffer.from(wide)],
          ['the alternate screen and back', Buffer.from(alt)]]);
@@ -318,6 +319,25 @@ if (FRUCTUS) {
       console.log(`  FAIL ${name.includes('dense') ? 'dense ' : ''}main.cc typed on: sent ${JSON.stringify(run.stdout)}, ` +
                   `not ${JSON.stringify(wanted)}`);
     }
+  }
+
+  // Control-space once: label.cc's UK in the top right corner, its box blue
+  // at (613, 5) and a letter white at (614, 8), and gone a second on.
+  writeFileSync('build/_terminal-space.txt', '\0');
+  for (const name of ['_terminal-main', '_terminal-dense-main']) {
+    rmSync(`build/${name}-frames`, { recursive: true, force: true });
+    spawnSync('node', ['tools/fcc-run.mjs', `build/${name}.bin`, '--usb-keyboard', 'build/_terminal-space.txt',
+                       '--max', '40000000', '--frames', `build/${name}-frames`]);
+    const frames = readdirSync(`build/${name}-frames`).sort().map((f) => pngPixels(`build/${name}-frames/${f}`));
+    const at = (px, x, y) => [...px.subarray((y * 640 + x) * 3, (y * 640 + x) * 3 + 3)].join();
+    const up = frames.some((px) => at(px, 613, 5) === '0,51,204' && at(px, 614, 8) === '255,255,255');
+    const gone = at(frames.at(-1), 613, 5) === '0,0,0';
+    if (!up || !gone) {
+      fails++;
+      console.log(`  FAIL ${name.includes('dense') ? 'dense ' : ''}main.cc, control-space: the label ` +
+                  `${up ? 'stayed' : 'never came up'}`);
+    }
+    rmSync(`build/${name}-frames`, { recursive: true, force: true });
   }
 }
 
@@ -416,5 +436,5 @@ for (const [name, input, lines, cursor, sends = [], runs = {}, shown = {}] of li
 }
 console.log(`${fails ? 'FAIL' : 'ok  '}  terminal/check.mjs: ${cases.length} cases and ${denseCases.length} dense on ` +
             runners.map((r) => r[0]).join(' and ') + `, ${keyCases.length} keys on the host` +
-            (FRUCTUS ? ', main.cc and dense main.cc paced at 230400 against the preview and typed on' : ''));
+            (FRUCTUS ? ', main.cc and dense main.cc paced at 230400 against the preview, typed on and labelled' : ''));
 process.exit(fails ? 1 : 0);

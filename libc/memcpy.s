@@ -116,19 +116,25 @@ memcpy:
 ; buffer usually satisfies the first one, so the common path is also the short
 ; one.
 ;
-; MEMMOVE COMES AFTER MEMCPY so that both branches to it are backwards and
-; short.  The descending copy is long enough that memcpy would be out of an
-; 8-bit branch's reach below it, and tools/fcc gives each routine a section of
-; its own, so memmove cannot simply fall through into memcpy either.
+; MEMCPY IS REACHED BY jmp, NOT A BRANCH.  tools/fcc gives each routine a
+; section of its own, and ld/fructus-writethru.ld's --enable-non-contiguous-
+; regions may put the two in different halves of memory, out of an 8-bit
+; branch's reach; and memmove cannot fall through into memcpy either.  So
+; each test branches past a jmp when it fails: a cycle or so more on the way
+; to memcpy than the short branch was.
 ;
 ; tests/libc-check.mjs checks which path ran, for every placement.  Correctness
 ; alone would not pin this down: a memmove that always descends copies the right
 ; bytes and is a little slower, and nothing in a byte comparison notices.
 
 memmove:
-        br      ls, r0, r1, memcpy      ; dest at or below src: ascending is safe
+        br      hi, r0, r1, .above      ; dest above src: does the source reach it?
+        jmp     memcpy                  ; dest at or below src: ascending is safe
+.above:
         add     r5, r1, r2              ; end of the source
-        br      ls, r5, r0, memcpy      ; source ends at or before dest: no overlap
+        br      hi, r5, r0, .overlap
+        jmp     memcpy                  ; source ends at or before dest: no overlap
+.overlap:
 
 ; DOWNWARDS, WITH THE SAME ldm AND stm AS memcpy.  They only step up, so each
 ; chunk is copied upwards inside itself and the pointers are pulled back down

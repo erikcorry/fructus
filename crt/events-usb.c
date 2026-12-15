@@ -328,6 +328,9 @@ key (struct keyboard *d, uint8_t usage, uint8_t modifiers, uint8_t down, uint16_
       layout = layout + 1 < LAYOUTS ? layout + 1 : 0;
       d->dead = 0;
       put_key (d, usage, modifiers, 1, 0);
+      static const char names[] = "USUKDK";
+      struct event_layout l = { layout, { names[2 * layout], names[2 * layout + 1] } };
+      event_append (EVENT_LAYOUT, &l, sizeof l);
       return;
     }
   if (d->dead)

@@ -17,7 +17,7 @@ as [the main README](../README.md#quick-start) says, then, in this directory:
 
 ```
 fcc -Os -T /usr/lib/fructus/ld/fructus-writethru.ld main.cc terminal.cc \
-  keys.cc decompose.cc font.cc row.cc bidi.cc -o terminal
+  keys.cc label.cc decompose.cc font.cc row.cc bidi.cc -o terminal
 node demo.mjs > demo.in
 fructus-run terminal.bin --input demo.in --paced --x11 --scale 2
 ```
@@ -26,7 +26,7 @@ and the dense terminal:
 
 ```
 fcc -Os -DTERMINAL_DENSE -T /usr/lib/fructus/ld/fructus-writethru.ld main.cc \
-  terminal.cc keys.cc font5.cc -o terminal-dense
+  terminal.cc keys.cc label.cc font5.cc -o terminal-dense
 node demo.mjs --dense > dense.in
 fructus-run terminal-dense.bin --input dense.in --paced --x11 --scale 2
 ```
@@ -60,8 +60,8 @@ from the repository's root:
 
 ```
 tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc \
-  terminal/terminal.cc terminal/keys.cc terminal/decompose.cc terminal/font.cc \
-  terminal/row.cc terminal/bidi.cc -o build/terminal
+  terminal/terminal.cc terminal/keys.cc terminal/label.cc terminal/decompose.cc \
+  terminal/font.cc terminal/row.cc terminal/bidi.cc -o build/terminal
 node terminal/demo.mjs > build/demo.in
 node tools/fcc-run.mjs build/terminal.bin --input build/demo.in --paced --x11 --scale 2
 ```
@@ -71,7 +71,7 @@ cells, ASCII only:
 
 ```
 tools/fcc -Os -DTERMINAL_DENSE -T ld/fructus-writethru.ld -Iterminal terminal/main.cc \
-  terminal/terminal.cc terminal/keys.cc terminal/font5.cc -o build/terminal-dense
+  terminal/terminal.cc terminal/keys.cc terminal/label.cc terminal/font5.cc -o build/terminal-dense
 node terminal/demo.mjs --dense > build/dense.in
 node tools/fcc-run.mjs build/terminal-dense.bin --input build/dense.in --paced --x11 --scale 2
 ```
@@ -114,6 +114,7 @@ A control character in FILE is typed as control and its letter.
 | `bidi.h`, `bidi.cc` | a row's cells in the order the display shows them |
 | `row.h`, `row.cc` | a row of cells into the frame buffer's arrays |
 | `keys.cc` | a key pressed as the bytes xterm sends for it |
+| `label.h`, `label.cc` | the keyboard's layout flashed up in a sprite when control-space changes it |
 | `main.cc` | the program: the UART's ring, two buffers, the line tables, the keyboard |
 | `dump.cc`, `preview.cc`, `rules-check.cc`, `keys-dump.cc` | for the checks: the screen as text, as a picture, the C glyph rule against the generator's, and a key's bytes |
 | `demo.mjs` | a screen of colours, accents, symbols and boxes |
@@ -152,7 +153,8 @@ that came in.
 A USB keyboard on either connector, through the C library's driver,
 `crt/events-usb.c`: each key pressed, and repeated while held, is sent on the
 line as xterm sends it, in the driver's layout - US, UK or DK, control-space
-going to the next - with characters beyond ASCII in UTF-8.
+going to the next, which shows for a second in the top right corner - with
+characters beyond ASCII in UTF-8.
 
 | Key | Sent |
 |---|---|
