@@ -16,8 +16,9 @@
 //   Insert, Delete, Page Up, Page Down   CSI 2 ~, 3 ~, 5 ~, 6 ~
 //   F1-F4         SS3 P-S
 //   F5-F12        CSI 15 ~, 17-21 ~, 23 ~, 24 ~
-//   the keypad    its characters, Enter CR: no application keypad, and
-//                 Num Lock taken as on
+//   the keypad    the driver's: its characters, Enter CR, with Num Lock
+//                 on, and the navigation keys' sequences with it off; no
+//                 application keypad
 //
 // A function key, arrow or the like with shift, alt or control is xterm's
 // CSI 1 ; m and the final, or CSI n ; m ~, m one more than shift 1, alt 2,
@@ -49,7 +50,6 @@ constexpr Sequence SEQUENCES[0x53 - 0x3a] = {
 };
 
 // Keypad usages 0x54 to 0x63: / * - + Enter 1-9 0 .
-constexpr char KEYPAD[] = "/*-+\r1234567890.";
 
 char *decimal(char *p, unsigned n) {
   if (n >= 10) p = decimal(p, n / 10);
@@ -94,7 +94,6 @@ int key(uint8_t usage, uint8_t modifiers, uint16_t ch, char *out) {
     *p++ = s.final;
     return p - out;
   }
-  if (usage >= 0x54 && usage <= 0x63) ch = KEYPAD[usage - 0x54];
   if (!ch) return 0;
   if (alt) *p++ = '\033';
   if (ch >= 0x80) {

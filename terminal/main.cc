@@ -35,7 +35,8 @@
 // all 480 lines, in the display's 5-pixel cells:
 //
 //   tools/fcc -Os -DTERMINAL_DENSE -T ld/fructus-writethru.ld -Iterminal
-//     terminal/main.cc terminal/terminal.cc terminal/font5.cc -o build/terminal-dense
+//     terminal/main.cc terminal/terminal.cc terminal/keys.cc terminal/label.cc
+//     terminal/font5.cc -o build/terminal-dense
 //
 //     0x8000   the font, font5.cc's FONT, 8 font rows of 128
 //     0x8400   the codes, 128 a text row, 60 rows: a cell's base is its code
@@ -340,9 +341,19 @@ void step(struct event *, void *) {
   if (!draw_rows && !stale[h]) return;
 
   if (stale[h]) line_tables();
-  for (int r = 0; r < ROWS; r++)
-    if (draw_rows >> r & 1) draw(r);
-  if (cursor >= 0 && draw_rows >> cursor & 1) draw_cursor(cursor, x, x);
+  // The mask walked down a bit a row, a 32-bit half at a time: any 64-bit
+  // shift but by 32 is a call, __lshrdi3, which this program has no room
+  // for, where a 32-bit one by one is a few instructions.
+  bool cursor_drawn = false;
+  uint32_t d = (uint32_t) draw_rows;
+  for (int r = 0; r < ROWS; r++) {
+    if (d & 1) {
+      draw(r);
+      if (r == cursor) cursor_drawn = true;
+    }
+    d = r == 31 ? (uint32_t) (draw_rows >> 32) : d >> 1;
+  }
+  if (cursor_drawn) draw_cursor(cursor, x, x);
   missing[h] = 0;
   stale[h] = false;
   cursor_row[h] = cursor;

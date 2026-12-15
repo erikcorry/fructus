@@ -178,21 +178,25 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
   writeFileSync('build/_kcaps.txt', CAPS);
   writeFileSync('build/_kcaps1.txt', CAPS1);
   writeFileSync('build/_kcapsoff.txt', CAPS_OFF);
-  drive('Caps Lock', ['--usb-keyboard', 'build/_kcaps.txt'], ['AB1 aB\u00c6\n', ''], [1], [2]);
+  drive('Caps Lock', ['--usb-keyboard', 'build/_kcaps.txt'], ['AB1 aB\u00c6\n', ''], [1], [3]);
+  // Num Lock, on from the start: keypad 7 types 7, and with it off, Home,
+  // nothing; its light out.
+  writeFileSync('build/_knum.txt', '\x1d\x1e\x1d\n');
+  drive('Num Lock', ['--usb-keyboard', 'build/_knum.txt'], ['7\n', ''], [1], [0]);
   drive('Caps Lock on both', ['--usb-keyboard', 'build/_kcaps.txt', '--usb-keyboard1', 'build/_kcaps1.txt'],
-        ['AB1 aB\u00c6\n', '12345X\n'], [1, 1], [2, 2]);
-  drive('Caps Lock off', ['--usb-keyboard', 'build/_kcapsoff.txt'], ['Ab\n', ''], [1], [0]);
+        ['AB1 aB\u00c6\n', '12345X\n'], [1, 1], [3, 3]);
+  drive('Caps Lock off', ['--usb-keyboard', 'build/_kcapsoff.txt'], ['Ab\n', ''], [1], [1]);
   // Each key held 650 ms: down at 0, again at 500, 533, 566, 599 and 632.
   writeFileSync('build/_krep.txt', 'ab\n');
   drive('keys held', ['--usb-keyboard', 'build/_krep.txt', '--usb-hold', '650'], ['aaaaaabbbbbb\n', ''], [1]);
-  for (const f of ['_kin.txt', '_kin1.txt', '_kuk.txt', '_kdk.txt', '_krep.txt', '_kcaps.txt', '_kcaps1.txt', '_kcapsoff.txt', '_kbd', '_kbd.bin', '_keys', '_keys.bin'])
+  for (const f of ['_kin.txt', '_kin1.txt', '_kuk.txt', '_kdk.txt', '_krep.txt', '_kcaps.txt', '_kcaps1.txt', '_kcapsoff.txt', '_knum.txt', '_kbd', '_kbd.bin', '_keys', '_keys.bin'])
     rmSync(`build/${f}`, { force: true });
 }
 
 if (bad === 0)
   console.log(`ok    tools/usb-keyboard.js and x11-keys.js: what it ignores, STALL, NAK, toggles and retries; `
             + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles; `
-                   + `crt/events-usb.c on either connector, both with noise, unplugged, UK, DK, repeat and Caps Lock: the line in ${driverCycles}`
+                   + `crt/events-usb.c on either connector, both with noise, unplugged, UK, DK, repeat, Caps Lock and Num Lock: the line in ${driverCycles}`
                    : 'tests/usb-keyboard.c and crt/events-usb.c skipped, no compiler'));
 else {
   console.log(`FAIL  tools/usb-keyboard.js: ${bad} checks failed`);

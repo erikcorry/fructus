@@ -78,6 +78,9 @@ extern "C" {
    the accent alone.  Caps Lock, one for both connectors as the layout is,
    shifts a key whose plain character is a small letter, ASCII's or
    Latin-1's, and shift with it unshifts; both keyboards' lights show it.
+   Num Lock is the same, and starts on: off, the keypad's digits and point
+   come as the keys printed under them, Home for 7 and so on, and 5 types
+   nothing.
 
    A key held repeats, the last pressed, from 500 ms 30 times a second
    until it is released or another is pressed: down 2, with the

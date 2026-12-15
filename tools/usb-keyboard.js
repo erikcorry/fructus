@@ -76,7 +76,7 @@ export const DESCRIPTORS = { DEVICE, CONFIG, REPORT, HID };
 // crt/events-usb.c's tables so that each checks the other.  A character
 // with an accent is DK's dead key and then its letter, by Unicode's own
 // decomposition; \0 is control-space, which goes to the next layout, and
-// \x1f is Caps Lock.
+// \x1f is Caps Lock, \x1e Num Lock, \x1d the keypad's 7 and \x1c its 5.
 const S = 0x02, A = 0x40;
 const LAYOUTS = [new Map(), new Map(), new Map()];
 {
@@ -90,7 +90,7 @@ const LAYOUTS = [new Map(), new Map(), new Map()];
     '1234567890'.split('').forEach((c, i) => put(m, c, 0x1e + i));
     put(m, '\n', 0x28); put(m, '\x1b', 0x29); put(m, '\b', 0x2a); put(m, '\t', 0x2b); put(m, ' ', 0x2c);
     put(m, '\0', 0x2c, 0x01);
-    put(m, '\x1f', 0x39);
+    put(m, '\x1f', 0x39); put(m, '\x1e', 0x53); put(m, '\x1d', 0x5f); put(m, '\x1c', 0x5d);
     for (let i = 0; i < 26; i++) {
       const c = String.fromCharCode(1 + i);
       if (!m.has(c)) put(m, c, 0x04 + i, 0x01);

@@ -127,6 +127,7 @@ struct keyboard
   uint8_t dead;                 /* a dead key's accent, 1 + its index, or 0 */
   uint8_t leds;                 /* the lights last sent */
   uint8_t run_toggle;           /* endpoint 1's, while SET_LEDS is out */
+  uint16_t nav;                 /* keypad keys pressed as navigation keys */
   uint8_t repeat;               /* the key that repeats, or 0 */
   uint16_t repeat_ch, repeat_at;  /* its character, and when next */
 };
@@ -162,8 +163,40 @@ static uint8_t layout;
    lights show it: HID's output report, bit 1.  It shifts a key whose
    plain character is a small letter, ASCII's or Latin-1's - DK's æ ø å
    too - and shift with it unshifts.  */
+#define NUM_LIGHT 0x01
 #define CAPS_LIGHT 0x02
-static uint8_t lights;
+static uint8_t lights = NUM_LIGHT;
+
+/* NUM LOCK, the same, starts on.  On, the keypad's keys type their
+   characters; off, its digits and point are the keys printed under them,
+   as a PC's keyboard controller makes them: each comes as that key's own
+   usage, Home for 7 and so on, so that a program needs nothing for it, and
+   5 types nothing.  The operators and Enter are the same either way.  A
+   key's release is the usage its press was, whatever Num Lock has done
+   since: the keyboard's `nav', a bit a key.  */
+static const char keypad_chars[] = "/*-+\n1234567890.";
+static const uint8_t nav_keys[11] = { 0x4d, 0x51, 0x4e, 0x50, 0, 0x4f,
+                                      0x4a, 0x52, 0x4b, 0x49, 0x4c };
+
+static uint8_t
+keypad (struct keyboard *d, uint8_t usage, uint8_t down)
+{
+  unsigned i = usage - 0x59;
+  if (i >= 11 || !nav_keys[i])
+    return usage;
+  uint16_t bit = 1u << i;
+  if (down)
+    {
+      if (lights & NUM_LIGHT)
+        return usage;
+      d->nav |= bit;
+    }
+  else if (d->nav & bit)
+    d->nav &= ~bit;
+  else
+    return usage;
+  return nav_keys[i];
+}
 
 static const char plain[] =
   "abcdefghijklmnopqrstuvwxyz1234567890\n\x1b\b\t -=[]\\#;'`,./";
@@ -245,6 +278,8 @@ character (uint8_t usage, uint8_t *modifiers)
       if ((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7))
         shift ^= 1;
     }
+  if (usage >= 0x54 && usage <= 0x63)
+    return usage >= 0x59 && !(lights & NUM_LIGHT) ? 0 : keypad_chars[usage - 0x54];
   return lookup (usage, shift ? SHIFT : PLAIN);
 }
 
@@ -303,6 +338,7 @@ put_key (struct keyboard *d, uint8_t usage, uint8_t modifiers, uint8_t down, uin
 static void
 key (struct keyboard *d, uint8_t usage, uint8_t modifiers, uint8_t down, uint16_t now)
 {
+  usage = keypad (d, usage, down);
   if (!down)
     {
       if (usage == d->repeat)
@@ -317,9 +353,9 @@ key (struct keyboard *d, uint8_t usage, uint8_t modifiers, uint8_t down, uint16_
     }
   uint16_t ch = character (usage, &modifiers);
   d->repeat = 0;
-  if (usage == 0x39)
+  if (usage == 0x39 || usage == 0x53)
     {
-      lights ^= CAPS_LIGHT;
+      lights ^= usage == 0x39 ? CAPS_LIGHT : NUM_LIGHT;
       put_key (d, usage, modifiers, 1, 0);
       return;
     }

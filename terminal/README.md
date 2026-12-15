@@ -166,7 +166,7 @@ characters beyond ASCII in UTF-8.
 | Arrows, Home, End | `CSI A`–`D`, `CSI H`, `CSI F`; `SS3` in cursor-key mode, `CSI ? 1 h` |
 | Insert, Delete, Page Up, Page Down | `CSI 2 ~`, `3 ~`, `5 ~`, `6 ~` |
 | F1–F4, F5–F12 | `SS3 P`–`S`; `CSI 15 ~`, `17`–`21 ~`, `23 ~`, `24 ~` |
-| The keypad | its characters, Num Lock taken as on |
+| The keypad | its characters with Num Lock on; with it off, the keys printed under them, as above |
 
 With shift, alt or control an arrow or function key is `CSI 1 ; m` and its
 final, or `CSI n ; m ~`, with m one more than shift 1, alt 2, control 4.

@@ -339,6 +339,17 @@ if (FRUCTUS) {
     }
     rmSync(`build/${name}-frames`, { recursive: true, force: true });
   }
+
+  // The keypad: 7 with Num Lock on, then off, Home, and 5, nothing; on again, 5.
+  writeFileSync('build/_terminal-keypad.txt', '\x1d\x1e\x1d\x1c\x1e\x1c\n');
+  for (const name of ['_terminal-main', '_terminal-dense-main']) {
+    const run = spawnSync('node', ['tools/fcc-run.mjs', `build/${name}.bin`, '--usb-keyboard', 'build/_terminal-keypad.txt',
+                                   '--max', '12000000'], { encoding: 'latin1' });
+    if (run.stdout !== `7${CSI}H5\r`) {
+      fails++;
+      console.log(`  FAIL ${name.includes('dense') ? 'dense ' : ''}main.cc, the keypad: sent ${JSON.stringify(run.stdout)}`);
+    }
+  }
 }
 
 // [name, what the host sent first, usage, modifiers, ch, the bytes sent]
@@ -346,8 +357,9 @@ const keyCases = [
   ['a', '', 0x04, 0, 'a', 'a'],
   ['shift-A', '', 0x04, 0x02, 'A', 'A'],
   ['Enter', '', 0x28, 0, '\n', '\r'],
-  ['keypad Enter', '', 0x58, 0, 0, '\r'],
-  ['keypad 7', '', 0x5f, 0, 0, '7'],
+  ['keypad Enter', '', 0x58, 0, '\n', '\r'],
+  ['keypad 7', '', 0x5f, 0, '7', '7'],
+  ['keypad 5, Num Lock off', '', 0x5d, 0, 0, ''],
   ['Backspace', '', 0x2a, 0, '\b', '\x7f'],
   ['control-Backspace', '', 0x2a, 0x01, '\b', '\b'],
   ['Escape', '', 0x29, 0, '\x1b', E],
