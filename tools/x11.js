@@ -14,10 +14,11 @@
 // No Xlib, no libraries: the protocol is a few fixed-layout requests over the
 // server's Unix socket, and this file sends seven of them - CreateWindow,
 // ChangeProperty for the title, CreateGC, MapWindow, ConfigureWindow when the
-// size changes, PutImage, and FreeGC's absence is the server's business when
-// the connection goes.  The machine this was written on is a Chromebook,
-// where Linux programs reach the display through XWayland; anything with an
-// X server at $DISPLAY will do.
+// size changes, PutImage, and InternAtom, with a second ChangeProperty, for
+// WM_DELETE_WINDOW, so that the close button closes the window; FreeGC's
+// absence is the server's business when the connection goes.  The machine
+// this was written on is a Chromebook, where Linux programs reach the
+// display through XWayland; anything with an X server at $DISPLAY will do.
 //
 // AUTHENTICATION is the MIT-MAGIC-COOKIE-1 in $XAUTHORITY or ~/.Xauthority for
 // the display's number, or none.  Only local displays, ":N", are supported.
@@ -143,6 +144,14 @@ class Window {
                           0x1 | 0x8000 | 0x20000 | (onKey ? 0x2 | 0x200000 : 0)]);
     this.req(18, 0, [this.id, 39 /* WM_NAME */, 31 /* STRING */, 8, titleBuf.length], titleBuf);
     this.req(55, 0, [this.gc, this.id, 0]);
+    // The close button: InternAtom WM_PROTOCOLS and WM_DELETE_WINDOW, the
+    // only requests here with replies, which come in order; then the window
+    // says it takes WM_DELETE_WINDOW, which comes as a ClientMessage.
+    this.atoms = [];
+    for (const name of ['WM_PROTOCOLS', 'WM_DELETE_WINDOW']) {
+      const b = Buffer.from(name, 'latin1');
+      this.req(16, 0, [b.length], b);
+    }
     this.req(8, 0, [this.id]);
   }
 
@@ -196,7 +205,18 @@ class Window {
     if (code === 0 && !this.warned) {
       this.warned = true;
       console.error(`x11: error ${e[1]} from request ${e[10]}`);
-    } else if (code === 12 && e.readUInt16LE(16) === 0) this.draw();     // Expose, the last of a batch
+      if (e[10] === 1) this.close();                                    // no window made
+    } else if (code === 1 && this.atoms.length < 2) {                   // InternAtom's reply
+      this.atoms.push(e.readUInt32LE(8));
+      if (this.atoms.length === 2) {
+        const data = Buffer.alloc(4);
+        data.writeUInt32LE(this.atoms[1]);
+        // ChangeProperty WM_PROTOCOLS, type ATOM, format 32, one item.
+        this.req(18, 0, [this.id, this.atoms[0], 4, 32, 1], data);
+      }
+    } else if (code === 33 && e.readUInt32LE(8) === this.atoms[0]
+               && e.readUInt32LE(12) === this.atoms[1]) this.close();      // ClientMessage: the close button
+    else if (code === 12 && e.readUInt16LE(16) === 0) this.draw();     // Expose, the last of a batch
     else if ((code === 2 || code === 3) && this.onKey) this.onKey(code === 2, e[1], e.readUInt32LE(4));
     else if (code === 10 && this.onKey) this.onKey(null);                // FocusOut
     else if (code === 2) this.close();                                    // KeyPress

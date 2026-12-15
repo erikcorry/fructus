@@ -100,8 +100,17 @@ let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null];
 let tty = false, ttyCommand = null, ttySize = '80x28';
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
+// An option's number, which must be there and be one.
+function number(option, v) {
+  const n = Number(v);
+  if (v === undefined || v === '' || !Number.isFinite(n) || n < 0) {
+    console.error(`fcc-run: ${option} wants a number, not ${v === undefined ? 'nothing' : JSON.stringify(v)}`);
+    process.exit(2);
+  }
+  return n;
+}
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--max') max = Number(args[++i]);
+  if (args[i] === '--max') max = number(args[i], args[++i]);
   else if (args[i] === '--stats') stats = true;
   else if (args[i] === '--input') input = readFileSync(args[++i]);
   else if (args[i] === '--paced') paced = true;
@@ -110,14 +119,17 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--usb-keyboard') texts[0] = readFileSync(args[++i], 'utf8');
   else if (args[i] === '--usb-keyboard1') texts[1] = readFileSync(args[++i], 'utf8');
   else if (args[i] === '--usb-unplug') unplug = args[++i].split(',').map(Number);
-  else if (args[i] === '--usb-noise') noise = Number(args[++i]);
-  else if (args[i] === '--usb-hold') hold = Number(args[++i]);
+  else if (args[i] === '--usb-noise') noise = number(args[i], args[++i]);
+  else if (args[i] === '--usb-hold') hold = number(args[i], args[++i]);
   else if (args[i] === '--frames') frames = args[++i];
   else if (args[i] === '--x11') x11 = true;
-  else if (args[i] === '--scale') scale = Number(args[++i]);
+  else if (args[i] === '--scale') scale = Math.max(1, Math.round(number(args[i], args[++i])));
   else if (args[i] === '--tty') tty = true;
   else if (args[i] === '--tty-command') ttyCommand = args[++i];
-  else if (args[i] === '--tty-size') ttySize = args[++i];
+  else if (args[i] === '--tty-size') {
+    ttySize = args[++i];
+    if (!/^\d+x\d+$/.test(ttySize ?? '')) { console.error('fcc-run: --tty-size wants COLSxROWS, as 80x28'); process.exit(2); }
+  }
   else file = args[i];
 }
 if (!file) {
@@ -217,7 +229,11 @@ if (tty) {
   const [cols, rows] = ttySize.split('x').map(Number);
   const command = ttyCommand ?? `${process.env.SHELL || '/bin/sh'} -l`;
   shell = spawn('script', ['-qfe', '--echo', 'always', '-c', `stty rows ${rows} cols ${cols}; ${command}`, '/dev/null'],
-                { env: { ...process.env, TERM: 'xterm-256color' }, stdio: ['pipe', 'pipe', 'inherit'] });
+                { env: { ...process.env, TERM: 'xterm-256color' }, stdio: ['pipe', 'pipe', 'inherit'],
+                  detached: true });
+  // Its own process group, so that ^C where fcc-run was started stops
+  // fcc-run, which hangs the shell up, rather than reaching script itself.
+  process.on('SIGINT', () => { shellStatus = 130; });
   shell.stdout.on('data', (b) => {
     if (next >= input.length) { input.length = 0; next = 0; due = -1; }
     for (const c of b) input.push(c);
@@ -254,7 +270,7 @@ if (tty) {
   gpu.finish();
   if (why !== 'ran out') console.error(`fcc-run: the program ${why} after ${m.count} instructions, pc 0x${m.pc.toString(16)}`);
   win.close();
-  shell.kill('SIGHUP');
+  try { process.kill(-shell.pid, 'SIGHUP'); } catch {}
   process.exit(shellStatus ?? 0);
 }
 gpu.finish();
