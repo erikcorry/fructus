@@ -39,7 +39,7 @@
 // cursor is on takes the one changed when the cursor is at its start.  Rows
 // take all of them when a line feed lands on them, and when they come in
 // blank: a scroll's, an erasure of the display's, the alternate screen's.
-// Arrow keys are the host's, not ours, so mode 1243 is not here.
+// Mode 1243, the arrow keys' direction, is not here: they are xterm's.
 // ideas/vt100.md had a 16-bit Unicode base; the font's 256 bases are a byte.
 //
 // DECOMPOSITION, terminal/gen-decompose.mjs's table: a precomposed Latin
@@ -62,7 +62,7 @@
 //   ESC    7 8 D E H M c = >, ( ) with 0 or B, #8
 //   CSI    @ A B C D E F G H I J K L M P S T X Z ` a b c d e f g h l m n r s u,
 //          and ! p, SP k
-//   modes  4 insert, 8 bidi; ?6 origin, ?7 autowrap, ?25 cursor, ?47 ?1047
+//   modes  4 insert, 8 bidi; ?1 cursor keys, ?6 origin, ?7 autowrap, ?25 cursor, ?47 ?1047
 //          ?1049 the alternate screen, ?2500 ?2501 bidi
 //   SGR    0 1 4 7 8 22 24 27 28, 30-37 39 40-47 49 90-97 100-107,
 //          38/48 with 5;n or 2;r;g;b or their colon forms, 4:0-4:5 as
@@ -147,6 +147,16 @@ void put(uint8_t byte);
 // The terminal's answers - the cursor's place, what kind of terminal it is -
 // for the host.  The program defines it.
 void send(const char *s);
+
+// THE KEYBOARD, keys.cc: a key pressed as the bytes xterm sends for it,
+// into out, 8 bytes at most, and their count.  usage, modifiers and ch are
+// crt/events-usb.c's struct event_key's: the HID usage, the modifier bits,
+// and the character, US layout with shift heeded, or 0.
+int key(uint8_t usage, uint8_t modifiers, char ch, char *out);
+
+// Cursor-key mode, CSI ? 1 h: the arrows, Home and End send SS3, not CSI.
+// Off at reset and soft reset.
+extern bool cursor_keys;
 
 // gen-decompose.mjs's tables, in decompose.cc.
 struct Decomposition {

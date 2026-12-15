@@ -12,6 +12,7 @@ namespace terminal {
 const Screen *screen;
 uint8_t cursor_x, cursor_y;
 bool cursor_shown;
+bool cursor_keys;
 Rows dirty;
 bool moved;
 
@@ -496,6 +497,7 @@ void set_bidi(uint8_t p, bool on) {
 
 void set_mode(unsigned m, bool on) {
   switch (m) {
+  case 1: cursor_keys = on; break;
   case 6: origin = on; place(0, 0); break;
   case 7: autowrap = on; if (!on) pending = false; break;
   case 25: cursor_shown = on; break;
@@ -562,7 +564,7 @@ void sgr() {
 void soft_reset() {
   pen = { DEFAULT, DEFAULT, 0 };
   resolve();
-  origin = insert = false;
+  origin = insert = cursor_keys = false;
   autowrap = cursor_shown = true;
   top = 0, bottom = ROWS - 1;
   charset[0] = charset[1] = shift = 0;
@@ -778,7 +780,7 @@ uint16_t base_of(uint32_t c) {
 void reset() {
   pen = { DEFAULT, DEFAULT, 0 };
   resolve();
-  origin = insert = pending = false;
+  origin = insert = pending = cursor_keys = false;
   autowrap = cursor_shown = true;
   top = 0, bottom = ROWS - 1;
   charset[0] = charset[1] = shift = 0;

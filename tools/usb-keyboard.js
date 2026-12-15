@@ -4,7 +4,9 @@
 //
 // new UsbKeyboard({ text }) is a HID boot keyboard, as the cheap wired ones
 // are, that types `text' once it has been configured: each character a key
-// pressed, with shift for the shifted ones, and released, US layout.
+// pressed, with shift for the shifted ones, and released, US layout; a
+// control character other than BS, HT, LF and ESC is control and its letter,
+// 0x01 control-A to 0x1a control-Z.
 //
 // WHAT IT CHECKS, as a device would, by ignoring what fails: a token's PID
 // check bits and CRC5, a DATA packet's CRC16, the address.  A packet it
@@ -68,10 +70,10 @@ const CONFIG = [0x09, 0x02, 34, 0x00, 0x01, 0x01, 0x00, 0x80, 50,
                 0x07, 0x05, 0x81, 0x03, 0x08, 0x00, 10];
 export const DESCRIPTORS = { DEVICE, CONFIG, REPORT, HID };
 
-// ASCII to {usage, shift}, US layout.
+// ASCII to {usage, mods}, US layout: mods 0x02 left shift, 0x01 left control.
 const KEYS = new Map();
 {
-  const put = (c, usage, shift = false) => KEYS.set(c, { usage, shift });
+  const put = (c, usage, shift = false, mods = shift ? 0x02 : 0) => KEYS.set(c, { usage, mods });
   for (let i = 0; i < 26; i++) {
     put(String.fromCharCode(97 + i), 0x04 + i);
     put(String.fromCharCode(65 + i), 0x04 + i, true);
@@ -81,6 +83,10 @@ const KEYS = new Map();
   put('\n', 0x28); put('\x1b', 0x29); put('\b', 0x2a); put('\t', 0x2b); put(' ', 0x2c);
   const pairs = ['-_', '=+', '[{', ']}', '\\|', null, ';:', '\'"', '`~', ',<', '.>', '/?'];
   pairs.forEach((p, i) => { if (p) { put(p[0], 0x2d + i); put(p[1], 0x2d + i, true); } });
+  for (let i = 0; i < 26; i++) {
+    const c = String.fromCharCode(1 + i);
+    if (!KEYS.has(c)) put(c, 0x04 + i, false, 0x01);
+  }
 }
 export const keyOf = (c) => KEYS.get(c);
 
@@ -98,7 +104,7 @@ export class UsbKeyboard {
     for (const c of text) {
       const k = KEYS.get(c);
       if (!k) continue;
-      this.schedule.push({ at, report: report(k.shift ? 0x02 : 0, k.usage) });
+      this.schedule.push({ at, report: report(k.mods, k.usage) });
       this.schedule.push({ at: at + hold * MS, report: report(0, 0) });
       at += every * MS;
     }

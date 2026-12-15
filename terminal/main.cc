@@ -1,9 +1,11 @@
-// main.cc - the terminal on the display: bytes from the serial line, drawn.
+// main.cc - the terminal on the display: bytes from the serial line, drawn,
+// and the USB keyboard's keys sent back on it.
 //
 //   tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc
-//     terminal/terminal.cc terminal/decompose.cc terminal/font.cc
-//     terminal/row.cc terminal/bidi.cc -o build/terminal
+//     terminal/terminal.cc terminal/keys.cc terminal/decompose.cc
+//     terminal/font.cc terminal/row.cc terminal/bidi.cc -o build/terminal
 //   node tools/fcc-run.mjs build/terminal.bin --input bytes --paced --x11 --scale 2
+//     [--usb-keyboard typed]
 //
 // THE BUFFER, as the processor addresses it in WRITETHRU (docs/vga.md):
 //
@@ -65,6 +67,14 @@
 // event, so the ring holds what comes during a row and a handler with
 // little more than the bytes themselves.  put() is some 550 cycles a byte,
 // and at 460800 baud it would be all of them.
+//
+// THE KEYBOARD is crt/events-usb.c's, on either USB connector: each key
+// pressed is an EVENT_KEY, and typed() sends what keys.cc makes of it on
+// the line, waiting on the UART a byte at a time - 8 bytes at most, some
+// 8,700 cycles, while the receive interrupt goes on filling the ring.  A
+// release sends nothing, and a key held is not repeated.  The driver
+// takes an event a millisecond, some 440 cycles with nothing plugged in,
+// 1.7% of the processor.
 //
 // THE WAIT FOR A VERTICAL SYNC is for an EVENT_LINE at line -32, the back
 // porch's first of 8n, so after the sync.  The normal terminal has the line
@@ -424,6 +434,14 @@ void bytes(struct event *e, void *) {
 }
 #endif
 
+void typed(struct event *e, void *) {
+  const struct event_key *k = (const struct event_key *) e->data;
+  if (!k->down) return;
+  char b[8];
+  int n = key(k->usage, k->modifiers, k->ch, b);
+  for (int i = 0; i < n; i++) fructus_uart_putc(b[i]);
+}
+
 }  // namespace
 
 void terminal::send(const char *s) {
@@ -459,10 +477,12 @@ int main() {
   dirty = 0;
   moved = false;
 
-  // The two getters are what link the UART's and the line's drivers, and
-  // the receive interrupt on; events_run starts the default ring, 1K.
+  // The getters are what link the UART's, the line's and the keyboard's
+  // drivers, and the receive interrupt on; events_run starts the default
+  // ring, 1K.
   events_on(events_uart_rx(), bytes, nullptr);
   events_on(events_display_line(), line, nullptr);
+  events_on(events_usb_keyboard(), typed, nullptr);
   events_on(EVENT_STEP, step, nullptr);
   __uart_divisor = FRUCTUS_UART_DIV_230400;
 #ifdef TERMINAL_DENSE

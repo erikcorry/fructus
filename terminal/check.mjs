@@ -21,6 +21,11 @@
 //
 // The dense terminal, -DTERMINAL_DENSE, has cases of its own, and main.cc
 // built dense is held to its preview in the same way.
+//
+// The keyboard: keys.cc's bytes for each kind of key, on the host through
+// terminal/keys-dump.cc, with cursor-key mode set and reset by what the host
+// sends; and main.cc, normal and dense, typed on by tools/usb-keyboard.js on
+// one connector each, sending what was typed on the line.
 // =============================================================================
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -280,7 +285,7 @@ if (FRUCTUS) {
   // brackets and Latin in right-to-left paragraphs.
   let rtl = `${SCP_RTL}${CSI}?2500h`;
   for (let i = 0; i < 100; i++) rtl += `${String(i).padStart(3)} ${SHALOM} (${OLAM}) world \u20aa${i} `.repeat(2) + '\r\n';
-  paced('_terminal-main', [], ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/decompose.cc',
+  paced('_terminal-main', [], ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/decompose.cc',
                                 'terminal/font.cc', 'terminal/row.cc', 'terminal/bidi.cc'],
         [['the demo', execFileSync('node', ['terminal/demo.mjs'])],
          ['300 lines scrolled', Buffer.from(scroll)],
@@ -293,10 +298,93 @@ if (FRUCTUS) {
   let alt = `${CSI}44mprimary${CSI}0m\r\n${CSI}?1049h`;
   for (let i = 0; i < 70; i++) alt += `${CSI}1;${31 + i % 7}m${String(i).padStart(3)}${CSI}0m ${'jumps over the lazy dog '.repeat(5)}\r\n`;
   alt += `${CSI}?1049lback`;
-  paced('_terminal-dense-main', DENSE, ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/font5.cc'],
+  paced('_terminal-dense-main', DENSE, ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/font5.cc'],
         [['the demo', execFileSync('node', ['terminal/demo.mjs', '--dense'])],
          ['200 lines scrolled', Buffer.from(wide)],
          ['the alternate screen and back', Buffer.from(alt)]]);
+
+  // Typed on the USB keyboard, and sent: Enter CR, Backspace DEL, control-C
+  // ETX, Escape ESC.  Normal on connector 0, dense on 1.
+  const typed = 'ls -l\n\x03vi\b\bx\t\x1b\n';
+  const wanted = 'ls -l\r\x03vi\x7f\x7fx\t\x1b\r';
+  writeFileSync('build/_terminal-typed.txt', typed, 'latin1');
+  for (const [name, flag] of [['_terminal-main', '--usb-keyboard'], ['_terminal-dense-main', '--usb-keyboard1']]) {
+    const run = spawnSync('node', ['tools/fcc-run.mjs', `build/${name}.bin`, flag, 'build/_terminal-typed.txt',
+                                   '--max', '10000000'], { encoding: 'latin1' });
+    if (run.stdout !== wanted) {
+      fails++;
+      console.log(`  FAIL ${name.includes('dense') ? 'dense ' : ''}main.cc typed on: sent ${JSON.stringify(run.stdout)}, ` +
+                  `not ${JSON.stringify(wanted)}`);
+    }
+  }
+}
+
+// [name, what the host sent first, usage, modifiers, ch, the bytes sent]
+const keyCases = [
+  ['a', '', 0x04, 0, 'a', 'a'],
+  ['shift-A', '', 0x04, 0x02, 'A', 'A'],
+  ['Enter', '', 0x28, 0, '\n', '\r'],
+  ['keypad Enter', '', 0x58, 0, 0, '\r'],
+  ['keypad 7', '', 0x5f, 0, 0, '7'],
+  ['Backspace', '', 0x2a, 0, '\b', '\x7f'],
+  ['control-Backspace', '', 0x2a, 0x01, '\b', '\b'],
+  ['Escape', '', 0x29, 0, '\x1b', E],
+  ['Tab', '', 0x2b, 0, '\t', '\t'],
+  ['shift-Tab', '', 0x2b, 0x02, '\t', `${CSI}Z`],
+  ['control-c', '', 0x06, 0x01, 'c', '\x03'],
+  ['right control-shift-C', '', 0x06, 0x30, 'C', '\x03'],
+  ['control-[', '', 0x2f, 0x01, '[', E],
+  ['control-space', '', 0x2c, 0x01, ' ', '\0'],
+  ['control-2', '', 0x1f, 0x01, '2', '\0'],
+  ['control-7', '', 0x24, 0x01, '7', '\x1f'],
+  ['control-8', '', 0x25, 0x01, '8', '\x7f'],
+  ['control-1', '', 0x1e, 0x01, '1', '1'],
+  ['alt-x', '', 0x1b, 0x04, 'x', `${E}x`],
+  ['right alt-control-x', '', 0x1b, 0x41, 'x', `${E}\x18`],
+  ['GUI-x', '', 0x1b, 0x08, 'x', 'x'],
+  ['Up', '', 0x52, 0, 0, `${CSI}A`],
+  ['Down', '', 0x51, 0, 0, `${CSI}B`],
+  ['Right', '', 0x4f, 0, 0, `${CSI}C`],
+  ['Left', '', 0x50, 0, 0, `${CSI}D`],
+  ['Home', '', 0x4a, 0, 0, `${CSI}H`],
+  ['End', '', 0x4d, 0, 0, `${CSI}F`],
+  ['shift-Up', '', 0x52, 0x02, 0, `${CSI}1;2A`],
+  ['control-Right', '', 0x4f, 0x10, 0, `${CSI}1;5C`],
+  ['control-alt-shift-Left', '', 0x50, 0x07, 0, `${CSI}1;8D`],
+  ['Insert', '', 0x49, 0, 0, `${CSI}2~`],
+  ['Delete', '', 0x4c, 0, 0, `${CSI}3~`],
+  ['control-Delete', '', 0x4c, 0x01, 0, `${CSI}3;5~`],
+  ['Page Up', '', 0x4b, 0, 0, `${CSI}5~`],
+  ['Page Down', '', 0x4e, 0, 0, `${CSI}6~`],
+  ['F1', '', 0x3a, 0, 0, `${E}OP`],
+  ['F4', '', 0x3d, 0, 0, `${E}OS`],
+  ['shift-F1', '', 0x3a, 0x20, 0, `${CSI}1;2P`],
+  ['F5', '', 0x3e, 0, 0, `${CSI}15~`],
+  ['F6', '', 0x3f, 0, 0, `${CSI}17~`],
+  ['F10', '', 0x43, 0, 0, `${CSI}21~`],
+  ['F11', '', 0x44, 0, 0, `${CSI}23~`],
+  ['alt-F12', '', 0x45, 0x40, 0, `${CSI}24;3~`],
+  ['Pause', '', 0x48, 0, 0, ''],
+  ['Caps Lock', '', 0x39, 0, 0, ''],
+  ['left shift alone', '', 0xe1, 0x02, 0, ''],
+  ['Up in cursor-key mode', `${CSI}?1h`, 0x52, 0, 0, `${E}OA`],
+  ['End in cursor-key mode', `${CSI}?1h`, 0x4d, 0, 0, `${E}OF`],
+  ['shift-Up in cursor-key mode', `${CSI}?1h`, 0x52, 0x02, 0, `${CSI}1;2A`],
+  ['Page Up in cursor-key mode', `${CSI}?1h`, 0x4b, 0, 0, `${CSI}5~`],
+  ['Up after cursor-key mode off', `${CSI}?1h${CSI}?1l`, 0x52, 0, 0, `${CSI}A`],
+  ['Up after a soft reset', `${CSI}?1h${CSI}!p`, 0x52, 0, 0, `${CSI}A`],
+  ['Up after a reset', `${CSI}?1h${E}c`, 0x52, 0, 0, `${CSI}A`],
+];
+execFileSync('g++', ['-std=c++17', '-O2', '-Wall', '-Iterminal', 'terminal/keys-dump.cc', 'terminal/keys.cc',
+                     ...SOURCES.slice(1), '-o', 'build/_keys-host']);
+for (const [name, sent, usage, mods, ch, want] of keyCases) {
+  const hex = (n) => n.toString(16);
+  const got = execFileSync('build/_keys-host', [sent ? Buffer.from(sent, 'latin1').toString('hex') : '-', hex(usage),
+                                                hex(mods), hex(ch ? ch.charCodeAt(0) : 0)]).toString('latin1');
+  if (got !== want) {
+    fails++;
+    console.log(`  FAIL key ${name}: sent ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+  }
 }
 
 for (const [variant, list, rows, run_with] of [['', cases, ROWS, runners], ['dense ', denseCases, 60, denseRunners]])
@@ -319,6 +407,6 @@ for (const [name, input, lines, cursor, sends = [], runs = {}, shown = {}] of li
   }
 }
 console.log(`${fails ? 'FAIL' : 'ok  '}  terminal/check.mjs: ${cases.length} cases and ${denseCases.length} dense on ` +
-            runners.map((r) => r[0]).join(' and ') +
-            (FRUCTUS ? ', main.cc and dense main.cc paced at 230400 against the preview' : ''));
+            runners.map((r) => r[0]).join(' and ') + `, ${keyCases.length} keys on the host` +
+            (FRUCTUS ? ', main.cc and dense main.cc paced at 230400 against the preview and typed on' : ''));
 process.exit(fails ? 1 : 0);
