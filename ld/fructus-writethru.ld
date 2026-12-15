@@ -7,9 +7,11 @@
  *   0x0200 - 0x03ff   zp_hi   .zphi                 [rb, #0..511]
  *   0x0400 - 0x04ff   the I/O page, [cpu.io]
  *   0x0500 - top      the stack, growing down towards the I/O page
- *   top    - 0x7fff   .data and .bss: EVERYTHING THE PROGRAM WRITES
- *   0x8000 - 0xffcb   .font, then code and constants: read only; then
- *                     .upper, written only in DISPLAY_CPU
+ *   top    -          .data and .bss: EVERYTHING THE PROGRAM WRITES; then
+ *                     .lower, the code that did not fit above 0x8000; then
+ *          - 0x7fff   the heap, crt/malloc.c's, from a page boundary
+ *   0x8000 - 0xffcb   .font, .rodata, .upper - written only in DISPLAY_CPU -
+ *                     and the code, as much as fits
  *   0xffcc - 0xffff   the vectors, thirteen four-byte slots
  *
  * WRITETHRU SENDS EVERY STORE ABOVE 0x8000 TO THE BUFFER NOT SHOWN, and not
@@ -17,8 +19,24 @@
  * its own (tools/fpga-system.sv).  So the top half holds what is only read -
  * code, .rodata, the vectors - and its addresses double as the buffer's: a
  * store to 0xf000 is the line tables', and never touches the code there.
- * Everything written lives below 0x8000, and the ASSERT says so.  The stack
+ * Everything written lives below 0x8000, and the regions say so.  The stack
  * is ordinary loads and stores, so it is below too.
+ *
+ * THE CODE FILLS THE TOP HALF AND RUNS OVER INTO THE BOTTOM.  The top half
+ * takes the font, the constants and .upper first, which must be there, and
+ * then the code, a function at a time, until the next would not fit; the
+ * rest goes to .lower, after .bss.  A fetch below 0x8000 is as fast as one
+ * above, so nothing says where a function lands.  The spilling is ld's
+ * --enable-non-contiguous-regions, which tools/fcc passes to every link: an
+ * input section too big for what is left of its output section's region
+ * goes to the next output section that names it.  That is also why the
+ * constants come before the code: ld fills a region in the script's order,
+ * so the code is at the top and gets what the rest leave.
+ *
+ * THE HEAP IS WHAT IS LEFT BELOW 0x8000, from the first page boundary after
+ * .lower: __heap_start, __heap_end and __heap_pages, as ld/fructus-sim.ld
+ * has them for crt/malloc.c.  A program whose code runs over has that much
+ * less heap, and one with no page left has none, so malloc returns null.
  *
  * THE WHOLE 64K IS THE IMAGE.  spiboot.sv loads every byte from the flash and
  * then starts the CPU at 0, so .data is in place with no copy loop, and
@@ -75,52 +93,68 @@ __display    = 0x0480;     /* the GPU's registers, crt/include/fructus/display.h
 __stack_top  = DEFINED(__stack_top) ? __stack_top : 0x1000;
 __font       = DEFINED(__font) ? __font : 0x8000;
 
+/* Three regions for the bottom half, so that what is placed in each
+   follows what came before it there: the zero page, the stack, which
+   nothing is placed in, and the rest, from the top of the stack, even when
+   .data and .bss are empty and dropped.  */
+MEMORY
+{
+  zp   : ORIGIN = 0x0000, LENGTH = 0x0400
+  low  : ORIGIN = __stack_top, LENGTH = 0x8000 - __stack_top
+  high : ORIGIN = 0x8000, LENGTH = 0xffcc - 0x8000
+  top  : ORIGIN = 0xffcc, LENGTH = 52
+}
+
 SECTIONS
 {
-  .reset 0 : { KEEP(*(.reset)) }
+  .reset 0 : { KEEP(*(.reset)) } > zp
 
-  .zplo . : { *(.zplo) *(.zplo.*) }
+  .zplo . : { *(.zplo) *(.zplo.*) } > zp
   ASSERT(. <= 0x0200, "zp_lo overflows into zp_hi (0x0200)")
 
-  .zphi 0x0200 : { *(.zphi) *(.zphi.*) }
+  .zphi 0x0200 : { *(.zphi) *(.zphi.*) } > zp
   ASSERT(. <= 0x0400, "zp_hi overflows into the I/O page (0x0400)")
 
   ASSERT(__stack_top >= 0x0500, "__stack_top is below the I/O page")
 
-  /* The location counter, not the section's address: an empty .data is
-     dropped, and .bss would then follow zp_hi.  */
-  . = __stack_top;
-  .data : { *(.data) *(.data.*) }
+  /* The top half, in the order it is filled: what must be here, then as
+     much of the code as fits.  */
+  .font __font : { KEEP(*(.font)) } > high
+  ASSERT(__font >= 0x8000 && __font % 2 == 0, "__font is not an even address in the top half")
+
+  .rodata : { *(.rodata) *(.rodata.*) } > high
+
+  /* What the program writes only in DISPLAY_CPU, when stores above 0x8000
+     are its own: in the image as zeros, like .bss.  */
+  .upper (NOLOAD) : { *(.upper) *(.upper.*) } > high
+
+  .text : { *(.text.startup) *(.text) *(.text.*) } > high
+
+  /* The bottom half: what is written, from the top of the stack, then the
+     code the top half had no room for, then the heap.  */
+  .data : { *(.data) *(.data.*) } > low
 
   .bss : {
     __bss_start = .;
     *(.bss) *(.bss.*) *(COMMON)
     __bss_end = .;
-  }
-  ASSERT(__bss_end <= 0x8000, "data and bss reach 0x8000, where WRITETHRU's stores go to the frame buffer")
-
-  .font __font : { KEEP(*(.font)) }
-  ASSERT(__font >= 0x8000 && __font % 2 == 0, "__font is not an even address in the top half")
-
-  .text : {
-    *(.text.startup) *(.text) *(.text.*)
-  }
-  .rodata : { *(.rodata) *(.rodata.*) }
+  } > low
 
   /* KEEP, or --gc-sections drops what nothing refers to and the ASSERT
      sees an empty section.  */
   .init_array : {
     KEEP(*(.init_array)) KEEP(*(.init_array.*)) KEEP(*(.ctors)) KEEP(*(.ctors.*))
-  }
+  } > low
   ASSERT(SIZEOF(.init_array) == 0, "a static constructor, which crt0 would never run: make the object constexpr")
 
-  /* What the program writes only in DISPLAY_CPU, when stores above 0x8000
-     are its own: in the image as zeros, like .bss.  */
-  .upper (NOLOAD) : { *(.upper) *(.upper.*) }
-  ASSERT(. <= 0xffcc, "code, constants and .upper run into the vectors at 0xffcc")
+  .lower : { *(.text.startup) *(.text) *(.text.*) } > low
+
+  __heap_start = ALIGN(ADDR(.lower) + SIZEOF(.lower), 256);
+  __heap_end   = 0x8000;
+  __heap_pages = __heap_start < __heap_end ? (__heap_end - __heap_start) / 256 : 0;
 
   /* KEEP, because nothing refers to the table and --gc-sections would drop it. */
-  .vectors 0xffcc : { KEEP(*(.vectors)) }
+  .vectors 0xffcc : { KEEP(*(.vectors)) } > top
   /* Required, not zero-filled as in ld/fructus-rom16k.ld: spiboot.sv loads
      all 64K, and an image ending short of 0xffcc would leave the vectors
      whatever the flash held there.  */

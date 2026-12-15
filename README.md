@@ -730,6 +730,14 @@ and the heap; it must be a multiple of 256. A program that needs more than
 `asm (".globl __heap_end\n.set __heap_end, 0x6000");` for 40K, which the
 script's default gives way to. The console is at 0x0420. The `jmp` also keeps every object off address 0, which is NULL;
 `ld/fructus-rom16k.ld` keeps the two bytes free for the same reason.
+`ld/fructus-writethru.ld`, for programs that draw in WRITETHRU, keeps
+everything written below 0x8000: the stack from 0x0500 to 0x0fff, then
+`.data` and `.bss`. Above 0x8000 are the font, the constants, `.upper` and
+then as much of the code as fits; ld's `--enable-non-contiguous-regions`,
+which `tools/fcc` always passes, puts the code that doesn't fit after `.bss`
+instead, and malloc's heap is what is left up to 0x7fff. Code spills a
+whole input section at a time, so `-ffunction-sections` lets it spill a
+function at a time.
 `tools/fpga-system.sv` has its registers in the I/O page.
 
 ## The I/O page

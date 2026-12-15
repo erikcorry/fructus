@@ -242,7 +242,11 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
 fi
 
 # The image is RAM, code and data alike, so the one segment is RWX on purpose.
-$CC -nostdlib $script -Wl,--no-warn-rwx-segments,--gc-sections \
+# --enable-non-contiguous-regions lets a script name two places for the
+# code, and the second takes what the first has no room for:
+# ld/fructus-writethru.ld's .text and .lower.  A script that names one, as
+# the others do, is linked as without it.
+$CC -nostdlib $script -Wl,--no-warn-rwx-segments,--gc-sections,--enable-non-contiguous-regions \
     $crt/crt0.o "$@" \
     -Wl,--start-group $lib $CXXLIB $LGCC -lgcc -Wl,--end-group
 $X/fructus-elf-objcopy -O binary $out $out.bin
