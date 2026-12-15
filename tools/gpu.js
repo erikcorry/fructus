@@ -285,14 +285,20 @@ export class Gpu {
   finish() {
     if (!this.used) return;
     this.vsync(true);
-    this.refresh();
+    this.showIfNew();
   }
 
-  // The buffer shown, as it is now, if it is not the frame shown last: for a
-  // window that is watched while it runs, as fcc-run --tty's, where a
-  // program draws into the buffer shown and no sync would show it.
+  // The display as it is now, for a window watched while it runs, as fcc-run
+  // --tty's: the syncs since the program last touched the display, which the
+  // hardware would have made all along - a program idle between keys touches
+  // it seldom - and then the buffer shown, which may have been drawn into.
   refresh() {
     if (!this.used) return;
+    this.sync();
+    this.showIfNew();
+  }
+
+  showIfNew() {
     const pic = this.render(this.onA ? 0 : 1), l = this.last;
     if (!l || l.width !== pic.width || l.height !== pic.height || !l.rgb.every((v, i) => v === pic.rgb[i]))
       this.show(pic);

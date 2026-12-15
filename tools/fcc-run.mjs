@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -79,7 +79,10 @@
 // at the program's baud rate, overruns and all, as on the board, which has
 // no flow control: those lost are counted on stderr.  The run keeps to the
 // board's 25.175 MHz, so that the key repeat and the baud rate are the
-// board's, and ends when the shell does or the window is closed.
+// board's, and ends when the shell does or the window is closed.  --trace
+// says on stderr when each thing happens, the wall's time and the
+// machine's: each X key event, each report the driver takes, the bytes
+// sent and received, and each frame drawn.
 // =============================================================================
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -98,7 +101,7 @@ import { UsbKeyboard } from './usb-keyboard.js';
 const args = process.argv.slice(2);
 let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null];
-let tty = false, ttyCommand = null, ttySize = '80x28';
+let trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
 function number(option, v) {
@@ -125,6 +128,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--x11') x11 = true;
   else if (args[i] === '--scale') scale = Math.max(1, Math.round(number(args[i], args[++i])));
   else if (args[i] === '--tty') tty = true;
+  else if (args[i] === '--trace') trace = true;
   else if (args[i] === '--tty-command') ttyCommand = args[++i];
   else if (args[i] === '--tty-size') {
     ttySize = args[++i];
@@ -133,7 +137,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--trace]]');
   process.exit(2);
 }
 
@@ -219,8 +223,23 @@ for (let k = 0; k < 2; k++)
   if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug, ...(hold ? { hold, every: hold + 30 } : {}) });
 const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.cpu.io, noise });
 
+const T0 = Date.now();
+const note = trace ? (what) => console.error(`fcc-run: ${String(Date.now() - T0).padStart(7)} ms, machine `
+                                            + `${(m.cyc / 25175).toFixed(0).padStart(7)} ms: ${what}`) : null;
 const keys = tty ? new X11Keys(keyboards[0]) : null;
-const win = x11 ? await openWindow({ title: file, scale, ...(keys ? { onKey: (...a) => keys.key(...a) } : {}) }) : null;
+const onKey = keys && ((down, code, time) => {
+  note?.(down === null ? 'X: focus lost' : `X: key ${code} ${down ? 'down' : 'up'}, X time ${time}`);
+  keys.key(down, code, time);
+});
+if (keys && trace) {
+  const k = keys.keyboard, endIn = k.endIn.bind(k);
+  k.endIn = (acked) => {
+    const f = k.inFlight;
+    if (acked && f?.fromSchedule) note(`USB: report ${f.report.join(',')} taken`);
+    endIn(acked);
+  };
+}
+const win = x11 ? await openWindow({ title: file, scale, ...(onKey ? { onKey } : {}) }) : null;
 
 // The shell, on a pty of script(1)'s.  Its --echo is the pty's ECHO flag,
 // which must be on: readline, seeing it off, echoes nothing.
@@ -236,16 +255,24 @@ if (tty) {
   process.on('SIGINT', () => { shellStatus = 130; });
   shell.stdout.on('data', (b) => {
     if (next >= input.length) { input.length = 0; next = 0; due = -1; }
+    note?.(`the shell wrote ${JSON.stringify(b.toString('latin1').slice(0, 40))}${b.length > 40 ? '...' : ''}`);
     for (const c of b) input.push(c);
   });
   shell.on('exit', (code) => { shellStatus = code ?? 1; });
   shell.stdin.on('error', () => {});
 }
 if (frames) mkdirSync(frames, { recursive: true });
+// With --tty the window has the latest frame, every 30 ms of the wall's at
+// most, and none that looks as the last did - the terminal's A and B, after
+// a COPY, are the same picture - since drawing one takes as long as a
+// frame of the machine's.
+let latest = null, onScreen = null;
 const gpu = new Gpu(m, {
   onFrame: (pic) => {
     if (frames) writeFileSync(`${frames}/frame-${String(gpu.frames).padStart(4, '0')}.png`, png(pic));
-    if (win) win.show(pic);
+    if (win && !tty) win.show(pic);
+    if (tty) latest = pic;
+    note?.(`frame ${gpu.frames}, buffer ${pic.buffer}`);
   },
 });
 
@@ -255,13 +282,24 @@ const gpu = new Gpu(m, {
 // drawn rather than all at the end.
 // With --tty, a slice is waited for until the wall clock has caught up.
 const HZ = 25175000, began = Date.now(), cyc0 = m.cyc;
-let why, told = 0, drawn = 0;
+let why, told = 0, drawn = 0, refreshed = 0;
 for (;;) {
   why = m.run({ max: win ? Math.min(max, m.count + 200000) : max, stopAt: spec.cpu.vectors.io_guard });
+  if (sent.length) note?.(`sent ${JSON.stringify(Buffer.from(sent).toString('latin1'))}`);
   if (sent.length) { shell?.stdin.write(Buffer.from(sent)); sent.length = 0; }
   if (why !== 'ran out' || m.count >= max || !win) break;
   if (tty && (win.isClosed || shellStatus !== null)) break;
-  if (tty && Date.now() - drawn >= 50) { gpu.refresh(); drawn = Date.now(); }
+  if (tty) {
+    gpu.sync();                         // the display's syncs, which an idle program does not make
+    if (Date.now() - refreshed >= 1000) { gpu.refresh(); refreshed = Date.now(); }
+    if (latest && latest !== onScreen && Date.now() - drawn >= 30) {
+      const o = onScreen, same = o && o.width === latest.width && o.height === latest.height
+                                 && o.rgb.every((v, i) => v === latest.rgb[i]);
+      if (!same) win.show(latest);
+      onScreen = latest;
+      drawn = Date.now();
+    }
+  }
   if (tty && lost > told) { console.error(`fcc-run: ${lost} bytes from the shell lost to overrun`); told = lost; }
   const ahead = tty ? (m.cyc - cyc0) / HZ * 1000 - (Date.now() - began) : 0;
   await new Promise((r) => (ahead > 2 ? setTimeout(r, ahead) : setImmediate(r)));
