@@ -24,7 +24,8 @@
 // and calls onFrame({ width, height, rgb, cycle, buffer }) with it, `buffer`
 // 'A' or 'B'.  Between those, a
 // store into the shown buffer is not seen until the next one - or finish(),
-// which draws the last frame if it differs from the one before.  A sync is
+// which draws the last frame if it differs from the one before, or
+// refresh(), which draws it now.  A sync is
 // noticed when the program next touches the display - its registers, or its
 // buffers in BLIT or WRITETHRU - which is where a program waiting for one
 // reads the status register.
@@ -284,6 +285,14 @@ export class Gpu {
   finish() {
     if (!this.used) return;
     this.vsync(true);
+    this.refresh();
+  }
+
+  // The buffer shown, as it is now, if it is not the frame shown last: for a
+  // window that is watched while it runs, as fcc-run --tty's, where a
+  // program draws into the buffer shown and no sync would show it.
+  refresh() {
+    if (!this.used) return;
     const pic = this.render(this.onA ? 0 : 1), l = this.last;
     if (!l || l.width !== pic.width || l.height !== pic.height || !l.rgb.every((v, i) => v === pic.rgb[i]))
       this.show(pic);

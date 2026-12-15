@@ -6,6 +6,11 @@
 //   win.show({ width, height, rgb });
 //   await win.closed;            // the window was closed, or a key pressed in it
 //
+// With onKey, openWindow({ ..., onKey }), the keys are the caller's and do not
+// close it: onKey(down, keycode, time) for each KeyPress and KeyRelease, the
+// server's keycode - evdev's code + 8 where the server is XWayland or Xorg
+// with evdev or libinput - and onKey(null) when the window loses the focus.
+//
 // No Xlib, no libraries: the protocol is a few fixed-layout requests over the
 // server's Unix socket, and this file sends seven of them - CreateWindow,
 // ChangeProperty for the title, CreateGC, MapWindow, ConfigureWindow when the
@@ -71,7 +76,7 @@ function parseSetup(b) {
   return s;
 }
 
-export function openWindow({ title = 'fructus', width = 640, height = 480, scale = 1 } = {}) {
+export function openWindow({ title = 'fructus', width = 640, height = 480, scale = 1, onKey = null } = {}) {
   const m = /^(?:unix)?:(\d+)(?:\.\d+)?$/.exec(process.env.DISPLAY ?? '');
   if (!m) return Promise.reject(new Error(`x11: DISPLAY=${process.env.DISPLAY ?? ''} is not a local display`));
   const sock = createConnection(`/tmp/.X11-unix/X${m[1]}`);
@@ -104,7 +109,7 @@ export function openWindow({ title = 'fructus', width = 640, height = 480, scale
           return reject(new Error(`x11: connection refused: ${reply.subarray(8, 8 + reply[1]).toString('latin1')}`));
         }
         try { setup = parseSetup(reply); } catch (e) { sock.destroy(); return reject(e); }
-        win = new Window(sock, setup, { title, width, height, scale });
+        win = new Window(sock, setup, { title, width, height, scale, onKey });
         resolve(win);
       }
       // Events, errors and replies: 32 bytes each, a reply longer by its length.
@@ -120,8 +125,8 @@ export function openWindow({ title = 'fructus', width = 640, height = 480, scale
 }
 
 class Window {
-  constructor(sock, s, { title, width, height, scale }) {
-    this.sock = sock; this.s = s; this.scale = scale;
+  constructor(sock, s, { title, width, height, scale, onKey }) {
+    this.sock = sock; this.s = s; this.scale = scale; this.onKey = onKey;
     this.id = s.idBase | 1; this.gc = s.idBase | 2;
     this.width = width * scale; this.height = height * scale;
     this.pic = null;
@@ -133,7 +138,9 @@ class Window {
 
     const titleBuf = Buffer.from(title, 'latin1');
     this.req(1, s.depth, [this.id, s.root, 0 /* x | y */, this.width | this.height << 16, 0 | 1 << 16, 0,
-                          0x2 | 0x800, s.black, 0x1 | 0x8000 | 0x20000]);
+                          0x2 | 0x800, s.black,
+                          // KeyPress, Exposure, StructureNotify; KeyRelease and FocusChange for onKey
+                          0x1 | 0x8000 | 0x20000 | (onKey ? 0x2 | 0x200000 : 0)]);
     this.req(18, 0, [this.id, 39 /* WM_NAME */, 31 /* STRING */, 8, titleBuf.length], titleBuf);
     this.req(55, 0, [this.gc, this.id, 0]);
     this.req(8, 0, [this.id]);
@@ -190,6 +197,8 @@ class Window {
       this.warned = true;
       console.error(`x11: error ${e[1]} from request ${e[10]}`);
     } else if (code === 12 && e.readUInt16LE(16) === 0) this.draw();     // Expose, the last of a batch
+    else if ((code === 2 || code === 3) && this.onKey) this.onKey(code === 2, e[1], e.readUInt32LE(4));
+    else if (code === 10 && this.onKey) this.onKey(null);                // FocusOut
     else if (code === 2) this.close();                                    // KeyPress
     else if (code === 17) this._close();                                  // DestroyNotify
   }

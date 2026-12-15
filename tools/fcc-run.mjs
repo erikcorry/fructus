@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -69,6 +69,17 @@
 // --x11 shows them in a window at $DISPLAY, --scale N times the size, and
 // after the program stops keeps it open until it is closed or a key is
 // pressed in it.  Without either, the frames are drawn and dropped.
+//
+// --tty MAKES IT A MACHINE TO USE: the window, as --x11, whose keys are a
+// USB keyboard on connector 0, by tools/x11-keys.js, and the UART on a
+// pseudo-terminal from script(1) with CMD in it - the login shell, $SHELL
+// -l, unless --tty-command says - TERM=xterm-256color and COLSxROWS, 80x28,
+// terminal/'s size; 128x60 for its dense build.  What the program sends
+// goes to the shell, and what the shell writes arrives at the UART paced
+// at the program's baud rate, overruns and all, as on the board, which has
+// no flow control: those lost are counted on stderr.  The run keeps to the
+// board's 25.175 MHz, so that the key repeat and the baud rate are the
+// board's, and ends when the shell does or the window is closed.
 // =============================================================================
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -77,6 +88,8 @@ import { Machine } from './sim.js';
 import { Gpu } from './gpu.js';
 import { png } from './png.js';
 import { openWindow } from './x11.js';
+import { X11Keys } from './x11-keys.js';
+import { spawn } from 'node:child_process';
 import { Flash } from './flash.js';
 import { attachSpi } from './spi.js';
 import { attachUsb } from './usb.js';
@@ -85,6 +98,7 @@ import { UsbKeyboard } from './usb-keyboard.js';
 const args = process.argv.slice(2);
 let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null];
+let tty = false, ttyCommand = null, ttySize = '80x28';
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--max') max = Number(args[++i]);
@@ -101,11 +115,22 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--frames') frames = args[++i];
   else if (args[i] === '--x11') x11 = true;
   else if (args[i] === '--scale') scale = Number(args[++i]);
+  else if (args[i] === '--tty') tty = true;
+  else if (args[i] === '--tty-command') ttyCommand = args[++i];
+  else if (args[i] === '--tty-size') ttySize = args[++i];
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS]]');
   process.exit(2);
+}
+
+if (tty) {
+  x11 = true;
+  paced = true;
+  input = [];                           // grows as the shell writes
+  max = Infinity;
+  texts[0] ??= '';
 }
 
 const spec = loadSpec();
@@ -115,9 +140,14 @@ m.load(readFileSync(file));
 m.pc = 0;
 m.R[m.named.sp] = 0;      // crt0 sets it from __stack_top
 
+const sent = [];                        // for the shell, at the slice's end
 const wr8 = m.wr8.bind(m);
 m.wr8 = (a, v) => {
-  if ((a & 0xffff) === CONSOLE) { m.bus += 1; process.stdout.write(String.fromCharCode(v & 0xff)); }
+  if ((a & 0xffff) === CONSOLE) {
+    m.bus += 1;
+    if (tty) sent.push(v & 0xff);
+    else process.stdout.write(String.fromCharCode(v & 0xff));
+  }
   else wr8(a, v);
 };
 // The UART's receiving side: `held' is the byte waiting, -1 for none, and
@@ -177,7 +207,24 @@ for (let k = 0; k < 2; k++)
   if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug, ...(hold ? { hold, every: hold + 30 } : {}) });
 const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.cpu.io, noise });
 
-const win = x11 ? await openWindow({ title: file, scale }) : null;
+const keys = tty ? new X11Keys(keyboards[0]) : null;
+const win = x11 ? await openWindow({ title: file, scale, ...(keys ? { onKey: (...a) => keys.key(...a) } : {}) }) : null;
+
+// The shell, on a pty of script(1)'s.  Its --echo is the pty's ECHO flag,
+// which must be on: readline, seeing it off, echoes nothing.
+let shell = null, shellStatus = null;
+if (tty) {
+  const [cols, rows] = ttySize.split('x').map(Number);
+  const command = ttyCommand ?? `${process.env.SHELL || '/bin/sh'} -l`;
+  shell = spawn('script', ['-qfe', '--echo', 'always', '-c', `stty rows ${rows} cols ${cols}; ${command}`, '/dev/null'],
+                { env: { ...process.env, TERM: 'xterm-256color' }, stdio: ['pipe', 'pipe', 'inherit'] });
+  shell.stdout.on('data', (b) => {
+    if (next >= input.length) { input.length = 0; next = 0; due = -1; }
+    for (const c of b) input.push(c);
+  });
+  shell.on('exit', (code) => { shellStatus = code ?? 1; });
+  shell.stdin.on('error', () => {});
+}
 if (frames) mkdirSync(frames, { recursive: true });
 const gpu = new Gpu(m, {
   onFrame: (pic) => {
@@ -190,11 +237,25 @@ const gpu = new Gpu(m, {
 // image has at the vector, which is usually nothing: zeroes, so brk forever.
 // With a window the run goes in slices, so that frames reach it as they are
 // drawn rather than all at the end.
-let why;
+// With --tty, a slice is waited for until the wall clock has caught up.
+const HZ = 25175000, began = Date.now(), cyc0 = m.cyc;
+let why, told = 0, drawn = 0;
 for (;;) {
   why = m.run({ max: win ? Math.min(max, m.count + 200000) : max, stopAt: spec.cpu.vectors.io_guard });
+  if (sent.length) { shell?.stdin.write(Buffer.from(sent)); sent.length = 0; }
   if (why !== 'ran out' || m.count >= max || !win) break;
-  await new Promise((r) => setImmediate(r));
+  if (tty && (win.isClosed || shellStatus !== null)) break;
+  if (tty && Date.now() - drawn >= 50) { gpu.refresh(); drawn = Date.now(); }
+  if (tty && lost > told) { console.error(`fcc-run: ${lost} bytes from the shell lost to overrun`); told = lost; }
+  const ahead = tty ? (m.cyc - cyc0) / HZ * 1000 - (Date.now() - began) : 0;
+  await new Promise((r) => (ahead > 2 ? setTimeout(r, ahead) : setImmediate(r)));
+}
+if (tty) {
+  gpu.finish();
+  if (why !== 'ran out') console.error(`fcc-run: the program ${why} after ${m.count} instructions, pc 0x${m.pc.toString(16)}`);
+  win.close();
+  shell.kill('SIGHUP');
+  process.exit(shellStatus ?? 0);
 }
 gpu.finish();
 if (flashSave && flash.dirty) writeFileSync(flashSave, flash.mem);

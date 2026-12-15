@@ -76,6 +76,21 @@ node terminal/demo.mjs --dense > build/dense.in
 node tools/fcc-run.mjs build/terminal-dense.bin --input build/dense.in --paced --x11 --scale 2
 ```
 
+To use it, with a shell on the host - your login shell, on a
+pseudo-terminal - at the other end of the UART, and the window's keys
+typed on a simulated USB keyboard (the window must have the focus):
+
+```
+node tools/fcc-run.mjs build/terminal.bin --tty --scale 2
+node tools/fcc-run.mjs build/terminal-dense.bin --tty --tty-size 128x60 --scale 2
+```
+
+The machine runs at the board's 25.175 MHz, not faster, and the shell's
+output arrives at 230400 baud with nothing to hold it back, so a flood
+from the host can overrun the UART, as it would on the board; fcc-run says
+how many bytes were lost. `--tty-command CMD` runs CMD instead of the
+shell, `ssh somewhere` for instance.
+
 `node terminal/check.mjs`, from a checkout with the toolchain built, runs the
 cases on the host and on Fructus. It also
 plays three inputs into `main.cc` at its 230400 baud, and checks that no byte is

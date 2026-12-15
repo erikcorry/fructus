@@ -32,6 +32,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync, rmSync } from 'node:fs';
 import { UsbKeyboard, PID, crc5, DESCRIPTORS } from '../tools/usb-keyboard.js';
 import { crc16 } from '../tools/usb.js';
+import { X11Keys } from '../tools/x11-keys.js';
 
 let bad = 0;
 const check = (what, ok, why = '') => {
@@ -99,6 +100,27 @@ const show = (r) => (r ? r.map((b) => b.toString(16)).join(' ') : 'null');
         repeat !== null && repeat[0] !== PID.NAK && k.next === 2, show(repeat));
 }
 
+// --- tools/x11-keys.js: an X window's keys as reports --------------------------------
+{
+  const got = [];
+  const keys = new X11Keys({ live: (mods, usages) => got.push([mods, ...usages].join()) });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const A = 30 + 8, B = 48 + 8, SHIFT = 42 + 8, RALT = 100 + 8;   // evdev + 8
+  keys.key(true, A, 100);
+  keys.key(false, A, 600); keys.key(true, A, 600);               // X's repeat
+  await wait(40);
+  check('x11-keys: a press, X\'s repeat taken back', got.join(' ') === '0,4', got.join(' '));
+  keys.key(true, SHIFT, 700); keys.key(true, B, 710); keys.key(false, A, 720);
+  await wait(40);
+  check('x11-keys: shift, a second key, a release', got.join(' ') === '0,4 2,4 2,4,5 2,5', got.join(' '));
+  keys.key(true, RALT, 730); keys.key(true, 0x300, 731);         // no such key
+  keys.key(null);
+  check('x11-keys: right alt, an unknown key, the focus lost', got.slice(4).join(' ') === '66,5 0', got.join(' '));
+  const k = new UsbKeyboard();
+  k.live(0, [4, 5, 6, 7, 8, 9, 10]);
+  check('a live keyboard: seven keys, ErrorRollOver', k.schedule[0].report.join() === '0,0,1,1,1,1,1,1');
+}
+
 // --- the port and the keyboard under fcc-run ---------------------------------------
 let ran = false, cycles = '', driverCycles = '';
 if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 0) {
@@ -154,7 +176,7 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
 }
 
 if (bad === 0)
-  console.log(`ok    tools/usb-keyboard.js: what it ignores, STALL, NAK, toggles and retries; `
+  console.log(`ok    tools/usb-keyboard.js and x11-keys.js: what it ignores, STALL, NAK, toggles and retries; `
             + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles; `
                    + `crt/events-usb.c on either connector, both with noise, unplugged, UK, DK and repeat: the line in ${driverCycles}`
                    : 'tests/usb-keyboard.c and crt/events-usb.c skipped, no compiler'));

@@ -333,4 +333,13 @@ export class UsbKeyboard {
 
   get done() { return this.next >= this.schedule.length; }
 
+  // A live keyboard's keys, as they are now: the modifiers' byte and up to
+  // six usages, more being ErrorRollOver.  A report the host has yet to take
+  // is sent after the ones before it.
+  live(mods, usages) {
+    const r = [mods, 0, 0, 0, 0, 0, 0, 0];
+    if (usages.length > 6) r.fill(0x01, 2);
+    else usages.forEach((u, i) => { r[2 + i] = u; });
+    this.schedule.push({ at: 0, report: r });
+  }
 }
