@@ -24,7 +24,8 @@
 // the display's number, or none.  Only local displays, ":N", are supported.
 //
 // THE IMAGE is sent as a ZPixmap at the root window's depth, in strips that
-// each fit the server's maximum request length, and kept for Expose events.
+// each fit the server's maximum request length, and kept for Expose events;
+// a new one sends only the rows that changed.
 // =============================================================================
 
 import { createConnection } from 'node:net';
@@ -168,35 +169,57 @@ class Window {
   show(pic) {
     this.pic = pic;
     const w = pic.width * this.scale, h = pic.height * this.scale;
+    let full = false;
     if (w !== this.width || h !== this.height) {
       this.width = w; this.height = h;
       this.req(12, 0, [this.id, 0x4 | 0x8, w, h]);    // ConfigureWindow: width, height
+      full = true;
     }
-    this.draw();
+    this.draw(full);
   }
 
-  draw() {
+  // The picture's rows that differ from those last drawn - all of them for
+  // an Expose or a new size - scaled and sent.  A key typed changes a row
+  // of text, a twentieth of the window or less.
+  draw(full = true) {
     const pic = this.pic;
     if (!pic || this.isClosed) return;
-    const { scale, s } = this, w = this.width, bypp = s.bpp / 8;
-    const stride = pad4(w * bypp);
-    const rows = Math.max(1, Math.floor((s.maxReq - 24) / stride));
+    const { scale, s } = this, bypp = s.bpp / 8, pw = pic.width, rowBytes = pw * 3;
+    const rgb = Buffer.from(pic.rgb.buffer, pic.rgb.byteOffset, pic.rgb.length);
+    let top = 0, end = pic.height;
+    const last = this.drawn;
+    if (!full && last && last.length === rgb.length) {
+      const same = (y) => rgb.compare(last, y * rowBytes, (y + 1) * rowBytes, y * rowBytes, (y + 1) * rowBytes) === 0;
+      while (top < end && same(top)) top++;
+      while (end > top && same(end - 1)) end--;
+      if (top === end) return;
+    }
+    this.drawn = Buffer.from(rgb);
+    const w = this.width, stride = pad4(w * bypp);
     const [r, g, b] = this.chan;
-    for (let y0 = 0; y0 < this.height; y0 += rows) {
-      const n = Math.min(rows, this.height - y0), data = Buffer.alloc(n * stride);
+    const pixel = (p) => (r(rgb[p]) | g(rgb[p + 1]) | b(rgb[p + 2])) >>> 0;
+    // Strips of whole source rows that each fit the server's request.
+    const perStrip = Math.max(1, Math.floor((s.maxReq - 24) / (stride * scale)));
+    for (let y0 = top; y0 < end; y0 += perStrip) {
+      const n = Math.min(perStrip, end - y0), h = n * scale;
+      const ab = new ArrayBuffer(h * stride), data = Buffer.from(ab);
       for (let y = 0; y < n; y++) {
-        const src = Math.floor((y0 + y) / scale) * pic.width * 3;
-        for (let x = 0; x < w; x++) {
-          const p = src + Math.floor(x / scale) * 3;
-          const v = (r(pic.rgb[p]) | g(pic.rgb[p + 1]) | b(pic.rgb[p + 2])) >>> 0;
-          const o = y * stride + x * bypp;
-          if (bypp === 4) s.msbImage ? data.writeUInt32BE(v, o) : data.writeUInt32LE(v, o);
-          else if (s.msbImage) { data[o] = v >> 16; data[o + 1] = v >> 8; data[o + 2] = v; }
-          else { data[o] = v; data[o + 1] = v >> 8; data[o + 2] = v >> 16; }
+        const src = (y0 + y) * rowBytes, o = y * scale * stride;
+        if (bypp === 4 && !s.msbImage) {
+          const row = new Uint32Array(ab, o, w);
+          for (let x = 0; x < pw; x++) row.fill(pixel(src + x * 3), x * scale, x * scale + scale);
+        } else {
+          for (let x = 0; x < w; x++) {
+            const v = pixel(src + Math.floor(x / scale) * 3), q = o + x * bypp;
+            if (bypp === 4) data.writeUInt32BE(v, q);
+            else if (s.msbImage) { data[q] = v >> 16; data[q + 1] = v >> 8; data[q + 2] = v; }
+            else { data[q] = v; data[q + 1] = v >> 8; data[q + 2] = v >> 16; }
+          }
         }
+        for (let k = 1; k < scale; k++) data.copy(data, o + k * stride, o, o + stride);
       }
       // PutImage, ZPixmap: drawable, gc, width | height, x | y, left pad, depth.
-      this.req(72, 2, [this.id, this.gc, w | n << 16, 0 | y0 << 16, s.depth << 8], data);
+      this.req(72, 2, [this.id, this.gc, w | h << 16, 0 | (y0 * scale) << 16, s.depth << 8], data);
     }
   }
 
