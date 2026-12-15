@@ -21,10 +21,12 @@
 ; forever: the lines are levels, so an rti that served nothing would only
 ; be entered again.
 ;
-; IT IS IN libc.a, AND THE LINKER SCRIPT ASKS FOR IT: ld/fructus-writethru.ld
-; says EXTERN(__vectors), and an archive member is linked only to define a
-; symbol something wants, which nothing in a program would otherwise do for
-; a table no code refers to.  A program with a table of its own defines
+; IT IS IN libc.a, AND THE EVENT QUEUE ASKS FOR IT: crt/events.c names
+; __vectors, so any program that uses the queue has the table, whatever its
+; linker script, and ld/fructus-writethru.ld, whose image must have one,
+; says EXTERN(__vectors) besides.  An archive member is linked only to
+; define a symbol something wants, which nothing in a program would
+; otherwise do for a table no code refers to.  A program with a table of its own defines
 ; __vectors in it, and then this one is never pulled in - two would be 104
 ; bytes, and the script's ASSERT on the size says so.
 ; ============================================================================

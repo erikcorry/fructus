@@ -44,6 +44,11 @@
  * or `-Wl,--defsym=__heap_end=0x6000' says it on the command line.  It must
  * be an absolute value, not a label: the program is placed by it.  .bss is
  * not in the image; the simulator's memory starts zeroed.
+ *
+ * THE VECTORS, crt/vectors.s's table, are at 0xffcc if the program has
+ * them, and it has them if it uses the event queue: crt/events.c names
+ * __vectors, which takes the table from libc.a.  Then the program ends
+ * below them; without the queue it has up to 0xffff, as before.
  */
 
 OUTPUT_FORMAT("elf32-fructus")
@@ -101,6 +106,11 @@ SECTIONS
     __bss_end = .;
   }
   ASSERT(. <= 0x10000, "the program does not fit between __heap_end and 0xffff")
+
+  /* KEEP, because nothing refers to the table and --gc-sections would drop it. */
+  .vectors 0xffcc : { KEEP(*(.vectors)) }
+  ASSERT(SIZEOF(.vectors) == 0 || __bss_end <= 0xffcc,
+         "the program runs into the vector table at 0xffcc, which the event queue needs")
 
   /DISCARD/ : { *(.comment) *(.note.*) }
 }

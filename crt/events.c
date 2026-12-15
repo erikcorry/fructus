@@ -13,8 +13,17 @@
    events-line.c, and so a member of libc.a of its own, which the linker
    takes only for a program that calls its getter; each defines the
    handler crt/vectors.s's slot for its interrupt line jumps to.  So the
-   program has its drivers and no others, and nothing configures it.  */
+   program has its drivers and no others, and nothing configures it.
+
+   THE VECTOR TABLE COMES WITH THE QUEUE.  This object names __vectors, an
+   undefined symbol and no code, and a program that links it - any program
+   that registers a handler, or starts the queue - has the linker take
+   crt/vectors.s from libc.a for it, whatever its linker script: the
+   drivers' interrupts need the table, and a program without the queue
+   keeps the 52 bytes.  */
 #include <fructus/events.h>
+
+__asm__ (".globl __vectors");
 
 extern volatile uint16_t __shadow_isp;
 

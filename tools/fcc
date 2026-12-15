@@ -227,9 +227,10 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
         # whichever language the caller brought.
         $CXXC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/new.cc -o $crt/new.o
         $X/fructus-elf-ar rc $new $crt/new.o
-        # THE VECTOR TABLE, which only ld/fructus-writethru.ld asks for, by
+        # THE VECTOR TABLE, which the event queue asks for, by naming
+        # __vectors in crt/events.c, and ld/fructus-writethru.ld by
         # EXTERN(__vectors): an archive member nothing wants is never linked,
-        # so the other scripts' programs don't get it.  crt/vectors.s says
+        # so a program without either doesn't get it.  crt/vectors.s says
         # why it is here and how a program has its own.
         $X/fructus-elf-as -o $crt/vectors.o $root/crt/vectors.s
         $X/fructus-elf-ar rc $new $crt/vectors.o

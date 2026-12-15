@@ -280,9 +280,10 @@ so a program carries only what it calls.
   one member each, for the UART's received bytes, the display's line
   interrupt and keyboards on the USB port, each with the handler for its
   interrupt line
-- `crt/vectors.s`: the interrupt vector table, linked only by
-  `ld/fructus-writethru.ld`, which asks for it: each interrupt line goes to
-  its driver's handler, and every fault halts
+- `crt/vectors.s`: the interrupt vector table, linked into any program that
+  uses the event queue, on any linker script, and always by
+  `ld/fructus-writethru.ld`: each interrupt line goes to its driver's
+  handler, and every fault halts
 - `crt/new.cc`: `operator new` and `delete`
 - `libc/*.s`: `memcpy`, `memset`, `setjmp` and the rest in assembly
 

@@ -115,7 +115,7 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
 
   const TEXT1 = 'connector one\n';
   writeFileSync('build/_kin1.txt', TEXT1);
-  execFileSync('tools/fcc', ['-O2', '-T', 'ld/fructus-writethru.ld', 'tests/usb-keys.c', '-o', 'build/_keys']);
+  execFileSync('tools/fcc', ['-O2', 'tests/usb-keys.c', '-o', 'build/_keys']);
   const drive = (what, args, lines, configured) => {
     const r = spawnSync('node', ['tools/fcc-run.mjs', 'build/_keys.bin', ...args, '--stats', '--max', '2e8'],
                         { encoding: 'latin1' });
