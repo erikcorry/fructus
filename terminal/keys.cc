@@ -2,10 +2,11 @@
 //
 // What the USB keyboard's driver gives, crt/events-usb.c's struct
 // event_key: the key's HID usage, the modifiers, and its character in the
-// US layout with shift heeded.  What goes back is xterm's, with its
-// defaults, for TERM=xterm-256color:
+// layout's - US, UK or DK - with shift, AltGr and DK's dead keys heeded.
+// What goes back is xterm's, with its defaults, for TERM=xterm-256color:
 //
-//   characters    as they are; Enter CR, Backspace DEL, shift-Tab CSI Z
+//   characters    as they are, in UTF-8; Enter CR, Backspace DEL, shift-Tab
+//                 CSI Z
 //   control       with a letter or @ [ \ ] ^ _ its C0 code, and xterm's
 //                 others: space and 2 NUL, 3-7 ESC to US, 8 and ? DEL,
 //                 / US; control-Backspace BS
@@ -69,7 +70,7 @@ int control(char c) {
 
 }  // namespace
 
-int key(uint8_t usage, uint8_t modifiers, char ch, char *out) {
+int key(uint8_t usage, uint8_t modifiers, uint16_t ch, char *out) {
   bool shift = modifiers & (LEFT_SHIFT << 4 | LEFT_SHIFT);
   bool alt = modifiers & (LEFT_ALT << 4 | LEFT_ALT);
   bool ctrl = modifiers & (LEFT_CONTROL << 4 | LEFT_CONTROL);
@@ -96,7 +97,17 @@ int key(uint8_t usage, uint8_t modifiers, char ch, char *out) {
   if (usage >= 0x54 && usage <= 0x63) ch = KEYPAD[usage - 0x54];
   if (!ch) return 0;
   if (alt) *p++ = '\033';
-  int c = (unsigned char) ch;
+  if (ch >= 0x80) {
+    if (ch >= 0x800) {
+      *p++ = 0xe0 | ch >> 12;
+      *p++ = 0x80 | (ch >> 6 & 0x3f);
+    } else {
+      *p++ = 0xc0 | ch >> 6;
+    }
+    *p++ = 0x80 | (ch & 0x3f);
+    return p - out;
+  }
+  int c = ch;
   if (ch == '\n') c = '\r';
   else if (ch == '\b') c = ctrl ? '\b' : 0x7f;
   else if (ch == '\t' && shift) {

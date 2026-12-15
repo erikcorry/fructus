@@ -118,8 +118,11 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
   execFileSync('tools/fcc', ['-O2', 'tests/usb-keys.c', '-o', 'build/_keys']);
   const drive = (what, args, lines, configured) => {
     const r = spawnSync('node', ['tools/fcc-run.mjs', 'build/_keys.bin', ...args, '--stats', '--max', '2e8'],
-                        { encoding: 'latin1' });
-    const got = [0, 1].map((k) => [...r.stdout.matchAll(/(\d)([\s\S])/g)]
+                        { encoding: 'utf8' });
+    // fcc-run writes a byte as the character of that number, so the UTF-8
+    // tests/usb-keys.c prints is read back to bytes and decoded.
+    const out = Buffer.from(r.stdout, 'latin1').toString('utf8');
+    const got = [0, 1].map((k) => [...out.matchAll(/(\d)([\s\S])/gu)]
       .filter((m) => Number(m[1]) === k).map((m) => m[2]).join(''));
     const times = [...r.stderr.matchAll(/configured (\d+) times/g)].map((m) => Number(m[1]));
     check(`the driver, ${what}: exits 0`, r.status === 0, `exit ${r.status} ${r.stderr.trim()}`);
@@ -134,14 +137,26 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
                                     '--usb-noise', String(n)], [TEXT, TEXT1], [1, 1]);
   drive('unplugged 100 ms', ['--usb-keyboard', 'build/_kin.txt', '--usb-unplug', '405,505'], [TEXT, ''], [2]);
   drive('unplugged 1 ms', ['--usb-keyboard', 'build/_kin.txt', '--usb-unplug', '300,301'], [TEXT, ''], [2]);
-  for (const f of ['_kin.txt', '_kin1.txt', '_kbd', '_kbd.bin', '_keys', '_keys.bin'])
+
+  // The layouts, by control-space: UK, then DK with every dead key, a letter
+  // only Unicode's extended blocks have, an accent before what it can't go
+  // on, and space and itself after it; then US again.
+  const UK = '\0£"@#~¬¦€á\\|\n', DK = '\0\0æøåÆØÅ½§ éèüêñ Ẽŵ ´x ¨ ^^ ~ @£$€{[]}| <>\\ +?*µ\0x@\n';
+  writeFileSync('build/_kuk.txt', UK);
+  writeFileSync('build/_kdk.txt', DK);
+  drive('UK', ['--usb-keyboard', 'build/_kuk.txt'], [UK.replaceAll('\0', ''), ''], [1]);
+  drive('DK', ['--usb-keyboard', 'build/_kdk.txt'], [DK.replaceAll('\0', ''), ''], [1]);
+  // Each key held 650 ms: down at 0, again at 500, 533, 566, 599 and 632.
+  writeFileSync('build/_krep.txt', 'ab\n');
+  drive('keys held', ['--usb-keyboard', 'build/_krep.txt', '--usb-hold', '650'], ['aaaaaabbbbbb\n', ''], [1]);
+  for (const f of ['_kin.txt', '_kin1.txt', '_kuk.txt', '_kdk.txt', '_krep.txt', '_kbd', '_kbd.bin', '_keys', '_keys.bin'])
     rmSync(`build/${f}`, { force: true });
 }
 
 if (bad === 0)
   console.log(`ok    tools/usb-keyboard.js: what it ignores, STALL, NAK, toggles and retries; `
             + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles; `
-                   + `crt/events-usb.c on either connector, both with noise, unplugged: the line in ${driverCycles}`
+                   + `crt/events-usb.c on either connector, both with noise, unplugged, UK, DK and repeat: the line in ${driverCycles}`
                    : 'tests/usb-keyboard.c and crt/events-usb.c skipped, no compiler'));
 else {
   console.log(`FAIL  tools/usb-keyboard.js: ${bad} checks failed`);

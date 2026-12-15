@@ -135,15 +135,16 @@ that came in.
 ## The keyboard
 
 A USB keyboard on either connector, through the C library's driver,
-`crt/events-usb.c`: each key pressed is sent on the line as xterm sends it,
-US layout.
+`crt/events-usb.c`: each key pressed, and repeated while held, is sent on the
+line as xterm sends it, in the driver's layout - US, UK or DK, control-space
+going to the next - with characters beyond ASCII in UTF-8.
 
 | Key | Sent |
 |---|---|
 | Enter, keypad Enter | CR |
 | Backspace | DEL, and BS with control |
 | Shift-Tab | `CSI Z` |
-| Control with a letter or `@ [ \ ] ^ _` | its C0 code; space and 2 NUL, 3–7 ESC to US, 8 and ? DEL, / US |
+| Control with a letter or `@ [ \ ] ^ _` | its C0 code; 2 NUL, 3–7 ESC to US, 8 and ? DEL, / US; control-space is the driver's |
 | Alt | ESC, then the key's bytes |
 | Arrows, Home, End | `CSI A`–`D`, `CSI H`, `CSI F`; `SS3` in cursor-key mode, `CSI ? 1 h` |
 | Insert, Delete, Page Up, Page Down | `CSI 2 ~`, `3 ~`, `5 ~`, `6 ~` |
@@ -153,7 +154,7 @@ US layout.
 With shift, alt or control an arrow or function key is `CSI 1 ; m` and its
 final, or `CSI n ; m ~`, with m one more than shift 1, alt 2, control 4.
 
-**Not yet:** key repeat, Caps Lock and its light, other layouts, the
+**Not yet:** Caps Lock and its light, the
 application keypad (`ESC =` is still ignored).
 
 ## The font

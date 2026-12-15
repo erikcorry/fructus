@@ -72,7 +72,8 @@
 // pressed is an EVENT_KEY, and typed() sends what keys.cc makes of it on
 // the line, waiting on the UART a byte at a time - 8 bytes at most, some
 // 8,700 cycles, while the receive interrupt goes on filling the ring.  A
-// release sends nothing, and a key held is not repeated.  The driver
+// release sends nothing; a key held repeats, which the driver does, and
+// its layout, US, UK or DK, is the driver's too: control-space.  The driver
 // takes an event a millisecond: with its interrupt, some 480 cycles with
 // nothing plugged in, 1.9% of the processor, and 660 with a keyboard.
 //

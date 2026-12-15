@@ -61,14 +61,30 @@ extern "C" {
    keyboard page: 0x04 - 0x1d a - z, 0x28 Enter, 0x4f - 0x52 the arrows,
    0xe0 - 0xe7 the modifiers - left control, shift, alt, GUI, then the
    right ones - which come as keys of their own as well as bits in
-   `modifiers', in the same order.  `ch' is the character, US layout with
-   shift heeded and nothing else, or 0 for a key that has none.  */
+   `modifiers', in the same order.  Usage 0 is no key: a character a dead
+   key left over, pressed and released at once.
+
+   `ch' is the character typed, a Unicode code point, or 0 for a key that
+   types none, and for every release.  It is the layout's - US, UK or DK,
+   which control-space cycles through, starting at US - with shift and
+   AltGr heeded and nothing else: control and alt are the program's to
+   apply.  AltGr is the right alt in UK and DK, and a key that types a
+   character with it, or is a dead key with it, comes without the right
+   alt's bit in `modifiers'.
+   DK's dead keys, the accents ` ´ ^ ~ and ¨, type nothing, and the next
+   key types the letter with its accent, one of the 111 there are for
+   ASCII letters, or the accent and then its own character; space types
+   the accent alone.
+
+   A key held repeats, the last pressed, from 500 ms 30 times a second
+   until it is released or another is pressed: down 2, with the
+   character it typed when pressed.  Modifiers and dead keys do not.  */
 struct event_key {
   uint8_t usage;
   uint8_t modifiers;
-  uint8_t down;                /* 1 pressed, 0 released */
-  char ch;
+  uint8_t down;                /* 1 pressed, 0 released, 2 repeated */
   uint8_t port;                /* the USB connector, 0 or 1 */
+  uint16_t ch;                 /* Unicode */
 };
 
 struct event {

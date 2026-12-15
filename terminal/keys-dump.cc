@@ -22,6 +22,6 @@ int main(int argc, char **argv) {
     }
   char out[8];
   int n = terminal::key((uint8_t) strtoul(argv[2], nullptr, 16), (uint8_t) strtoul(argv[3], nullptr, 16),
-                        (char) strtoul(argv[4], nullptr, 16), out);
+                        (uint16_t) strtoul(argv[4], nullptr, 16), out);
   fwrite(out, 1, n, stdout);
 }

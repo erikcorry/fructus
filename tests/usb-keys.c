@@ -10,8 +10,10 @@
    has a character is printed after its connector's number, "0H0i1x...", so
    that two keyboards typing at once can be told apart.  Each event is
    checked against the keys down: a key pressed while down, or released
-   while up, or with `modifiers' disagreeing with the modifier keys' own
-   events, fails.  The run ends when every connector that has typed has
+   while up, or repeated while up, or with `modifiers' disagreeing with the
+   modifier keys' own events - but for the right alt's bit, which AltGr
+   takes when it types a character or is a dead key's - fails.  Characters are printed in
+   UTF-8, and repeats too.  The run ends when every connector that has typed has
    typed a newline, and a newline must come with no key but itself down.
 
    Exits 0, or the number of the check that failed.  */
@@ -40,12 +42,21 @@ keys (struct event *e, void *context)
   uint8_t u = key->usage;
   if (e->length != sizeof *key || k > 1)
     exit (1);
-  if (key->down == is_down (k, u))
-    exit (key->down ? 2 : 3);
-  down[k][u >> 3] ^= 1 << (u & 7);
-  if (u >= 0xe0)
-    modifiers[k] ^= 1 << (u - 0xe0);
-  if (key->modifiers != modifiers[k])
+  if (key->down == 2)
+    {
+      if (!is_down (k, u))
+        exit (6);
+    }
+  else
+    {
+      if (key->down == is_down (k, u))
+        exit (key->down ? 2 : 3);
+      down[k][u >> 3] ^= 1 << (u & 7);
+      if (u >= 0xe0)
+        modifiers[k] ^= 1 << (u - 0xe0);
+    }
+  if (key->modifiers != modifiers[k]
+      && !(u < 0xe0 && key->modifiers == (modifiers[k] & ~0x40)))
     exit (4);
   if (!key->down || !key->ch)
     return;
@@ -65,8 +76,13 @@ keys (struct event *e, void *context)
     ;
   typing |= 1 << k;
   putchar ('0' + k);
-  putchar (key->ch);
-  if (key->ch != '\n')
+  uint16_t c = key->ch;
+  if (c >= 0x800)
+    putchar (0xe0 | c >> 12), putchar (0x80 | (c >> 6 & 0x3f));
+  else if (c >= 0x80)
+    putchar (0xc0 | c >> 6);
+  putchar (c >= 0x80 ? 0x80 | (c & 0x3f) : c);
+  if (c != '\n')
     return;
   for (int i = 0; i < 32; i++)
     if (down[k][i] != (i == (u >> 3) ? 1 << (u & 7) : 0))

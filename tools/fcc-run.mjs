@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N]] [--frames DIR] [--x11 [--scale N]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -52,7 +52,10 @@
 // configured, and --usb-keyboard1 FILE one on connector 1.  Without them
 // nothing is plugged in.  --usb-unplug FROM,TO unplugs each keyboard from
 // FROM ms to TO ms of the machine's time, and --usb-noise N disturbs one
-// transaction in N, as tools/usb.js says.  Its interrupt is [cpu.irq] usb.
+// transaction in N, as tools/usb.js says.  --usb-hold MS holds each key
+// down that long, for the driver's repeat.  FILE is UTF-8, and typed in the
+// keyboard's layout, which a \0 in it - control-space - moves on, as the
+// driver's does.  Its interrupt is [cpu.irq] usb.
 // --stats says how many of each keyboard's reports the program took, and
 // how often it was configured.
 //
@@ -80,7 +83,7 @@ import { attachUsb } from './usb.js';
 import { UsbKeyboard } from './usb-keyboard.js';
 
 const args = process.argv.slice(2);
-let flashFile = null, flashSave = null, unplug = null, noise = 0;
+let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null];
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 for (let i = 0; i < args.length; i++) {
@@ -90,17 +93,18 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--paced') paced = true;
   else if (args[i] === '--flash') flashFile = args[++i];
   else if (args[i] === '--flash-save') flashSave = args[++i];
-  else if (args[i] === '--usb-keyboard') texts[0] = readFileSync(args[++i], 'latin1');
-  else if (args[i] === '--usb-keyboard1') texts[1] = readFileSync(args[++i], 'latin1');
+  else if (args[i] === '--usb-keyboard') texts[0] = readFileSync(args[++i], 'utf8');
+  else if (args[i] === '--usb-keyboard1') texts[1] = readFileSync(args[++i], 'utf8');
   else if (args[i] === '--usb-unplug') unplug = args[++i].split(',').map(Number);
   else if (args[i] === '--usb-noise') noise = Number(args[++i]);
+  else if (args[i] === '--usb-hold') hold = Number(args[++i]);
   else if (args[i] === '--frames') frames = args[++i];
   else if (args[i] === '--x11') x11 = true;
   else if (args[i] === '--scale') scale = Number(args[++i]);
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N]] [--frames DIR] [--x11 [--scale N]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]]');
   process.exit(2);
 }
 
@@ -170,7 +174,7 @@ m.irq = () => {
 const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined);
 attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io });
 for (let k = 0; k < 2; k++)
-  if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug });
+  if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug, ...(hold ? { hold, every: hold + 30 } : {}) });
 const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.cpu.io, noise });
 
 const win = x11 ? await openWindow({ title: file, scale }) : null;

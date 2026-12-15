@@ -33,6 +33,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { homedir } from 'node:os';
 import { inflateSync } from 'node:zlib';
 
+const utf8 = (c) => Buffer.from(c, 'utf8').toString('latin1');
 const SOURCES = ['terminal/dump.cc', 'terminal/terminal.cc', 'terminal/decompose.cc', 'terminal/font.cc',
                  'terminal/bidi.cc'];
 const DENSE = ['-DTERMINAL_DENSE'], DENSE_SOURCES = ['terminal/dump.cc', 'terminal/terminal.cc', 'terminal/font5.cc'];
@@ -304,13 +305,14 @@ if (FRUCTUS) {
          ['the alternate screen and back', Buffer.from(alt)]]);
 
   // Typed on the USB keyboard, and sent: Enter CR, Backspace DEL, control-C
-  // ETX, Escape ESC.  Normal on connector 0, dense on 1.
-  const typed = 'ls -l\n\x03vi\b\bx\t\x1b\n';
-  const wanted = 'ls -l\r\x03vi\x7f\x7fx\t\x1b\r';
-  writeFileSync('build/_terminal-typed.txt', typed, 'latin1');
+  // ETX, Escape ESC; then control-space twice, to DK, and the driver's
+  // characters beyond ASCII sent in UTF-8.  Normal on connector 0, dense on 1.
+  const typed = 'ls -l\n\x03vi\b\bx\t\x1b\n\0\0æé\n';
+  const wanted = `ls -l\r\x03vi\x7f\x7fx\t\x1b\r${utf8('æé')}\r`;
+  writeFileSync('build/_terminal-typed.txt', typed, 'utf8');
   for (const [name, flag] of [['_terminal-main', '--usb-keyboard'], ['_terminal-dense-main', '--usb-keyboard1']]) {
     const run = spawnSync('node', ['tools/fcc-run.mjs', `build/${name}.bin`, flag, 'build/_terminal-typed.txt',
-                                   '--max', '10000000'], { encoding: 'latin1' });
+                                   '--max', '16000000'], { encoding: 'utf8' });  // a char a byte
     if (run.stdout !== wanted) {
       fails++;
       console.log(`  FAIL ${name.includes('dense') ? 'dense ' : ''}main.cc typed on: sent ${JSON.stringify(run.stdout)}, ` +
@@ -374,6 +376,12 @@ const keyCases = [
   ['Up after cursor-key mode off', `${CSI}?1h${CSI}?1l`, 0x52, 0, 0, `${CSI}A`],
   ['Up after a soft reset', `${CSI}?1h${CSI}!p`, 0x52, 0, 0, `${CSI}A`],
   ['Up after a reset', `${CSI}?1h${E}c`, 0x52, 0, 0, `${CSI}A`],
+  // Beyond ASCII, from UK and DK: UTF-8, ESC before it with alt.
+  ['DK æ', '', 0x33, 0, 'æ', utf8('æ')],
+  ['DK ´ then e', '', 0x08, 0, 'é', utf8('é')],
+  ['UK AltGr-4, €', '', 0x21, 0, '€', utf8('€')],
+  ['DK ´ then w, ẃ', '', 0x1a, 0, 'ẃ', utf8('ẃ')],
+  ['alt-ø', '', 0x34, 0x04, 'ø', `${E}${utf8('ø')}`],
 ];
 execFileSync('g++', ['-std=c++17', '-O2', '-Wall', '-Iterminal', 'terminal/keys-dump.cc', 'terminal/keys.cc',
                      ...SOURCES.slice(1), '-o', 'build/_keys-host']);
