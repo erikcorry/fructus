@@ -73,8 +73,8 @@
 // the line, waiting on the UART a byte at a time - 8 bytes at most, some
 // 8,700 cycles, while the receive interrupt goes on filling the ring.  A
 // release sends nothing, and a key held is not repeated.  The driver
-// takes an event a millisecond, some 440 cycles with nothing plugged in,
-// 1.7% of the processor.
+// takes an event a millisecond: with its interrupt, some 480 cycles with
+// nothing plugged in, 1.9% of the processor, and 660 with a keyboard.
 //
 // THE WAIT FOR A VERTICAL SYNC is for an EVENT_LINE at line -32, the back
 // porch's first of 8n, so after the sync.  The normal terminal has the line

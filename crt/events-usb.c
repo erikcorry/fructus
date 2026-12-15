@@ -38,17 +38,28 @@
    not come 3 ms after its GO, with the port no longer busy, is ended from
    the port's status; and so that the event, if it was only late, is not
    taken for the next transaction's, the handler copies `generation' into
-   it, which the driver changes at every GO.  */
+   it, which the driver changes at every GO.
+
+   THE CLOCK IS THE PORT'S FRAMES: the interrupt counts each FRAME into
+   `ms', 16 bits, and every time here is in those.  A wait of n ms is n
+   frames, so n - 1 to n ms of the machine's, and frames missed while
+   interrupts are off only make it longer.  The cycle counter's 32 bits
+   took a register pair everywhere, a multiply for bInterval, and spills
+   besides: 16 bits made the driver 9% smaller.
+
+   A FUNCTION OF A KEYBOARD TAKES ITS STRUCT, which knows its port, and
+   not the port's number: &keyboards[k] was computed afresh at every use,
+   13 times in answer alone.  And parse stays out of answer, whose
+   registers it would otherwise take.  With the clock, these took the
+   code from 2,601 bytes to 2,076.  */
 #include <fructus/events.h>
 #include <fructus/usb.h>
-#include <fructus/cycles.h>
-
-#define MS 25175ul                      /* cycles in a millisecond: 32 bits */
 
 /* ---- the interrupt ----------------------------------------------------------- */
 
 static volatile uint8_t ticking;        /* a frame event is in the ring */
 static volatile uint8_t generation;     /* changed at every GO */
+static volatile uint16_t ms;            /* frames counted: the driver's clock */
 
 #define ENDED (FRUCTUS_USB_EOP | FRUCTUS_USB_TIMEOUT)
 
@@ -57,6 +68,8 @@ interrupt (void)
 {
   uint16_t s = fructus_usb_status ();
   fructus_usb_clear (s & FRUCTUS_USB_EVENTS);
+  if (s & FRUCTUS_USB_FRAME)
+    ms++;
   if (!(s & ENDED) && ticking)
     return;
   uint8_t *p = event_put (EVENT_USB, 3);
@@ -88,14 +101,15 @@ enum { SETUP, DATA, STATUS };
 
 struct keyboard
 {
+  uint8_t port;                 /* its connector, 0 or 1 */
   uint8_t state, step, stage;
   uint8_t toggle;               /* DATA1 next: the control pipe's, or endpoint's */
   uint8_t address;
   uint8_t fails;                /* transactions unanswered in a row */
   uint8_t in;                   /* the transfer has a data stage in */
   uint16_t length, got;         /* its wLength, and the bytes so far */
-  uint32_t due;                 /* when it next wants something */
-  uint32_t live;                /* when its wire was last seen not SE0 */
+  uint16_t due;                 /* when it next wants something, in ms */
+  uint16_t live;                /* when its wire was last seen not SE0 */
 
   /* From the configuration descriptor, as it streams past.  */
   uint8_t config, iface, ep, interval;
@@ -106,17 +120,17 @@ struct keyboard
   uint8_t report[8];            /* the last report, for what changed */
 };
 
-static struct keyboard keyboards[2];
+static struct keyboard keyboards[2] = { [1].port = 1 };
 static int8_t busy = -1;        /* the connector a transaction is out for */
-static uint32_t went;           /* and when */
+static uint16_t went;           /* and when */
 static uint8_t last;            /* the connector served last */
 static uint8_t tries[2];        /* enumerations begun since one ran or a wire was empty */
 static uint16_t controls;       /* the control word, commands and port aside */
 
 static int
-reached (uint32_t now, uint32_t t)
+reached (uint16_t now, uint16_t t)
 {
-  return (int32_t) (now - t) >= 0;
+  return (int16_t) (now - t) >= 0;
 }
 
 /* ---- key events ---------------------------------------------------------------- */
@@ -150,9 +164,9 @@ holds (const uint8_t *r, uint8_t usage)
    the report.  A report of ErrorRollOver - too many keys - says nothing of
    which are down, and is passed over.  */
 static void
-report (int k, const uint8_t *r)
+report (struct keyboard *d, const uint8_t *r)
 {
-  struct keyboard *d = &keyboards[k];
+  int k = d->port;
   uint8_t *was = d->report;
   if (r[2] == 0x01)
     return;
@@ -172,8 +186,9 @@ report (int k, const uint8_t *r)
 /* ---- the configuration descriptor, a byte at a time ------------------------- */
 
 /* The first interface that is a boot keyboard - class 3, subclass 1,
-   protocol 1 - and its first interrupt IN endpoint.  */
-static void
+   protocol 1 - and its first interrupt IN endpoint.  Not inlined: in
+   answer's loop its state was spilled and reloaded a byte at a time.  */
+static void __attribute__ ((noinline))
 parse (struct keyboard *d, uint8_t b)
 {
   uint8_t p = d->pos;
@@ -220,7 +235,7 @@ begin (int k)
 }
 
 static void
-go (int k, int ack, uint32_t now)
+go (int k, int ack, uint16_t now)
 {
   generation = generation + 1;
   busy = k;
@@ -251,9 +266,9 @@ setup_packet (struct keyboard *d, uint8_t s[8])
 
 /* Connector k's next transaction, its state wanting one.  */
 static void
-start (int k, uint32_t now)
+start (struct keyboard *d, uint16_t now)
 {
-  struct keyboard *d = &keyboards[k];
+  int k = d->port;
   begin (k);
   if (d->state == RUN)
     {
@@ -289,7 +304,7 @@ start (int k, uint32_t now)
 }
 
 static int
-wants (struct keyboard *d, uint32_t now)
+wants (struct keyboard *d, uint16_t now)
 {
   return (d->state == ENUMERATE || d->state == RUN) && reached (now, d->due);
 }
@@ -297,13 +312,13 @@ wants (struct keyboard *d, uint32_t now)
 /* ---- the states -------------------------------------------------------------- */
 
 static void
-forget (int k, uint32_t now)
+forget (struct keyboard *d, uint16_t now)
 {
-  struct keyboard *d = &keyboards[k];
   static const uint8_t none[8];
-  report (k, none);
+  report (d, none);
+  int k = d->port;
   uint8_t was = d->state;
-  *d = (struct keyboard) { .state = EMPTY, .live = now };
+  *d = (struct keyboard) { .port = k, .state = EMPTY, .live = now };
   if (was == RESET)
     {
       controls &= ~(k ? FRUCTUS_USB_RESET1 : FRUCTUS_USB_RESET0);
@@ -312,7 +327,7 @@ forget (int k, uint32_t now)
 }
 
 static void
-enumerate (struct keyboard *d, uint8_t step, uint32_t due)
+enumerate (struct keyboard *d, uint8_t step, uint16_t due)
 {
   d->state = ENUMERATE;
   d->step = step;
@@ -324,7 +339,7 @@ enumerate (struct keyboard *d, uint8_t step, uint32_t due)
 /* A stage of a control transfer is over, well: the next, or the next
    step.  */
 static void
-advance (struct keyboard *d, uint32_t now)
+advance (struct keyboard *d, uint16_t now)
 {
   d->due = now;
   if (d->stage == SETUP)
@@ -342,7 +357,7 @@ advance (struct keyboard *d, uint32_t now)
   if (d->step == SET_ADDRESS)
     {
       d->address = 1;
-      d->due = now + 2 * MS;
+      d->due = now + 2;
     }
   if (d->step == GET_CONFIG && !d->ep)
     {
@@ -356,19 +371,18 @@ advance (struct keyboard *d, uint32_t now)
     }
   d->state = RUN;
   d->toggle = 0;
-  tries[d - keyboards] = 0;
+  tries[d->port] = 0;
 }
 
 /* Connector k's transaction has ended, with status s: an answer, from its
    PID on, or none.  */
 static void
-answer (int k, uint16_t s, uint32_t now)
+answer (struct keyboard *d, uint16_t s, uint16_t now)
 {
-  struct keyboard *d = &keyboards[k];
   uint8_t a[16];
   unsigned n = 0;
   busy = -1;
-  last = k;
+  last = d->port;
   while (fructus_usb_busy ())
     ;
   if (s & FRUCTUS_USB_EOP)
@@ -382,9 +396,9 @@ answer (int k, uint16_t s, uint32_t now)
   if (n == 0)
     {
       if (++d->fails >= 3)
-        forget (k, now);
+        forget (d, now);
       else
-        d->due = now + MS;
+        d->due = now + 1;
       return;
     }
   d->fails = 0;
@@ -404,24 +418,24 @@ answer (int k, uint16_t s, uint32_t now)
     }
   if (d->state == RUN)
     {
-      d->due = now + d->interval * MS;
+      d->due = now + d->interval;
       /* A STALL: not configured after all - the ACK of SET_CONFIGURATION's
          status stage may have been lost - so start again.  */
       if (pid == FRUCTUS_USB_STALL)
         {
-          forget (k, now);
+          forget (d, now);
           return;
         }
       if (!data)
         return;                         /* NAK: nothing new */
       d->toggle ^= 1;
       if (n == 11)
-        report (k, a + 1);
+        report (d, a + 1);
       return;
     }
   if (pid == FRUCTUS_USB_NAK)
     {
-      d->due = now + MS;
+      d->due = now + 1;
       return;
     }
   if (pid == FRUCTUS_USB_STALL)
@@ -431,7 +445,7 @@ answer (int k, uint16_t s, uint32_t now)
       if (d->step == SET_IDLE || d->step == GET_REPORT)
         enumerate (d, d->step + 1, now);
       else
-        forget (k, now);
+        forget (d, now);
       return;
     }
   if (d->stage == DATA)
@@ -458,9 +472,9 @@ answer (int k, uint16_t s, uint32_t now)
    wire is not looked at while a transaction is out on it, nor while it is
    being reset.  */
 static void
-watch (int k, uint32_t now)
+watch (struct keyboard *d, uint16_t now)
 {
-  struct keyboard *d = &keyboards[k];
+  int k = d->port;
   if (d->state == RESET)
     {
       if (reached (now, d->due))
@@ -468,7 +482,7 @@ watch (int k, uint32_t now)
           controls &= ~(k ? FRUCTUS_USB_RESET1 : FRUCTUS_USB_RESET0);
           __usb_ctrl = controls;
           d->state = RECOVER;
-          d->due = d->live = now + 10 * MS;
+          d->due = d->live = now + 10;
         }
       return;
     }
@@ -485,7 +499,7 @@ watch (int k, uint32_t now)
       if (line == FRUCTUS_USB_LOW_SPEED)
         {
           d->state = DEBOUNCE;
-          d->due = now + 100 * MS;
+          d->due = now + 100;
         }
       return;
     case DEBOUNCE:
@@ -496,7 +510,7 @@ watch (int k, uint32_t now)
           controls |= k ? FRUCTUS_USB_RESET1 : FRUCTUS_USB_RESET0;
           __usb_ctrl = controls;
           d->state = RESET;
-          d->due = now + 15 * MS;
+          d->due = now + 15;
         }
       return;
     case RECOVER:
@@ -509,8 +523,8 @@ watch (int k, uint32_t now)
         }
       return;
     default:
-      if (reached (now, d->live + 3 * MS))
-        forget (k, now);
+      if (reached (now, d->live + 3))
+        forget (d, now);
     }
 }
 
@@ -521,37 +535,37 @@ usb (struct event *e, void *context)
 {
   (void) context;
   uint16_t s = e->data[0] | e->data[1] << 8;
-  uint32_t now = fructus_cycles ();
+  uint16_t now = ms;
   if (s & ENDED)
     {
       if (busy >= 0 && e->data[2] == generation)
-        answer (busy, s, now);
+        answer (&keyboards[busy], s, now);
     }
   else
     ticking = 0;
-  if (busy >= 0 && !fructus_usb_busy () && reached (now, went + 3 * MS))
+  if (busy >= 0 && !fructus_usb_busy () && reached (now, went + 3))
     {
       uint16_t t = fructus_usb_status ();
-      answer (busy, (t >> FRUCTUS_USB_COUNT_SHIFT) & 15 ? t | FRUCTUS_USB_EOP : t, now);
+      answer (&keyboards[busy], (t >> FRUCTUS_USB_COUNT_SHIFT) & 15 ? t | FRUCTUS_USB_EOP : t, now);
     }
-  watch (0, now);
-  watch (1, now);
+  watch (&keyboards[0], now);
+  watch (&keyboards[1], now);
   if (busy < 0)
     {
       int k = last ^ 1;
       if (wants (&keyboards[k], now))
-        start (k, now);
+        start (&keyboards[k], now);
       else if (wants (&keyboards[k ^ 1], now))
-        start (k ^ 1, now);
+        start (&keyboards[k ^ 1], now);
     }
 }
 
 uint8_t
 events_usb_keyboard (void)
 {
-  uint32_t now = fructus_cycles ();
-  forget (0, now);
-  forget (1, now);
+  uint16_t now = ms;
+  forget (&keyboards[0], now);
+  forget (&keyboards[1], now);
   events_on (EVENT_USB, usb, 0);
   controls = FRUCTUS_USB_IRQ_EOP | FRUCTUS_USB_IRQ_TIMEOUT | FRUCTUS_USB_IRQ_FRAME
              | FRUCTUS_USB_KEEPALIVE;
