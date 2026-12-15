@@ -84,8 +84,9 @@
 // a point onto its letter.  Then Tatar's Cyrillic letters that look like no
 // other: җ ң ө ү and their capitals.  And letters that take no accent, which
 // would fill the first two sets' last codes: Catalan's ŀ Ŀ, the long ſ, and
-// Mohawk's ʌ Ʌ.  Last the left eighths, ▔ ▕, dashed box drawing and the half
-// lines; box drawing mixing light and heavy is an alias of the light.
+// Mohawk's ʌ Ʌ.  Then the left eighths, ▔ ▕, dashed box drawing and the half
+// lines; box drawing mixing light and heavy is an alias of the light.  Last
+// the superscript digits ⁴-⁹, which take X_TOP's last code.
 //
 // BRAILLE, U+2800-U+28FF, is the mark BRAILLE, 0x7c, with the dots as the
 // base: bit n is dot n + 1, as Unicode has them.  Its four rows are a pixel
@@ -194,6 +195,8 @@ const THIRD_REPERTOIRE = [
   // Box drawing: dashed, and the half lines.
   '╌╍╎╏┄┅┆┇┈┉┊┋',
   '╴╵╶╷╸╹╺╻',
+  // The superscript digits that Latin-1's ¹ ² ³ and the second set's ⁰ leave.
+  '⁴⁵⁶⁷⁸⁹',
 ].join('');
 
 // Characters drawn as a base that is another's, of either set: the same
