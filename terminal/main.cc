@@ -2,7 +2,7 @@
 // and the USB keyboard's keys sent back on it.
 //
 //   tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc
-//     terminal/terminal.cc terminal/keys.cc terminal/label.cc
+//     terminal/terminal.cc terminal/keys.cc terminal/mouse.cc terminal/label.cc
 //     terminal/decompose.cc terminal/font.cc terminal/row.cc terminal/bidi.cc
 //     -o build/terminal
 //   node tools/fcc-run.mjs build/terminal.bin --input bytes --paced --x11 --scale 2
@@ -35,8 +35,8 @@
 // all 480 lines, in the display's 5-pixel cells:
 //
 //   tools/fcc -Os -DTERMINAL_DENSE -T ld/fructus-writethru.ld -Iterminal
-//     terminal/main.cc terminal/terminal.cc terminal/keys.cc terminal/label.cc
-//     terminal/font5.cc -o build/terminal-dense
+//     terminal/main.cc terminal/terminal.cc terminal/keys.cc terminal/mouse.cc
+//     terminal/label.cc terminal/font5.cc -o build/terminal-dense
 //
 //     0x8000   the font, font5.cc's FONT, 8 font rows of 256
 //     0x8800   the codes, 128 a text row, 60 rows: a cell's base is its code
@@ -91,7 +91,8 @@
 //
 // THE MOUSE, crt/events-usb-mouse.c's on either connector, moves an arrow,
 // fructus/pointer.h.  It is hidden until the mouse moves, and again by a
-// key that sends something.
+// key that sends something.  And mouse.cc sends the host what it has asked
+// for, with the modifiers of the last key event.
 #ifdef TERMINAL_DENSE
 #include "font5.h"
 #include "terminal.h"
@@ -514,8 +515,11 @@ void bytes(struct event *e, void *) {
 }
 #endif
 
+uint8_t modifiers;                    // the keyboard's, as of its last event
+
 void typed(struct event *e, void *) {
   const struct event_key *k = (const struct event_key *) e->data;
+  modifiers = k->modifiers;
   if (!k->down) return;
   char b[8];
   int n = key(k->usage, k->modifiers, k->ch, b);
@@ -532,8 +536,12 @@ void layout(struct event *e, void *) {
 }
 
 void moused(struct event *e, void *) {
-  pointer_move((const struct event_mouse *) e->data);
+  const struct event_mouse *m = (const struct event_mouse *) e->data;
+  pointer_move(m);
   if (fructus_pointer.changed) blank_wanted();
+  // The lines above and below the text are the nearest row's.
+  int y = (fructus_pointer.y - TOP) / LINES;
+  mouse(fructus_pointer.x / (640 / COLUMNS), y < ROWS ? y : ROWS - 1, m->buttons, m->wheel, modifiers);
 }
 
 }  // namespace

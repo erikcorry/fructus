@@ -13,6 +13,7 @@ const Screen *screen;
 uint8_t cursor_x, cursor_y;
 bool cursor_shown;
 bool cursor_keys;
+bool alternate_shown;
 Rows dirty;
 bool moved;
 
@@ -241,7 +242,6 @@ alignas(2) Screen screens[1];           // the alternate screen is this one
 alignas(2) Screen screens[2];
 #endif
 Screen *s = &screens[0];
-bool alt;                               // the alternate screen is shown
 
 Pen pen;
 uint8_t ink, paper, under, erase_bg;    // the pen as cells take it: dense,
@@ -263,7 +263,7 @@ struct Saved {
   Pen pen;
   uint8_t charset[2], shift;
 };
-Saved saved[2];                         // DECSC's, one for each screen: saved[alt]
+Saved saved[2];                         // DECSC's, one for each screen: saved[alternate_shown]
 
 enum : uint8_t { GROUND, ESCAPE, ESCAPE_INTER, CSI, STRING };
 uint8_t state, inter, priv;
@@ -441,13 +441,13 @@ void tab_back() {
 }
 
 void save() {
-  Saved &v = saved[alt];
+  Saved &v = saved[alternate_shown];
   v.x = x, v.y = y, v.pending = pending, v.origin = origin, v.pen = pen;
   v.charset[0] = charset[0], v.charset[1] = charset[1], v.shift = shift;
 }
 
 void restore() {
-  const Saved &v = saved[alt];
+  const Saved &v = saved[alternate_shown];
   x = v.x, y = v.y, pending = v.pending, origin = v.origin, pen = v.pen;
   charset[0] = v.charset[0], charset[1] = v.charset[1], shift = v.shift;
   resolve();
@@ -557,9 +557,9 @@ void report_cursor() {
 }
 
 void alternate(bool on, bool keep_cursor) {
-  if (alt == on) return;
+  if (alternate_shown == on) return;
   if (on && keep_cursor) save();
-  alt = on;
+  alternate_shown = on;
 #ifdef TERMINAL_DENSE
   if (on) stash(*s);
   else unstash(*s);
@@ -591,6 +591,10 @@ void set_mode(unsigned m, bool on) {
   case 25: cursor_shown = on; break;
   case 47: case 1047: alternate(on, false); break;
   case 1049: alternate(on, true); break;
+  case 1000: mouse_tracking = on ? MOUSE_BUTTONS : 0; break;
+  case 1002: mouse_tracking = on ? MOUSE_DRAG : 0; break;
+  case 1003: mouse_tracking = on ? MOUSE_ALL : 0; break;
+  case 1006: mouse_sgr = on; break;
   case 2500: set_bidi(BIDI_BOX, on); break;
   case 2501: set_bidi(BIDI_AUTO, on); break;
   }
@@ -662,11 +666,12 @@ void sgr() {
 void soft_reset() {
   pen = { DEFAULT, DEFAULT, 0 };
   resolve();
-  origin = insert = cursor_keys = false;
+  origin = insert = cursor_keys = mouse_sgr = false;
+  mouse_tracking = 0;
   autowrap = cursor_shown = true;
   top = 0, bottom = ROWS - 1;
   charset[0] = charset[1] = shift = 0;
-  Saved &v = saved[alt];
+  Saved &v = saved[alternate_shown];
   v = Saved{};
   v.pen = pen;
 }
@@ -878,7 +883,8 @@ uint16_t base_of(uint32_t c) {
 void reset() {
   pen = { DEFAULT, DEFAULT, 0 };
   resolve();
-  origin = insert = pending = cursor_keys = false;
+  origin = insert = pending = cursor_keys = mouse_sgr = false;
+  mouse_tracking = 0;
   autowrap = cursor_shown = true;
   top = 0, bottom = ROWS - 1;
   charset[0] = charset[1] = shift = 0;
@@ -891,7 +897,7 @@ void reset() {
   }
   s = &screens[0];
   screen = s;
-  alt = false;
+  alternate_shown = false;
   x = y = 0;
   saved[0] = saved[1] = Saved{};
   saved[0].pen = saved[1].pen = pen;

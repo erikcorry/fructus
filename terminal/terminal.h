@@ -63,7 +63,8 @@
 //   CSI    @ A B C D E F G H I J K L M P S T X Z ` a b c d e f g h l m n r s u,
 //          and ! p, SP k
 //   modes  4 insert, 8 bidi; ?1 cursor keys, ?6 origin, ?7 autowrap, ?25 cursor, ?47 ?1047
-//          ?1049 the alternate screen, ?2500 ?2501 bidi
+//          ?1049 the alternate screen, ?1000 ?1002 ?1003 ?1006 the mouse,
+//          ?2500 ?2501 bidi
 //   SGR    0 1 4 7 8 22 24 27 28, 30-37 39 40-47 49 90-97 100-107,
 //          38/48 with 5;n or 2;r;g;b or their colon forms, 4:0-4:5 as
 //          underline off or on; 58 and 59, the underline's colour, ignored:
@@ -175,6 +176,21 @@ int key(uint8_t usage, uint8_t modifiers, uint16_t ch, char *out);
 // Cursor-key mode, CSI ? 1 h: the arrows, Home and End send SS3, not CSI.
 // Off at reset and soft reset.
 extern bool cursor_keys;
+
+// The alternate screen is shown.
+extern bool alternate_shown;
+
+// THE MOUSE, mouse.cc: what xterm sends the host, if it has asked, with
+// send().  The cell the mouse is in, from 0; the buttons down, as
+// crt/events-usb-mouse.c's struct event_mouse has them; the notches the
+// wheel has turned, away being positive; and the keyboard's modifier bits.
+void mouse(uint8_t x, uint8_t y, uint8_t buttons, int wheel, uint8_t modifiers);
+
+// What the host has asked for: nothing, 0, or CSI ? 1000, 1002 or 1003 h;
+// and CSI ? 1006 h, the reports in decimal.  Off at reset and soft reset.
+enum : uint8_t { MOUSE_BUTTONS = 1, MOUSE_DRAG, MOUSE_ALL };
+extern uint8_t mouse_tracking;
+extern bool mouse_sgr;
 
 // gen-decompose.mjs's tables, in decompose.cc.
 struct Decomposition {

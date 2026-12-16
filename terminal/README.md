@@ -17,7 +17,7 @@ as [the main README](../README.md#quick-start) says, then, in this directory:
 
 ```
 fcc -Os -T /usr/lib/fructus/ld/fructus-writethru.ld main.cc terminal.cc \
-  keys.cc label.cc decompose.cc font.cc row.cc bidi.cc -o terminal
+  keys.cc mouse.cc label.cc decompose.cc font.cc row.cc bidi.cc -o terminal
 node demo.mjs > demo.in
 fructus-run terminal.bin --input demo.in --paced --x11 --scale 2
 ```
@@ -26,7 +26,7 @@ and the dense terminal:
 
 ```
 fcc -Os -DTERMINAL_DENSE -T /usr/lib/fructus/ld/fructus-writethru.ld main.cc \
-  terminal.cc keys.cc label.cc font5.cc -o terminal-dense
+  terminal.cc keys.cc mouse.cc label.cc font5.cc -o terminal-dense
 node demo.mjs --dense > dense.in
 fructus-run terminal-dense.bin --input dense.in --paced --x11 --scale 2
 ```
@@ -60,7 +60,8 @@ from the repository's root:
 
 ```
 tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc \
-  terminal/terminal.cc terminal/keys.cc terminal/label.cc terminal/decompose.cc \
+  terminal/terminal.cc terminal/keys.cc terminal/mouse.cc terminal/label.cc \
+  terminal/decompose.cc \
   terminal/font.cc terminal/row.cc terminal/bidi.cc -o build/terminal
 node terminal/demo.mjs > build/demo.in
 node tools/fcc-run.mjs build/terminal.bin --input build/demo.in --paced --x11 --scale 2
@@ -71,7 +72,7 @@ cells, Latin-1 and box drawing:
 
 ```
 tools/fcc -Os -DTERMINAL_DENSE -T ld/fructus-writethru.ld -Iterminal terminal/main.cc \
-  terminal/terminal.cc terminal/keys.cc terminal/label.cc terminal/font5.cc -o build/terminal-dense
+  terminal/terminal.cc terminal/keys.cc terminal/mouse.cc terminal/label.cc terminal/font5.cc -o build/terminal-dense
 node terminal/demo.mjs --dense > build/dense.in
 node tools/fcc-run.mjs build/terminal-dense.bin --input build/dense.in --paced --x11 --scale 2
 ```
@@ -115,9 +116,10 @@ A control character in FILE is typed as control and its letter.
 | `bidi.h`, `bidi.cc` | a row's cells in the order the display shows them |
 | `row.h`, `row.cc` | a row of cells into the frame buffer's arrays |
 | `keys.cc` | a key pressed as the bytes xterm sends for it |
+| `mouse.cc` | the mouse, as xterm reports it |
 | `label.h`, `label.cc` | the keyboard's layout flashed up in a sprite when control-space changes it |
 | `main.cc` | the program: the UART's ring, two buffers, the line tables, the keyboard |
-| `dump.cc`, `preview.cc`, `rules-check.cc`, `keys-dump.cc` | for the checks: the screen as text, as a picture, the C glyph rule against the generator's, and a key's bytes |
+| `dump.cc`, `preview.cc`, `rules-check.cc`, `keys-dump.cc`, `mouse-dump.cc` | for the checks: the screen as text, as a picture, the C glyph rule against the generator's, and a key's bytes and the mouse's |
 | `demo.mjs` | a screen of colours, accents, symbols and boxes |
 | `coverage.mjs`, `coverage.cc`, `coverage-extra.json` | each language's letters through the terminal, from CLDR's exemplars and alphabets by hand: what it can't show |
 
@@ -128,7 +130,7 @@ A control character in FILE is typed as control and its letter.
 | C0 | BS HT LF VT FF CR SO SI; CAN and SUB abandon a sequence |
 | ESC | `7 8 D E H M c = >`, `( )` with `0` or `B`, `#8` |
 | CSI | `@ A B C D E F G H I J K L M P S T X Z` `` ` `` `a b c d e f g h l m n r s u`, `! p`, `SP k` |
-| Modes | 4 insert, 8 bidi; `?1` cursor keys, `?6` origin, `?7` autowrap, `?25` cursor, `?47 ?1047 ?1049` alternate screen, `?2500 ?2501` bidi |
+| Modes | 4 insert, 8 bidi; `?1` cursor keys, `?6` origin, `?7` autowrap, `?25` cursor, `?47 ?1047 ?1049` alternate screen, `?1000 ?1002 ?1003 ?1006` the mouse, `?2500 ?2501` bidi |
 | SGR | 0 1 4 7 8 22 24 27 28, 30–37 39 40–47 49 90–97 100–107, 38/48 with `5;n` or `2;r;g;b` or the colon forms, `4:0`–`4:5` |
 | Answers | DA (`CSI c`, `CSI > c`), DSR (`CSI 5 n`, `CSI 6 n`) |
 | Ignored | OSC, DCS, PM, APC (read to their end); 58 and 59, the underline's colour |
@@ -179,8 +181,20 @@ application keypad (`ESC =` is still ignored).
 
 A USB mouse on either connector moves an arrow, sprite 0, through the C
 library's `crt/events-usb-mouse.c` and `crt/pointer.c`. It is hidden until the
-mouse moves, and again when a key is typed. Nothing is sent to the host for
-it yet.
+mouse moves, and again when a key is typed.
+
+The host is told of it as xterm tells it, when it asks:
+
+| Mode | Sent |
+|---|---|
+| `CSI ? 1000 h` | buttons pressed and released, and the wheel |
+| `CSI ? 1002 h` | those, and movement to another cell with a button down |
+| `CSI ? 1003 h` | those, and any movement to another cell |
+| `CSI ? 1006 h` | the reports as `CSI < b ; x ; y M`, `m` for a release, instead of `CSI M` and three bytes |
+
+b has shift, alt and control from the USB keyboard added. With none of the
+first three on, the wheel sends three arrow keys a notch on the alternate
+screen, so that `less` scrolls, and nothing on the primary one.
 
 ## The font
 

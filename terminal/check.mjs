@@ -26,6 +26,9 @@
 // terminal/keys-dump.cc, with cursor-key mode set and reset by what the host
 // sends; and main.cc, normal and dense, typed on by tools/usb-keyboard.js on
 // one connector each, sending what was typed on the line.
+//
+// The mouse: mouse.cc's reports on the host through terminal/mouse-dump.cc,
+// and main.cc's, normal and dense, moved by tools/usb-mouse.js.
 // =============================================================================
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -34,9 +37,10 @@ import { homedir } from 'node:os';
 import { pngPixels } from '../tools/png.js';
 
 const utf8 = (c) => Buffer.from(c, 'utf8').toString('latin1');
-const SOURCES = ['terminal/dump.cc', 'terminal/terminal.cc', 'terminal/decompose.cc', 'terminal/font.cc',
+const SOURCES = ['terminal/dump.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/mouse.cc', 'terminal/decompose.cc', 'terminal/font.cc',
                  'terminal/bidi.cc'];
-const DENSE = ['-DTERMINAL_DENSE'], DENSE_SOURCES = ['terminal/dump.cc', 'terminal/terminal.cc', 'terminal/font5.cc'];
+const DENSE = ['-DTERMINAL_DENSE'], DENSE_SOURCES = ['terminal/dump.cc', 'terminal/terminal.cc', 'terminal/keys.cc',
+                                                      'terminal/mouse.cc', 'terminal/font5.cc'];
 const E = '\x1b', CSI = E + '[';
 const ROWS = 28, a80 = 'a'.repeat(80);
 const right = (s) => s.padStart(80);   // a right-to-left row as shown
@@ -289,7 +293,7 @@ if (FRUCTUS) {
   // brackets and Latin in right-to-left paragraphs.
   let rtl = `${SCP_RTL}${CSI}?2500h`;
   for (let i = 0; i < 100; i++) rtl += `${String(i).padStart(3)} ${SHALOM} (${OLAM}) world \u20aa${i} `.repeat(2) + '\r\n';
-  paced('_terminal-main', [], ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/label.cc', 'terminal/decompose.cc',
+  paced('_terminal-main', [], ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/mouse.cc', 'terminal/label.cc', 'terminal/decompose.cc',
                                 'terminal/font.cc', 'terminal/row.cc', 'terminal/bidi.cc'],
         [['the demo', execFileSync('node', ['terminal/demo.mjs'])],
          ['300 lines scrolled', Buffer.from(scroll)],
@@ -302,7 +306,7 @@ if (FRUCTUS) {
   let alt = `${CSI}44mprimary${CSI}0m\r\n${CSI}?1049h`;
   for (let i = 0; i < 70; i++) alt += `${CSI}1;${31 + i % 7}m${String(i).padStart(3)}${CSI}0m ${'jumps over the lazy dog '.repeat(5)}\r\n`;
   alt += `${CSI}?1049lback`;
-  paced('_terminal-dense-main', DENSE, ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/label.cc', 'terminal/font5.cc'],
+  paced('_terminal-dense-main', DENSE, ['terminal/main.cc', 'terminal/terminal.cc', 'terminal/keys.cc', 'terminal/mouse.cc', 'terminal/label.cc', 'terminal/font5.cc'],
         [['the demo', execFileSync('node', ['terminal/demo.mjs', '--dense'])],
          ['200 lines scrolled', Buffer.from(wide)],
          ['the alternate screen and back', Buffer.from(alt)]]);
@@ -369,6 +373,32 @@ if (FRUCTUS) {
       }
     }
   for (const name of ['_terminal-main', '_terminal-dense-main']) rmSync(`build/${name}-frames`, { recursive: true, force: true });
+
+  // And what it sends the host, which has asked for all of it: from the
+  // middle of the screen two cells right and one down, a click there, the
+  // wheel, and a drag back with shift held, which types an A.
+  writeFileSync('build/_terminal-ask', `${CSI}?1003h${CSI}?1006h`);
+  writeFileSync('build/_terminal-keys.txt', 'A');
+  for (const [name, w, h, cx, cy] of [['_terminal-main', 8, 17, 41, 15], ['_terminal-dense-main', 5, 8, 65, 31]]) {
+    writeFileSync('build/_terminal-moves', `0 ${2 * w} ${h}\n1 0 0\n0 0 0\n0 1 0\n0 0 0 2\n0 0 0 -1\n2 0 0\n2 ${-w} 0\n0 0 0\n`);
+    const [x, y] = [cx + 2, cy + 1];
+    for (const shift of [false, true]) {
+      const run = spawnSync('node', ['tools/fcc-run.mjs', `build/${name}.bin`, '--input', 'build/_terminal-ask',
+                                     '--usb-mouse1', 'build/_terminal-moves',
+                                     ...(shift ? ['--usb-keyboard', 'build/_terminal-keys.txt', '--usb-hold', '400'] : []),
+                                     '--max', '16000000'], { encoding: 'latin1' });
+      // With shift the first movement may come before the key or after.
+      const s = shift ? 4 : 0, all = (first) => `${CSI}<${first};${x};${y}M`
+        + [[s, 'M'], [s, 'm'], [64 + s, 'M'], [64 + s, 'M'], [65 + s, 'M'], [2 + s, 'M']].map(([b, f]) => `${CSI}<${b};${x};${y}${f}`).join('')
+        + `${CSI}<${34 + s};${x - 1};${y}M${CSI}<${2 + s};${x - 1};${y}m`;
+      const got = run.stdout.replace('A', '').replace(/^(\x1b\[<)39;/, shift ? '$135;' : '$139;');
+      if (got !== all(35) || (shift && !run.stdout.includes('A'))) {
+        fails++;
+        console.log(`  FAIL ${name.includes('dense') ? 'dense ' : ''}main.cc, the mouse${shift ? ' with shift' : ''}: ` +
+                    `sent ${JSON.stringify(run.stdout)}, not ${JSON.stringify(all(35))}`);
+      }
+    }
+  }
 
   // The keypad: 7 with Num Lock on, then off, Home, and 5, nothing; on again, 5.
   writeFileSync('build/_terminal-keypad.txt', '\x1d\x1e\x1d\x1c\x1e\x1c\n');
@@ -445,7 +475,7 @@ const keyCases = [
   ['DK ´ then w, ẃ', '', 0x1a, 0, 'ẃ', utf8('ẃ')],
   ['alt-ø', '', 0x34, 0x04, 'ø', `${E}${utf8('ø')}`],
 ];
-execFileSync('g++', ['-std=c++17', '-O2', '-Wall', '-Iterminal', 'terminal/keys-dump.cc', 'terminal/keys.cc',
+execFileSync('g++', ['-std=c++17', '-O2', '-Wall', '-Iterminal', 'terminal/keys-dump.cc',
                      ...SOURCES.slice(1), '-o', 'build/_keys-host']);
 for (const [name, sent, usage, mods, ch, want] of keyCases) {
   const hex = (n) => n.toString(16);
@@ -454,6 +484,51 @@ for (const [name, sent, usage, mods, ch, want] of keyCases) {
   if (got !== want) {
     fails++;
     console.log(`  FAIL key ${name}: sent ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+  }
+}
+
+// [name, what the host sent first, the mouse's events [x, y, buttons, wheel, modifiers], the bytes sent]
+const B = `${CSI}?1000h`, D = `${CSI}?1002h`, A = `${CSI}?1003h`, SGR = `${CSI}?1006h`, ALT = `${CSI}?1049h`;
+const m = (b, x, y, up) => `${CSI}<${b};${x};${y}${up ? 'm' : 'M'}`;
+const old = (b, x, y) => `${CSI}M${String.fromCharCode(32 + b, 32 + x, 32 + y)}`;
+const click = [[4, 2, 1, 0, 0], [4, 2, 0, 0, 0]];
+const mouseCases = [
+  ['not asked for', '', [...click, [5, 5, 0, 3, 0]], ''],
+  ['a click', B + SGR, click, m(0, 5, 3) + m(0, 5, 3, true)],
+  ['a click, the old way', B, click, old(0, 5, 3) + old(3, 5, 3)],
+  ['a side button, the old way', B, [[0, 0, 8, 0, 4], [0, 0, 0, 0, 4]], old(136, 1, 1) + old(11, 1, 1)],
+  ['every button', B + SGR, [2, 4, 8, 16].flatMap((b) => [[0, 0, b, 0, 0], [0, 0, 0, 0, 0]]),
+    [2, 1, 128, 129].map((b) => m(b, 1, 1) + m(b, 1, 1, true)).join('')],
+  ['two at once', B + SGR, [[0, 0, 3, 0, 0], [0, 0, 2, 0, 0], [0, 0, 0, 0, 0]],
+    m(0, 1, 1) + m(2, 1, 1) + m(0, 1, 1, true) + m(2, 1, 1, true)],
+  ['?1000 says nothing of movement', B + SGR, [[1, 1, 0, 0, 0], [1, 1, 1, 0, 0], [2, 1, 1, 0, 0], [3, 1, 0, 0, 0]],
+    m(0, 2, 2) + m(0, 4, 2, true)],
+  ['?1002 a drag', D + SGR, [[1, 1, 0, 0, 0], [1, 1, 1, 0, 0], [1, 1, 1, 0, 0], [2, 1, 1, 0, 0], [3, 1, 0, 0, 0], [4, 1, 0, 0, 0]],
+    m(0, 2, 2) + m(32, 3, 2) + m(32, 4, 2) + m(0, 4, 2, true)],
+  ['a drag, the old way', D, [[0, 0, 4, 0, 0], [0, 9, 4, 0, 0]], old(1, 1, 1) + old(33, 1, 10)],
+  ['?1003 any movement, once a cell', A + SGR, [[1, 0, 0, 0, 0], [1, 0, 0, 0, 0], [1, 1, 0, 0, 0]], m(35, 2, 1) + m(35, 2, 2)],
+  ['the wheel', B + SGR, [[0, 0, 0, 2, 0], [0, 0, 0, -1, 0]], m(64, 1, 1) + m(64, 1, 1) + m(65, 1, 1)],
+  ['modifiers, left and right', A + SGR, [[0, 0, 1, 0, 0x02], [0, 0, 0, 0, 0x40], [1, 0, 0, 0, 0x10], [1, 0, 0, 1, 0x25]],
+    m(4, 1, 1) + m(8, 1, 1, true) + m(51, 2, 1) + m(92, 2, 1)],
+  ['the last column', A, [[127, 59, 0, 0, 0]], old(35, 128, 60)],
+  ['the last mode set is in force', A + B + SGR, [[1, 0, 0, 0, 0]], ''],
+  ['any reset is none', A + SGR + `${CSI}?1000l`, click, ''],
+  ['two modes in one', `${CSI}?1002;1006h`, click, m(0, 5, 3) + m(0, 5, 3, true)],
+  ['after a reset', B + SGR + `${E}c`, click, ''],
+  ['after a soft reset', B + SGR + `${CSI}!p`, click, ''],
+  ['the wheel on the alternate screen', ALT, [[0, 0, 0, 1, 0], [0, 0, 0, -2, 0]], `${CSI}A`.repeat(3) + `${CSI}B`.repeat(6)],
+  ['and in cursor-key mode', ALT + `${CSI}?1h`, [[0, 0, 0, -1, 0]], `${E}OB`.repeat(3)],
+  ['and asked for', ALT + B + SGR, [[0, 0, 0, 1, 0]], m(64, 1, 1)],
+  ['and back on the primary', ALT + `${CSI}?1049l`, [[0, 0, 0, 1, 0]], ''],
+];
+execFileSync('g++', ['-std=c++17', '-O2', '-Wall', '-Iterminal', 'terminal/mouse-dump.cc', ...SOURCES.slice(1),
+                     '-o', 'build/_mouse-host']);
+for (const [name, sent, events, want] of mouseCases) {
+  const got = execFileSync('build/_mouse-host', [sent ? Buffer.from(sent, 'latin1').toString('hex') : '-',
+                                                 ...events.flat().map(String)]).toString('latin1');
+  if (got !== want) {
+    fails++;
+    console.log(`  FAIL mouse ${name}: sent ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
   }
 }
 
@@ -477,6 +552,6 @@ for (const [name, input, lines, cursor, sends = [], runs = {}, shown = {}] of li
   }
 }
 console.log(`${fails ? 'FAIL' : 'ok  '}  terminal/check.mjs: ${cases.length} cases and ${denseCases.length} dense on ` +
-            runners.map((r) => r[0]).join(' and ') + `, ${keyCases.length} keys on the host` +
+            runners.map((r) => r[0]).join(' and ') + `, ${keyCases.length} keys and ${mouseCases.length} of the mouse's on the host` +
             (FRUCTUS ? ', main.cc and dense main.cc paced at 230400 against the preview, typed on, labelled and pointed at' : ''));
 process.exit(fails ? 1 : 0);
