@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -51,14 +51,17 @@
 // THE USB PORT, tools/usb.js as rtl/usb.sv has it, at 0x0430, a transaction
 // at a time: with --usb-keyboard FILE a low-speed keyboard,
 // tools/usb-keyboard.js, is on connector 0 and types FILE once it is
-// configured, and --usb-keyboard1 FILE one on connector 1.  Without them
-// nothing is plugged in.  --usb-unplug FROM,TO unplugs each keyboard from
+// configured, and --usb-keyboard1 FILE one on connector 1.  --usb-mouse and
+// --usb-mouse1 are a mouse there instead, tools/usb-mouse.js, which sends
+// FILE's movements, a line each, "buttons dx dy wheel", laid out as
+// --usb-mouse-kind's mouse does, wheel without it.  Without any of them
+// nothing is plugged in.  --usb-unplug FROM,TO unplugs each device from
 // FROM ms to TO ms of the machine's time, and --usb-noise N disturbs one
 // transaction in N, as tools/usb.js says.  --usb-hold MS holds each key
 // down that long, for the driver's repeat.  FILE is UTF-8, and typed in the
 // keyboard's layout, which a \0 in it - control-space - moves on, as the
 // driver's does.  Its interrupt is [cpu.irq] usb.
-// --stats says how many of each keyboard's reports the program took, and
+// --stats says how many of each device's reports the program took, and
 // how often it was configured.
 //
 // The cycle counter at 0x0424 (`__cycles') is the I/O page's own, in
@@ -103,10 +106,12 @@ import { Flash } from './flash.js';
 import { attachSpi } from './spi.js';
 import { attachUsb } from './usb.js';
 import { UsbKeyboard } from './usb-keyboard.js';
+import { UsbMouse, MOUSE_KINDS } from './usb-mouse.js';
 
 const args = process.argv.slice(2);
 let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
-const keyboards = [null, null], texts = [null, null];
+const keyboards = [null, null], texts = [null, null], mice = [null, null];
+let mouseKind = 'wheel';
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
@@ -127,6 +132,12 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--flash-save') flashSave = args[++i];
   else if (args[i] === '--usb-keyboard') texts[0] = readFileSync(args[++i], 'utf8');
   else if (args[i] === '--usb-keyboard1') texts[1] = readFileSync(args[++i], 'utf8');
+  else if (args[i] === '--usb-mouse') mice[0] = readFileSync(args[++i], 'utf8');
+  else if (args[i] === '--usb-mouse1') mice[1] = readFileSync(args[++i], 'utf8');
+  else if (args[i] === '--usb-mouse-kind') {
+    mouseKind = args[++i];
+    if (!MOUSE_KINDS.includes(mouseKind)) { console.error(`fcc-run: --usb-mouse-kind wants one of ${MOUSE_KINDS.join(', ')}`); process.exit(2); }
+  }
   else if (args[i] === '--usb-unplug') unplug = args[++i].split(',').map(Number);
   else if (args[i] === '--usb-noise') noise = number(args[i], args[++i]);
   else if (args[i] === '--usb-hold') hold = number(args[i], args[++i]);
@@ -144,7 +155,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-unplug MS,MS] [--usb-noise N] [--usb-hold MS]] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
@@ -247,8 +258,10 @@ m.irq = () => {
 
 const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined);
 attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io });
-for (let k = 0; k < 2; k++)
+for (let k = 0; k < 2; k++) {
+  if (mice[k] !== null) keyboards[k] = new UsbMouse({ text: mice[k], kind: mouseKind, unplug });
   if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug, ...(hold ? { hold, every: hold + 30 } : {}) });
+}
 const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.cpu.io, noise });
 
 const T0 = Date.now();
@@ -364,7 +377,7 @@ if (stats)
 if (noise && stats) console.error(`fcc-run: USB noise disturbed ${usb.noisy} of ${usb.transactions} transactions`);
 keyboards.forEach((keyboard, k) => {
   if (keyboard && stats)
-    console.error(`fcc-run: the USB keyboard on connector ${k}: its reports, ${keyboard.typed} of ${keyboard.schedule.length} taken; `
+    console.error(`fcc-run: the USB ${keyboard instanceof UsbMouse ? 'mouse' : 'keyboard'} on connector ${k}: its reports, ${keyboard.typed} of ${keyboard.schedule.length} taken; `
                 + `address ${keyboard.address}, LEDs 0x${keyboard.leds.toString(16)}, configured ${keyboard.configurations} times`);
 });
 if (input && (stats || lost))

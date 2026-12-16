@@ -279,8 +279,9 @@ so a program carries only what it calls.
 - `crt/events-uart.c`, `crt/events-line.c`, `crt/events-usb.c`: the drivers,
   one member each, for the UART's received bytes, the display's line
   interrupt and the USB port, each with the handler for its interrupt line
-- `crt/events-usb-keyboard.c`: keyboards, a class of the USB driver's
-  (`crt/usb-class.h`), linked only into a program that asks for them
+- `crt/events-usb-keyboard.c`, `crt/events-usb-mouse.c`: keyboards and mice,
+  classes of the USB driver's (`crt/usb-class.h`), each linked only into a
+  program that asks for it
 - `crt/vectors.s`: the interrupt vector table, linked into any program that
   uses the event queue, on any linker script, and always by
   `ld/fructus-writethru.ld`: each interrupt line goes to its driver's
@@ -837,15 +838,23 @@ wire; `tests/usb-keyboard.c` enumerates it through `usb.h`.
 interrupt only puts an event, and the driver, that event's handler, finds,
 resets, enumerates and polls a device on either connector, and gives its
 reports to the device's class. `crt/events-usb-keyboard.c` is the class of boot
-keyboards: it puts an `EVENT_KEY` for each key pressed, released or repeated, with its
-character as a Unicode code point in one of three layouts, US, UK and DK,
-which control-space cycles through, DK's five dead keys composing all 111
-accented letters Unicode has for them, and Caps Lock with its light; a
-change of layout is an `EVENT_LAYOUT`, which the terminal shows in a sprite. Its own code takes
-about 2% of the processor with nothing plugged in, most of it looking at
-both wires every 1 ms frame, and 3% with a keyboard, besides the queue's
-share of a thousand events a second (tests/usb-keys.c and a profile,
-2026-12-14).
+keyboards: it puts an `EVENT_KEY` for each key pressed, released or repeated,
+with its character as a Unicode code point in one of three layouts, US, UK and
+DK, which control-space cycles through, DK's five dead keys composing all 111
+accented letters Unicode has for them, and Caps Lock with its light; a change
+of layout is an `EVENT_LAYOUT`, which the terminal shows in a sprite.
+`crt/events-usb-mouse.c` is the class of mice: an `EVENT_MOUSE` has the buttons
+and how far the mouse and its wheel have moved since the last. The boot
+protocol has no wheel, so it reads the mouse's report descriptor, as it streams
+past, for where the buttons, x, y and the wheel are in a report, and falls back
+to the boot protocol if there is none to read. Movement that comes while the
+event ring is full is added to the next event. `tools/usb-mouse.js`,
+`--usb-mouse` and `--usb-mouse1`, is the mouse on the simulator, seven kinds
+of it, two of them real mice's, and `tests/usb-mouse-check.mjs` the check.
+The driver's own code takes about 2% of the processor with nothing plugged in,
+most of it looking at both wires every 1 ms frame, and 3% with a keyboard,
+besides the queue's share of a thousand events a second (tests/usb-keys.c and a
+profile, 2026-12-14).
 The two buffers are two block RAMs. With the UART and SPI, the system is 5181
 logic cells against 5121 with the single-connector port that interrupted a
 byte at a time; the HDMI build 5210 against 5166 (2026-12-14).

@@ -465,6 +465,8 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
     # what it types; and crt/events-usb.c, the driver, through
     # tests/usb-keys.c, on either connector, both, with noise and unplugged.
     if node tests/usb-keyboard-check.mjs; then :; else fail=1; fi
+    # And tools/usb-mouse.js's mice, through crt/events-usb-mouse.c.
+    if node tests/usb-mouse-check.mjs; then :; else fail=1; fi
 
     # --- a tail call through a pointer keeps its target ---------------------
     # The epilogue runs between loading the target and the jump, and pops the

@@ -19,6 +19,10 @@ struct usb_class
      when it is enumerated and whenever it changes.  0 for a class without
      one.  */
   const uint8_t *output;
+  /* The report descriptor, a byte at a time.  What it last returns is the
+     protocol the device is put in: 1, its own reports, as described, or 0,
+     the boot protocol's, as it is without this function or a descriptor.  */
+  uint8_t (*describe) (uint8_t port, uint8_t b);
   /* A report of n bytes, new.  */
   void (*report) (uint8_t port, const uint8_t *r, uint8_t n, uint16_t now);
   /* The device has gone, or is being started again: what it held down is

@@ -50,7 +50,8 @@ extern "C" {
 #define EVENT_USB   3      /* the USB port's interrupt: its driver's own */
 #define EVENT_KEY   4      /* a key pressed or released: struct event_key */
 #define EVENT_LAYOUT 5     /* the keyboard's layout changed: struct event_layout */
-/* 6 - 7 are the system's to come; 8 - 15 the program's own.  Those sixteen
+#define EVENT_MOUSE 6      /* a mouse moved, or a button: struct event_mouse */
+/* 7 is the system's to come; 8 - 15 the program's own.  Those sixteen
    have handlers, events_on; a type above them may be appended and taken
    with event_next, but events_run frees it unseen.  */
 #define EVENT_USER  8
@@ -91,6 +92,18 @@ extern "C" {
 struct event_layout {
   uint8_t layout;
   char name[2];
+};
+
+/* EVENT_MOUSE's payload: what has changed since the mouse's last event, as
+   it was sent, with no acceleration.  Where the pointer is, if there is
+   one, is the program's.  Movement while the ring was full is in the next
+   event.  */
+struct event_mouse {
+  uint8_t buttons;             /* down now: 1 left, 2 right, 4 middle, and
+                                  8 and 16 the side ones, if it has them */
+  uint8_t port;                /* the USB connector, 0 or 1 */
+  int16_t dx, dy;              /* to the right and down */
+  int16_t wheel;               /* notches away from the user */
 };
 
 struct event_key {
@@ -210,14 +223,20 @@ void events_run (void) __attribute__ ((noreturn));
    events_usb_keyboard: EVENT_KEY, a key pressed or released on a boot
    keyboard on either of the USB port's connectors, crt/events-usb.c
    and crt/events-usb-keyboard.c, which have the whole of how.  The port's
-   interrupt only puts an EVENT_USB, and the driver is events_run's handler for those, so the
-   keyboards need events_run, and the program leaves EVENT_USB alone.  A
-   keyboard is found within about 150 ms of being plugged in, and one
-   unplugged has its keys still down released.  The port is the driver's:
-   fructus/usb.h is for a program without it.  */
+   interrupt only puts an EVENT_USB, and the driver is events_run's handler
+   for those, so the keyboards need events_run, and the program leaves
+   EVENT_USB alone.  A keyboard is found within about 150 ms of being
+   plugged in, and one unplugged has its keys still down released.  The port
+   is the driver's: fructus/usb.h is for a program without it.
+
+   events_usb_mouse: EVENT_MOUSE, a mouse moved, its wheel turned or a button
+   pressed or released, the same way, crt/events-usb-mouse.c.  A program may
+   have both, and either kind of device on either connector; one it has not
+   asked for is left alone.  */
 uint8_t events_uart_rx (void);
 uint8_t events_display_line (void);
 uint8_t events_usb_keyboard (void);
+uint8_t events_usb_mouse (void);
 
 /* A DRIVER, for one more device: a file of its own in crt/ - fcc builds
    each into libc.a - with a getter that turns the device's interrupt on,

@@ -5,8 +5,8 @@
    [cpu.irq] usb.
 
    THE CLASSES are the kinds of device, usb-class.h, each a file and a
-   member of its own too: events-usb-keyboard.c.  A class's getter hands it
-   to usb_class_on, so a program has the classes it calls for and no
+   member of its own too: events-usb-keyboard.c and events-usb-mouse.c.  A
+   class's getter hands it to usb_class_on, so a program has the classes it calls for and no
    others, and a device of any other kind is left alone.  This file finds a
    device, resets, enumerates and polls it, and gives its class the
    reports.
@@ -100,8 +100,8 @@ enum { EMPTY, DEBOUNCE, RESET, RECOVER, ENUMERATE, RUN, DEAD };
 
 /* The control transfers of an enumeration, in order.  SET_IDLE and the
    report descriptor may be STALLed: some keyboards do.  The report
-   descriptor is fetched and thrown away, as some keyboards send no
-   reports until it has been asked for.  SET_OUTPUT, SET_REPORT of the
+   descriptor is fetched even for a class that has no use for it, as some
+   keyboards send no reports until it has been asked for.  SET_OUTPUT, SET_REPORT of the
    class's output report, a keyboard's lights, is the last, for a class that
    has one, and is also sent alone, from RUN and back to it, when the report
    changes; it may be STALLed too.  */
@@ -129,6 +129,7 @@ struct device
   uint8_t field[3];             /* bytes of it kept until it can be judged */
   const struct usb_class *class;  /* the interface's, or 0 for none we have */
 
+  uint8_t protocol;             /* 1 for its own reports, 0 for the boot ones */
   uint8_t output;               /* the output report last sent */
   uint8_t run_toggle;           /* endpoint 1's, while SET_OUTPUT is out */
 };
@@ -225,6 +226,8 @@ setup_packet (struct device *d, uint8_t s[8])
     s[2] = d->config;
   else if (d->step >= SET_IDLE)
     s[4] = d->iface;
+  if (d->step == SET_PROTOCOL)
+    s[2] = d->protocol;
 }
 
 /* Connector k's next transaction, its state wanting one.  */
@@ -334,6 +337,17 @@ tick (struct device *d, uint16_t now)
   enumerate (d, SET_OUTPUT, now);
 }
 
+/* The step is done with: the next, or RUN.  A class without an output
+   report has no SET_OUTPUT.  */
+static void
+next_step (struct device *d, uint16_t due)
+{
+  if (d->step == SET_OUTPUT || (d->step == SET_PROTOCOL && !d->class->output))
+    finish (d);
+  else
+    enumerate (d, d->step + 1, due);
+}
+
 /* A stage of a control transfer is over, well: the next, or the next
    step.  */
 static void
@@ -362,12 +376,7 @@ advance (struct device *d, uint16_t now)
       d->state = DEAD;
       return;
     }
-  if (d->step + 1 < (d->class && !d->class->output ? SET_OUTPUT : STEPS))
-    {
-      enumerate (d, d->step + 1, d->due);
-      return;
-    }
-  finish (d);
+  next_step (d, d->due);
 }
 
 /* Connector k's transaction has ended, with status s: an answer, from its
@@ -435,12 +444,12 @@ answer (struct device *d, uint16_t s, uint16_t now)
     }
   if (pid == FRUCTUS_USB_STALL)
     {
-      /* Some keyboards refuse these.  A STALL of anything else may be the
+      /* Some devices refuse these, the protocol only when it is the one
+         they are in from a reset.  A STALL of anything else may be the
          device out of step with us - an ACK lost - so start again.  */
-      if (d->step == SET_IDLE || d->step == GET_REPORT)
-        enumerate (d, d->step + 1, now);
-      else if (d->step == SET_OUTPUT)
-        finish (d);
+      if (d->step == SET_IDLE || d->step == GET_REPORT || d->step == SET_OUTPUT
+          || (d->step == SET_PROTOCOL && d->protocol))
+        next_step (d, now);
       else
         forget (d, now);
       return;
@@ -459,6 +468,8 @@ answer (struct device *d, uint16_t s, uint16_t now)
       for (unsigned i = 1; i + 2 < n && d->got < d->length; i++, d->got++)
         if (d->step == GET_CONFIG)
           parse (d, a[i]);
+        else if (d->step == GET_REPORT && d->class->describe)
+          d->protocol = d->class->describe (d->port, a[i]);
       if (n - 3 < 8 || d->got >= d->length)
         advance (d, now);
       else
