@@ -3,12 +3,9 @@
 //
 // A SPRITE, so the text and its buffers know nothing of it: sprite 15,
 // 24x21, white letters on blue, from patterns 13 - 15, one a layout, made
-// at start from four 5x7 letters drawn twice the size.  Sprite 0 is left
-// for a mouse pointer.  The driver's EVENT_LAYOUT asks for it, and it is
-// put up at the next LABEL_LINE, below the picture, and taken down there
-// 60 frames on; meanwhile the line interrupt is on, which the normal
-// terminal turns on only while it waits, so that it leaves it on for the
-// label.
+// at start from four 5x7 letters drawn twice the size.  Sprite 0 is the
+// mouse pointer's.  The driver's EVENT_LAYOUT asks for it, and it is put up
+// in the next vertical blank and taken down 60 frames on.
 #include "label.h"
 
 #include <fructus/display.h>
@@ -59,15 +56,11 @@ void label_setup() {
   }
 }
 
-void label_layout(struct event *e, void *) {
-  pending = 1 + ((const struct event_layout *) e->data)->layout;
-  fructus_events.line[1] = LABEL_LINE;
-  DISPLAY_LINE_IRQ_WORD = DISPLAY_LINE_IRQ_ON;
-}
+void label_layout(const struct event_layout *l) { pending = 1 + l->layout; }
 
 // The sprite's words as display_set_sprite writes them: put up, its place,
 // pattern and colours; taken down, its colours 0 alone.
-bool label_line() {
+bool label_blank() {
   if (pending) {
     DISPLAY_ATTR_ADDR = 4 * SPRITE;
     DISPLAY_ATTR_DATA = (X + 48) | (PATTERN + pending - 1) << 11;
@@ -75,13 +68,11 @@ bool label_line() {
     DISPLAY_ATTR_DATA = 1 | 2 << 4;
     pending = 0;
     frames = FRAMES;
-    return false;
+  } else if (frames && !--frames) {
+    DISPLAY_ATTR_ADDR = 4 * SPRITE + 2;
+    DISPLAY_ATTR_DATA = 0;
   }
-  if (!frames || --frames) return false;
-  DISPLAY_ATTR_ADDR = 4 * SPRITE + 2;
-  DISPLAY_ATTR_DATA = 0;
-  fructus_events.line[1] = EVENT_NO_LINE;
-  return true;
+  return frames;
 }
 
 }  // namespace terminal

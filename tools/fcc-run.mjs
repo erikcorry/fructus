@@ -374,6 +374,7 @@ if (why === 'stopped') {
 }
 if (stats)
   console.error(`${m.count} instructions, ${m.cycles()} cycles, r0 = ${m.R[0]}`);
+if (gpu.torn && stats) console.error(`fcc-run: ${gpu.torn} writes to a sprite while the beam was on it, which tears it`);
 if (noise && stats) console.error(`fcc-run: USB noise disturbed ${usb.noisy} of ${usb.transactions} transactions`);
 keyboards.forEach((keyboard, k) => {
   if (keyboard && stats)

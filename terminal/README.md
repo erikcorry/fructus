@@ -175,6 +175,13 @@ final, or `CSI n ; m ~`, with m one more than shift 1, alt 2, control 4.
 **Not yet:** the
 application keypad (`ESC =` is still ignored).
 
+## The mouse
+
+A USB mouse on either connector moves an arrow, sprite 0, through the C
+library's `crt/events-usb-mouse.c` and `crt/pointer.c`. It is hidden until the
+mouse moves, and again when a key is typed. Nothing is sent to the host for
+it yet.
+
 ## The font
 
 Each cell is 8×17, cut into five zones, and each zone has its own 256

@@ -282,6 +282,8 @@ so a program carries only what it calls.
 - `crt/events-usb-keyboard.c`, `crt/events-usb-mouse.c`: keyboards and mice,
   classes of the USB driver's (`crt/usb-class.h`), each linked only into a
   program that asks for it
+- `crt/pointer.c`: a mouse pointer, an arrow in sprite 0, for a program that
+  wants one
 - `crt/vectors.s`: the interrupt vector table, linked into any program that
   uses the event queue, on any linker script, and always by
   `ld/fructus-writethru.ld`: each interrupt line goes to its driver's
@@ -299,6 +301,7 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 | `uart.h` | the serial line: send, receive, baud rate | inline in the header; `putchar`, and so `printf`, is in `libc.a` |
 | `events.h` | the event queue and event loop, and the drivers that feed it: UART bytes and display lines | `libc.a`: `crt/events.c` and a member per driver |
 | `display.h` | the display's registers and frame buffers | inline |
+| `pointer.h` | a mouse pointer in sprite 0, moved by the mouse's events | `libc.a`: `crt/pointer.c` |
 | `io.h` | loading the registers the hardware changes | inline |
 | `cycles.h` | the cycle counter | inline |
 | `spi.h` | the SPI port and the flash on it | inline |

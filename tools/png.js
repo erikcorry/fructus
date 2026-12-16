@@ -3,12 +3,14 @@
 // =============================================================================
 //
 //   writeFileSync('f.png', png({ width, height, rgb }));
+//   const rgb = pngPixels('f.png');             // one of these, back again
 //
 // 8-bit truecolour, no alpha, every row with filter 0: the frames are small
 // and mostly flat colour, which deflate takes care of on its own.
 // =============================================================================
 
-import { deflateSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 const CRC = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -44,3 +46,17 @@ export const png = ({ width, height, rgb }) => {
     chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
   ]);
 };
+
+// A PNG of png()'s - truecolour, every row filter 0 - as its rows' bytes.
+export function pngPixels(file) {
+  const f = readFileSync(file), idat = [];
+  for (let o = 8; o < f.length;) {
+    const n = f.readUInt32BE(o);
+    if (f.toString('latin1', o + 4, o + 8) === 'IDAT') idat.push(f.subarray(o + 8, o + 8 + n));
+    o += 12 + n;
+  }
+  const raw = inflateSync(Buffer.concat(idat)), w = f.readUInt32BE(16), h = f.readUInt32BE(20);
+  const out = Buffer.alloc(w * h * 3);
+  for (let y = 0; y < h; y++) raw.copy(out, y * w * 3, y * (1 + 3 * w) + 1, (y + 1) * (1 + 3 * w));
+  return out;
+}

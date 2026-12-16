@@ -70,8 +70,8 @@
 // little more than the bytes themselves.  put() is some 550 cycles a byte,
 // and at 460800 baud it would be all of them.
 //
-// THE KEYBOARD is crt/events-usb-keyboard.c's, on either USB connector: each key
-// pressed is an EVENT_KEY, and typed() sends what keys.cc makes of it on
+// THE KEYBOARD is crt/events-usb-keyboard.c's, on either USB connector: each
+// key pressed is an EVENT_KEY, and typed() sends what keys.cc makes of it on
 // the line, waiting on the UART a byte at a time - 8 bytes at most, some
 // 8,700 cycles, while the receive interrupt goes on filling the ring.  A
 // release sends nothing; a key held repeats, which the driver does, and
@@ -84,6 +84,14 @@
 // porch's first of 8n, so after the sync.  The normal terminal has the line
 // interrupt on only for its two waits, in which the bytes are put but
 // nothing drawn; the dense one has it on always, for line 472's event.
+//
+// THE SPRITES, label.cc's label and the mouse pointer, are changed in the
+// vertical blank, at line 480's event, which is asked for only while one of
+// them has something to do: blank_wanted().
+//
+// THE MOUSE, crt/events-usb-mouse.c's on either connector, moves an arrow,
+// fructus/pointer.h.  It is hidden until the mouse moves, and again by a
+// key that sends something.
 #ifdef TERMINAL_DENSE
 #include "font5.h"
 #include "terminal.h"
@@ -96,6 +104,7 @@
 #include <fructus/cycles.h>
 #include <fructus/display.h>
 #include <fructus/events.h>
+#include <fructus/pointer.h>
 #include <fructus/uart.h>
 
 using namespace terminal;
@@ -293,6 +302,21 @@ bool differs(int k) {
 int8_t cursor_row = -1, cursor_cell;
 #endif
 
+// The line of the sprites' events, fructus_events.line[1]: the first after
+// the picture.
+constexpr int16_t BLANK_LINE = 480;
+
+void blank_wanted() {
+  fructus_events.line[1] = BLANK_LINE;
+  DISPLAY_LINE_IRQ_WORD = DISPLAY_LINE_IRQ_ON;
+}
+
+// At its event; nothing more to do, no more of them.
+void blank() {
+  pointer_blank();
+  if (!label_blank() && !fructus_pointer.changed) fructus_events.line[1] = EVENT_NO_LINE;
+}
+
 // THE WORK IS IN STEPS, each an EVENT_STEP's handler, so that what comes
 // from the line is put() between them: a step queues the next when it ends,
 // behind the events that came while it ran.  At most one is in the ring;
@@ -388,8 +412,8 @@ void step(struct event *, void *) {
 }
 
 void line(struct event *e, void *) {
-  if (*(const int16_t *) e->data == LABEL_LINE) {
-    label_line();
+  if (*(const int16_t *) e->data == BLANK_LINE) {
+    blank();
     return;
   }
   show(false);
@@ -461,17 +485,24 @@ void step(struct event *, void *) {
   phase = COPYING;
 }
 
+// The line interrupt off, if no line is wanted.
+void line_irq() {
+  if (fructus_events.line[0] == EVENT_NO_LINE && fructus_events.line[1] == EVENT_NO_LINE)
+    DISPLAY_LINE_IRQ_WORD = 0;
+}
+
 void line(struct event *e, void *) {
-  if (*(const int16_t *) e->data == LABEL_LINE) {
-    if (label_line() && phase != COPYING && phase != SHOWING_B) DISPLAY_LINE_IRQ_WORD = 0;
+  if (*(const int16_t *) e->data == BLANK_LINE) {
+    blank();
+    line_irq();
     return;
   }
   if (phase == COPYING) {
     set_mode(DISPLAY_WRITETHRU);
     phase = SHOWING_B;
   } else if (phase == SHOWING_B) {
-    if (!label_shown()) DISPLAY_LINE_IRQ_WORD = 0;
     fructus_events.line[0] = EVENT_NO_LINE;
+    line_irq();
     phase = PASS;
     kick();
   }
@@ -489,6 +520,20 @@ void typed(struct event *e, void *) {
   char b[8];
   int n = key(k->usage, k->modifiers, k->ch, b);
   for (int i = 0; i < n; i++) fructus_uart_putc(b[i]);
+  if (n) {
+    pointer_hide();
+    if (fructus_pointer.changed) blank_wanted();
+  }
+}
+
+void layout(struct event *e, void *) {
+  label_layout((const struct event_layout *) e->data);
+  blank_wanted();
+}
+
+void moused(struct event *e, void *) {
+  pointer_move((const struct event_mouse *) e->data);
+  if (fructus_pointer.changed) blank_wanted();
 }
 
 }  // namespace
@@ -526,15 +571,17 @@ int main() {
   dirty = 0;
   moved = false;
 
-  // The getters are what link the UART's, the line's and the keyboard's
-  // drivers, and the receive interrupt on; events_run starts the default
+  // The getters are what link the UART's, the line's, the keyboard's and the
+  // mouse's drivers, and the receive interrupt on; events_run starts the default
   // ring, 1K.
   events_on(events_uart_rx(), bytes, nullptr);
   events_on(events_display_line(), line, nullptr);
   events_on(events_usb_keyboard(), typed, nullptr);
   events_on(EVENT_STEP, step, nullptr);
-  events_on(EVENT_LAYOUT, label_layout, nullptr);
+  events_on(events_usb_mouse(), moused, nullptr);
+  events_on(EVENT_LAYOUT, layout, nullptr);
   label_setup();
+  pointer_setup();
   __uart_divisor = FRUCTUS_UART_DIV_230400;
 #ifdef TERMINAL_DENSE
   traded_at = fructus_cycles();

@@ -31,7 +31,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { inflateSync } from 'node:zlib';
+import { pngPixels } from '../tools/png.js';
 
 const utf8 = (c) => Buffer.from(c, 'utf8').toString('latin1');
 const SOURCES = ['terminal/dump.cc', 'terminal/terminal.cc', 'terminal/decompose.cc', 'terminal/font.cc',
@@ -249,20 +249,6 @@ if (existsSync(NINE)) {
   }
 }
 
-// A PNG of tools/png.js's - truecolour, every row filter 0 - as its rows' bytes.
-function pngPixels(file) {
-  const f = readFileSync(file), idat = [];
-  for (let o = 8; o < f.length;) {
-    const n = f.readUInt32BE(o);
-    if (f.toString('latin1', o + 4, o + 8) === 'IDAT') idat.push(f.subarray(o + 8, o + 8 + n));
-    o += 12 + n;
-  }
-  const raw = inflateSync(Buffer.concat(idat)), w = f.readUInt32BE(16), h = f.readUInt32BE(20);
-  const out = Buffer.alloc(w * h * 3);
-  for (let y = 0; y < h; y++) raw.copy(out, y * w * 3, y * (1 + 3 * w) + 1, (y + 1) * (1 + 3 * w));
-  return out;
-}
-
 // main.cc, from the sources, played each input at its 230400 baud: none of it
 // lost, and its last frame preview.cc's.  The sources' first is main.cc,
 // which preview.cc stands in for on the host, and label.cc, the sprite's,
@@ -355,6 +341,34 @@ if (FRUCTUS) {
     }
     rmSync(`build/${name}-frames`, { recursive: true, force: true });
   }
+
+  // The mouse, left past the top corner and out of it to (200, 100): the
+  // arrow's tip there, white, and black inside it; and gone when a key is
+  // typed after it.
+  writeFileSync('build/_terminal-moves', '1 0 0\n0 0 0\n' + '0 -100 -100\n'.repeat(4) + '0 100 100\n0 100 0\n');
+  writeFileSync('build/_terminal-keys.txt', 'a'.repeat(16));
+  for (const name of ['_terminal-main', '_terminal-dense-main'])
+    for (const keys of [false, true]) {
+      rmSync(`build/${name}-frames`, { recursive: true, force: true });
+      const run = spawnSync('node', ['tools/fcc-run.mjs', `build/${name}.bin`, '--usb-mouse1', 'build/_terminal-moves',
+                                     ...(keys ? ['--usb-keyboard', 'build/_terminal-keys.txt'] : []),
+                                     '--max', '20000000', '--frames', `build/${name}-frames`], { encoding: 'utf8' });
+      const frames = readdirSync(`build/${name}-frames`).sort().map((f) => pngPixels(`build/${name}-frames/${f}`));
+      const at = (px, x, y) => px[(y * 640 + x) * 3];
+      const arrow = (px, x, y) => at(px, x, y) === 255 && at(px, x + 1, y + 3) === 0 && at(px, x + 9, y + 9) === 255;
+      const any = (px) => { for (let i = 20 * 640 * 3; i < px.length; i++) if (px[i]) return true; return false; };
+      const wrong = [];
+      if (keys) {
+        if (!frames.some(any)) wrong.push('the arrow never came up');
+        if (any(frames.at(-1))) wrong.push('typing left the arrow there');
+        if (run.stdout !== 'a'.repeat(16)) wrong.push(`sent ${JSON.stringify(run.stdout)}`);
+      } else if (!arrow(frames.at(-1), 200, 100)) wrong.push('no arrow at (200, 100)');
+      if (wrong.length) {
+        fails++;
+        console.log(`  FAIL ${name.includes('dense') ? 'dense ' : ''}main.cc, the mouse${keys ? ' and keys' : ''}: ${wrong.join('; ')}`);
+      }
+    }
+  for (const name of ['_terminal-main', '_terminal-dense-main']) rmSync(`build/${name}-frames`, { recursive: true, force: true });
 
   // The keypad: 7 with Num Lock on, then off, Home, and 5, nothing; on again, 5.
   writeFileSync('build/_terminal-keypad.txt', '\x1d\x1e\x1d\x1c\x1e\x1c\n');
@@ -464,5 +478,5 @@ for (const [name, input, lines, cursor, sends = [], runs = {}, shown = {}] of li
 }
 console.log(`${fails ? 'FAIL' : 'ok  '}  terminal/check.mjs: ${cases.length} cases and ${denseCases.length} dense on ` +
             runners.map((r) => r[0]).join(' and ') + `, ${keyCases.length} keys on the host` +
-            (FRUCTUS ? ', main.cc and dense main.cc paced at 230400 against the preview, typed on and labelled' : ''));
+            (FRUCTUS ? ', main.cc and dense main.cc paced at 230400 against the preview, typed on, labelled and pointed at' : ''));
 process.exit(fails ? 1 : 0);

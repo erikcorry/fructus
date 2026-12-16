@@ -615,8 +615,9 @@ sprite pixel c ≠ 0 ? entry 48 + c : glyph pixel p ≠ 0 ? foreground + p − 1
 ```
 
 Sprite 0 is in front of sprite 1 and so on. **Sprite 0 is the mouse
-pointer**; a mouse driver keeps its own x and y and copies them to sprite 0
-in a vertical-sync interrupt, so the pointer never tears.
+pointer**: `crt/pointer.c`, `fructus/pointer.h`, keeps its x and y and copies
+them to sprite 0 in the vertical blank, or later if the beam is clear of it, so
+the pointer never tears.
 
 - **Two line buffers.** During each line the engine builds the next line's
   sprites in one while the display reads the other, and they swap at the

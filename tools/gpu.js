@@ -21,6 +21,11 @@
 //   - and at a vertical sync after a write to the palette, the sprites or the
 //     font register, so that moving a sprite or cycling colours shows.
 //
+// So a sprite is never drawn torn here, as one moved in mid-picture is on the
+// hardware.  `torn' counts the writes that would do it: to a sprite's
+// attributes, changing them, while the beam is between the top and the bottom
+// of where it was and where it goes.  Patterns and colours are not looked at.
+//
 // and calls onFrame({ width, height, rgb, cycle, buffer }) with it, `buffer`
 // 'A' or 'B'.  Between those, a
 // store into the shown buffer is not seen until the next one - or finish(),
@@ -89,6 +94,7 @@ export class Gpu {
     this.dirty = false;                // the palette, a sprite or the font has changed
     this.last = null;                  // the last frame passed to onFrame
     this.frames = 0;
+    this.torn = 0;                     // writes that would tear a sprite
     this.lineIe = false;               // 0x0486 bit 0: the line interrupt enabled
     this.ackAt = -1;                   // the cycle of the last write to 0x0486
     this.nextAt = 0;                   // and the first line of 8n to begin after it,
@@ -186,7 +192,26 @@ export class Gpu {
     else if (off === 0xa4) this.patI = w & 0x3ff;
     else if (off === 0xa6) { this.patterns[this.patI] = w; this.dirty = true; this.patI = (this.patI + 1) & 0x3ff; }
     else if (off === 0xa8) this.attrI = w & 63;
-    else if (off === 0xaa) { this.attrs[this.attrI] = w; this.dirty = true; this.attrI = (this.attrI + 1) & 63; }
+    else if (off === 0xaa) { this.attr(w); this.dirty = true; this.attrI = (this.attrI + 1) & 63; }
+  }
+
+  // A sprite's attribute word.  The engine reads them on the line before the
+  // one it draws, some cycles in, so a write in line n shows from line k,
+  // n + 1 or n + 2; whole if k is not below the top line of the sprite, old
+  // and new, or is past the last of them.
+  attr(w) {
+    const i = this.attrI, s = i >> 2, rows = [];
+    const look = () => {
+      const { y, dh, c } = decodeSprites(this.attrs)[s];
+      if (c.some((v) => v)) rows.push(y - 42, y - 42 + (21 << dh) - 1);
+    };
+    if (this.attrs[i] === w || (i & 3) === 3) { this.attrs[i] = w; return; }
+    look();
+    this.attrs[i] = w;
+    look();
+    const n = this.signedLine(this.where().L);
+    const top = Math.min(...rows), last = Math.min(Math.max(...rows), this.vLen[3] - 1);
+    if (n + 2 > top && n + 1 <= last) this.torn++;
   }
 
   // --- the timing ----------------------------------------------------------------
