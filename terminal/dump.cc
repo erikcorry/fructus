@@ -104,7 +104,7 @@ void terminal::unstash(Screen &s) { s = kept; }
 // Box drawing's codes are its arms, font5.h's UP | DOWN | LEFT | RIGHT.
 static const char16_t BOXES[] = u" ╵╷│╴┘┐┤╶└┌├─┴┬┼";
 static void cell(const Row &, int, uint8_t base) {
-  utf8(base == FALLBACK ? 0xfffd : base < 16 ? BOXES[base] : base);
+  utf8(base == FALLBACK ? 0xfffd : base == ELLIPSIS ? 0x2026 : base < 16 ? BOXES[base] : base);
 }
 static bool marked(const Row &, int) { return false; }
 static bool underlined(const Row &, int) { return false; }

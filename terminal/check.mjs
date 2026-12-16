@@ -149,13 +149,24 @@ const cases = [
 
 // The dense terminal's, as cases above.
 const a128 = 'a'.repeat(128);
+const LATIN1 = [...Array(96).keys()].map((i) => String.fromCharCode(0xa0 + i)).join('');
 const denseCases = [
   ['pending wrap', a128 + 'b', [a128, 'b'], [1, 1]],
   ['region scroll', `0\r\n1\r\n2\r\n3\r\n4${CSI}2;4r${CSI}4;1H\n`, ['0', '2', '3', '', '4'], [0, 3]],
   ['scrolled off the bottom', [...Array(70).keys()].join('\r\n'), ['10', '11'], [2, 59]],
   ['tabs', `a\tb${CSI}3g\tc`, ['a       b' + ' '.repeat(118) + 'c'], [127, 0]],
+  // Latin-1 in UTF-8, every character of it; C1's controls, and bytes that
+  // are Latin-1 but not UTF-8, are not.
+  ['Latin-1', LATIN1, [LATIN1], [96, 0]],
+  ['not Latin-1', Buffer.from('c29fe961', 'hex'), ['\ufffd\ufffda'], [3, 0]],
+  // DEC's graphics that Latin-1 has: ° ± £ ·
+  ['line drawing in Latin-1', `${E}(0fg}~`, ['°±£·'], [4, 0]],
+  // GNU's messages quote names so in a UTF-8 locale.  … is a glyph.
+  ['stand-ins', 'find: \u2018x\u2019: don\u2019t \u201cy\u201d 1\u20132\u20143 \u2022 wait\u2026',
+    [`find: \`x': don't "y" 1-2-3 \u00b7 wait\u2026`], [34, 0]],
+  ['stars', '\u203b\u2605\u2722\u2733\u2736\u273b\u273d\u2606', ['*******\ufffd'], [8, 0]],
   // Wide is still two cells; marks and joiners are dropped.
-  ['not ASCII', 'é中x\u0301\u200dy', ['\ufffd\ufffd xy'], [5, 0]],
+  ['beyond Latin-1', 'éĀ中x\u0301\u200dy', ['é\ufffd\ufffd xy'], [6, 0]],
   // One weight: heavy, double, mixed, dashed and rounded as the light.
   ['box drawing', `${E}(0lqkx${E}(B \u2550\u2551\u256d\u254c\u254e\u254b\u2542\u2578\u2577\u2573\u2580`,
     ['\u250c\u2500\u2510\u2502 \u2500\u2502\u250c\u2500\u2502\u253c\u253c\u2574\u2577X\ufffd'], [16, 0]],
@@ -211,12 +222,13 @@ let fails = 0;
 
 // The generated tables are what their generators make now, if 9x15 is here.
 const NINE = '/usr/share/fonts/X11/misc/9x15.pcf.gz';
+const FIVE = '/usr/share/fonts/X11/misc/5x8.pcf.gz';
 const SPLEENTT = `${homedir()}/github/spleentt-5x8-font/SpleenttMedium-8.bdf`;
 const generated = [['terminal/gen-decompose.mjs', 'terminal/decompose.cc']];
 if (existsSync(NINE)) generated.push(['terminal/gen-font.mjs', 'terminal/font.cc']);
 else console.log(`skip  terminal/check.mjs's font.cc: no ${NINE}`);
-if (existsSync(SPLEENTT)) generated.push(['terminal/gen-font5.mjs', 'terminal/font5.cc']);
-else console.log(`skip  terminal/check.mjs's font5.cc: no ${SPLEENTT}`);
+if (existsSync(SPLEENTT) && existsSync(FIVE)) generated.push(['terminal/gen-font5.mjs', 'terminal/font5.cc']);
+else console.log(`skip  terminal/check.mjs's font5.cc: no ${SPLEENTT} or ${FIVE}`);
 for (const [gen, file] of generated)
   if (execFileSync('node', [gen], { stdio: ['ignore', 'pipe', 'ignore'] }).toString() !== readFileSync(file, 'utf8')) {
     fails++;

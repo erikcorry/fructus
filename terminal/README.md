@@ -67,7 +67,7 @@ node tools/fcc-run.mjs build/terminal.bin --input build/demo.in --paced --x11 --
 ```
 
 The [dense terminal](#the-dense-terminal) is 128 columns by 60 rows of 5×8
-cells, ASCII only:
+cells, Latin-1 and box drawing:
 
 ```
 tools/fcc -Os -DTERMINAL_DENSE -T ld/fructus-writethru.ld -Iterminal terminal/main.cc \
@@ -350,16 +350,23 @@ for the second.
 Built with `-DTERMINAL_DENSE`: the same parser and the same program, on the
 display's 5-pixel cells (mode bits 15–14 = `10`). 128×60 cells of 5×8 fill
 all 480 lines. The font is Tommy Thorn's Spleentt 5x8, from Frederic Cambus's
-Spleen, under the BSD 2-clause licence.
+Spleen, under the BSD 2-clause licence, with Latin-1 from X11's 5x8.
 
 | | 80×28 | dense, 128×60 |
 |---|---|---|
-| Characters | the font's 600-odd bases, accents, bidi | ASCII; box drawing in one weight, in codes 1–15; the rest an empty box |
+| Characters | the font's 600-odd bases, accents, bidi | Latin-1; box drawing in one weight, in codes 1–15; the rest an empty box |
 | Underline | yes | no |
-| Colours | 8-bit fg and bg, bold brighter | the same |
-| A cell | 4 bytes | 3: code, fg, bg |
+| Colours | 8-bit fg and bg, bold brighter | ANSI's 16, the first 8 for a background; others the nearest |
+| A cell | 4 bytes | 2: code, colours |
 | Scrolling | line-table pointers | the same |
-| Alternate screen | a second screen | the one screen, the primary stashed above the code |
+| Alternate screen | a second screen | the one screen, the primary stashed above 0x8000 |
+
+**Latin-1**, U+00A0–U+00FF, is its own code in the font; the input is UTF-8,
+as for the normal terminal. Spleentt's Latin-1 is empty, so `gen-font5.mjs`
+makes it. The small letters are Spleentt's, 5 rows tall, under X11's accents in
+the two rows above. æ ø þ µ are drawn in the generator to match, and the
+capitals, ß, ð and the symbols are X11's 5x8 as they are. Combining accents are
+still dropped, so a letter and its accent as two code points show the letter.
 
 **Box drawing** is one weight. A code 1–15 is its arms: up 1, down 2, left
 4, right 8. So ─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼ and the half lines ╴ ╵ ╶ ╷ are all of
@@ -367,10 +374,15 @@ them. Heavy, double, mixed, dashed and rounded draw as the light shape with
 the same arms, through `BOX`, from `box-arms.mjs`'s table, which `gen-font.mjs`
 shares. The diagonals ╱ ╲ ╳ are `/ \ X`.
 
-**One screen.** At 3 bytes a cell a screen is 23,100 bytes, and only 28K is
+**Punctuation.** … has a glyph of its own, at 0x85. Others are drawn as a
+character the font has, from `STAND_INS` in `terminal.cc`: ‘ and ’, as GNU's
+tools put round names in their messages, as the backtick and `'`; “ and ” as
+`"`; – and — as `-`; • as ·; and ★ ※ and Claude Code's spinner stars as `*`.
+
+**One screen.** At 2 bytes a cell a screen is 15,420 bytes, and only 28K is
 writable below 0x8000, so the alternate screen can't have one of its own.
 When it comes, `main.cc` copies the primary into `.upper`, in the processor's
-own RAM above the code (0x9e78–0xf8b4 now). Stores up there reach the
+own RAM below the code (0x8e56–0xca92 now). Stores up there reach the
 processor's RAM only in `DISPLAY_CPU`, so the copy switches the mode for its
 duration. When the alternate screen goes, the copy comes back with plain
 loads, which WRITETHRU reads from the same RAM.
@@ -379,11 +391,11 @@ loads, which WRITETHRU reads from the same RAM.
 
 | Address | Contents | Bytes |
 |---|---|---|
-| 0x8000 | the font, 8 lines × 128 codes | 1,024 |
-| 0x8400 | codes, 60 rows × 128 | 7,680 |
-| 0xa200 | foreground colours | 7,680 |
-| 0xc000 | background colours, 8 bpp, 5 wide | 7,680 |
-| 0xde00 | a row of black, for lines 480–511 | 128 |
+| 0x8000 | the font, 8 lines × 256 codes | 2,048 |
+| 0x8800 | codes, 60 rows × 128 | 7,680 |
+| 0xa600 | foreground colours | 7,680 |
+| 0xc400 | background colours, 8 bpp, 5 wide | 7,680 |
+| 0xe200 | a row of black, for lines 480–511 | 128 |
 | 0xf000 | line tables | 4,096 |
 
 ## Right to left

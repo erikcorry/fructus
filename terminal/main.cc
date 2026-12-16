@@ -38,15 +38,15 @@
 //     terminal/main.cc terminal/terminal.cc terminal/keys.cc terminal/label.cc
 //     terminal/font5.cc -o build/terminal-dense
 //
-//     0x8000   the font, font5.cc's FONT, 8 font rows of 128
-//     0x8400   the codes, 128 a text row, 60 rows: a cell's base is its code
-//     0xa200   the foreground colours
-//     0xc000   the background, a byte a cell: 8 bits a pixel, 5 wide
-//     0xde00   128 bytes of black, for lines 480-511
+//     0x8000   the font, font5.cc's FONT, 8 font rows of 256
+//     0x8800   the codes, 128 a text row, 60 rows: a cell's base is its code
+//     0xa600   the foreground colours
+//     0xc400   the background, a byte a cell: 8 bits a pixel, 5 wide
+//     0xe200   128 bytes of black, for lines 480-511
 //     0xf000   the line tables
 //
 // Its one screen is 15K of the 28K below 0x8000, so the primary screen,
-// while the alternate one is shown, is kept above the code, in .upper: the
+// while the alternate one is shown, is kept above 0x8000, in .upper: the
 // processor's own RAM there, which it stores to only in DISPLAY_CPU.
 //
 // IT FLIPS THE BUFFERS, a frame each, and no COPY: its rows are cheap
@@ -110,9 +110,9 @@ constexpr uint16_t ROW_BYTES = ROWS * COLUMNS;
 #ifdef TERMINAL_DENSE
 constexpr int TOP = 0;
 constexpr uint16_t MODE = DISPLAY_8BPP | DISPLAY_WIDTH(5) | DISPLAY_NARROW_FONT;
-constexpr uint16_t CODES_AT = 0x8000 + LINES * 128, FG_AT = CODES_AT + ROW_BYTES;
+constexpr uint16_t CODES_AT = 0x8000 + LINES * 256, FG_AT = CODES_AT + ROW_BYTES;
 constexpr uint16_t BG_AT = FG_AT + ROW_BYTES, BLACK_AT = BG_AT + ROW_BYTES;
-static_assert(FG_AT == 0xa200 && BLACK_AT == 0xde00, "the map above is out of date");
+static_assert(FG_AT == 0xa600 && BLACK_AT == 0xe200, "the map above is out of date");
 #else
 constexpr int TOP = 2;
 constexpr uint16_t MODE = DISPLAY_8BPP | DISPLAY_WIDTH(8);
@@ -207,7 +207,7 @@ int draw(int r, int x = 0) {
   return x;
 }
 
-// The primary screen while the alternate is shown: above the code, where
+// The primary screen while the alternate is shown: above 0x8000, where
 // WRITETHRU's stores would go to the buffer, so it is written in
 // DISPLAY_CPU.
 __attribute__((section(".upper"))) Screen kept;

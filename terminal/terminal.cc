@@ -167,12 +167,30 @@ constexpr uint16_t GRAPHICS[32] = {
 
 #ifdef TERMINAL_DENSE
 
-// c's base in the dense font: ASCII, box drawing's arms, the diagonals as
-// / \ X, and the rest FALLBACK.
+// Characters the dense font lacks, drawn as one it has: the quotes, which
+// GNU's messages put round names, the dashes, the bullet, and the stars
+// Claude Code writes, as font.cc's ALIASES has them.
+constexpr struct {
+  uint16_t code;
+  uint8_t base;
+} STAND_INS[] = {
+  { 0x2013, '-' }, { 0x2014, '-' },                     // – —
+  { 0x2018, '`' }, { 0x2019, '\'' },                    // ‘ ’
+  { 0x201c, '"' }, { 0x201d, '"' },                     // “ ”
+  { 0x2022, 0xb7 }, { 0x2026, ELLIPSIS },               // • as ·, and …
+  { 0x203b, '*' }, { 0x2605, '*' }, { 0x2722, '*' },    // ※ ★ ✢
+  { 0x2733, '*' }, { 0x2736, '*' }, { 0x273b, '*' },    // ✳ ✶ ✻
+  { 0x273d, '*' },                                      // ✽
+};
+
+// c's base in the dense font: ASCII, Latin-1, box drawing's arms, the
+// diagonals as / \ X, STAND_INS's, and the rest FALLBACK.
 uint8_t base_of(uint32_t c) {
-  if (c >= 0x20 && c < 0x7f) return c;
+  if ((c >= 0x20 && c < 0x7f) || (c >= 0xa0 && c <= 0xff)) return c;
   if (c >= 0x2571 && c <= 0x2573) return "/\\X"[c - 0x2571];
   if (c >= 0x2500 && c <= 0x257f) return BOX[c - 0x2500];
+  for (const auto &t : STAND_INS)
+    if (t.code == c) return t.base;
   return FALLBACK;
 }
 

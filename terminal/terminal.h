@@ -75,7 +75,7 @@
 //
 // THE DENSE TERMINAL, built with -DTERMINAL_DENSE, is 128x60 cells of 5x8,
 // the display's 5-pixel cells, in font5.h's Spleentt.  The same sequences,
-// but a cell is ASCII and a byte of colours: 2 bytes, 15,420 a screen.
+// but a cell is Latin-1 and a byte of colours: 2 bytes, 15,420 a screen.
 //
 //   - The colours are the 16 of ANSI, terminal.cc's ANSI: the cell's attr
 //     byte has the foreground in bits 0-3, bold and SGR 90-97 its bright 8,
@@ -84,10 +84,13 @@
 //     nearest of the 16, and a background then its first 8.  fg_of and
 //     bg_of give the display's bytes.
 //
-//   - A base is ASCII, box drawing, or FALLBACK for the rest.  Box drawing,
+//   - A base is ASCII, Latin-1's 0xa0-0xff - its code point, the input being
+//     UTF-8 as ever - box drawing, or FALLBACK for the rest.  Box drawing,
 //     the DEC line drawing among it, is light lines: heavy, double, dashed
 //     and rounded are drawn as the light with the same arms, and the
-//     diagonals are / \ X.  Combining marks are dropped.
+//     diagonals are / \ X.  … is in the font; other quotes,
+//     dashes, • and some stars are ASCII's or · (terminal.cc's STAND_INS).
+//     Combining marks are dropped.
 //   - No underline, so SGR 4 does nothing, and no bidi, so the sequences
 //     that set its properties do nothing either.
 //   - ONE SCREEN.  Two would not fit in the 28K below 0x8000, so the
@@ -109,7 +112,7 @@ constexpr int COLUMNS = 128, ROWS = 60;
 using Rows = uint64_t;          // a bit a row
 
 struct Row {
-  uint8_t base[COLUMNS];        // ASCII, or font5.h's FALLBACK
+  uint8_t base[COLUMNS];        // Latin-1, or font5.h's codes
   uint8_t attr[COLUMNS];        // foreground bits 0-3, background 4-6
 };
 

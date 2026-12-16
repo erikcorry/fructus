@@ -4,7 +4,7 @@
 //   node terminal/demo.mjs > build/demo.in
 //   node tools/fcc-run.mjs build/terminal.bin --input build/demo.in --x11 --scale 2
 //
-// --dense, the dense terminal's: ASCII, 128 columns.
+// --dense, the dense terminal's: Latin-1, 128 columns.
 //
 // No line is wider than 80 columns, or 128, or it would wrap.
 const E = '\x1b[';
@@ -16,7 +16,10 @@ const lines = dense ? [
     `${E}44m blue bg ${E}0m ${E}38;2;255;0;255mtruecolour${E}0m ${E}1;33mbold yellow${E}0m ${E}2;3;4;5mnot shown${E}0m`,
   [...Array(95).keys()].map((i) => String.fromCharCode(32 + i)).join(''),
   'The quick brown fox jumps over the lazy dog.  THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG.  0123456789 gjpqy Q_',
-  'Not ASCII: Zażółć, €, →, 中 - each one box, the wide one two cells.',
+  [...Array(96).keys()].map((i) => String.fromCharCode(0xa0 + i)).join(''),
+  'Rødgrød på Ærø.  Größe, Übung, Füße.  Où êtes-vous? Garçon, déjà vu, crème brûlée.  ¿Señor Muñoz? ¡Pingüino!  Þórður á Ísafirði.',
+  'Substitutes: ‘single’ “double” – — • ★ ※ ✢ ✳ ✶ ✻ ✽, and an ellipsis of its own…',
+  'Not Latin-1: Zażółć, €, →, 中 - each one box, the wide one two cells.',
   '',
   '┌──────────┬─────────┐ ╔══════════╦═════════╗ ┏━━━━━━━━━┓ ╭─────────╮',
   '│ light    │ box     │ ║ double   ║ box     ║ ┃ heavy   ┃ │ rounded │',

@@ -62,7 +62,7 @@ int main() {
     const Row &r = screen->rows[screen->line[y]];
     for (int c = 0; c < COLUMNS; c++) code[y][c] = r.base[c], fg[y][c] = fg_of(r, c), bg[y][c] = bg_of(r, c);
   }
-  auto glyph = [&](int row, int line, int c) { return FONT[128 * line + code[row][c]]; };
+  auto glyph = [&](int row, int line, int c) { return FONT[256 * line + code[row][c]]; };
 #else
   constexpr int TOP = 2, WIDTH = 8;     // main.cc's
   static uint8_t code[ROWS][ZONES][COLUMNS], fg[ROWS][COLUMNS], bg[ROWS][COLUMNS];
