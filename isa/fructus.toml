@@ -511,10 +511,12 @@ pin     = 4      # the board's irq pin, while [cpu.io] irq_pin bit 0 is set
 #                           is dropped
 #                    bit 1  received: a byte is waiting at console
 #                    bit 2  overrun: one arrived while it waited, and was lost
+#                    bit 3  hold: ask the host to wait, on the board's CTS#;
+#                           the converter may send a few more bytes first
 #                    bit 4  interrupt on `received'
 #                    bit 5  interrupt while not `busy', for a handler that
 #                           feeds a buffer out and clears it when done
-#                    bits 4 and 5 are read and written; the line is ORed
+#                    bits 3 - 5 are read and written; the line is ORed
 #                    with the irq pin's
 #     uart_divisor   clocks to a bit LESS ONE, 12 bits, written: 217 from
 #                    reset, 115200 baud at the system's 25.125 MHz; 2616 is

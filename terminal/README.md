@@ -86,9 +86,10 @@ node tools/fcc-run.mjs build/terminal-dense.bin --tty --tty-size 128x60 --scale 
 ```
 
 The machine runs at the board's 25.175 MHz, not faster, and the shell's
-output arrives at 230400 baud with nothing to hold it back, so a flood
-from the host can overrun the UART, as it would on the board; fcc-run says
-how many bytes were lost. `--tty-command CMD` runs CMD instead of the
+output arrives at 230400 baud, held back on the board's CTS# when the
+event queue is nearly full, as `crt/events-uart.c` does: the shell then
+waits, as it does on the board with `stty crtscts` on the host's side.
+fcc-run says how many bytes were lost, if any were. `--tty-command CMD` runs CMD instead of the
 shell, `ssh somewhere` for instance.
 
 `node terminal/check.mjs`, from a checkout with the toolchain built, runs the

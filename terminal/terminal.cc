@@ -34,12 +34,24 @@ constexpr uint8_t rgb888(unsigned r, unsigned g, unsigned b) {
 
 // The 16 colours are the Linux console's, the VGA's: 170 for the first 8,
 // the brightest levels kept for the second 8, and so for bold.
-constexpr uint8_t ANSI[16] = {
-  rgb888(0, 0, 0), rgb888(170, 0, 0), rgb888(0, 170, 0), rgb888(170, 85, 0),
-  rgb888(0, 0, 170), rgb888(170, 0, 170), rgb888(0, 170, 170), rgb888(170, 170, 170),
-  rgb888(85, 85, 85), rgb888(255, 85, 85), rgb888(85, 255, 85), rgb888(255, 255, 85),
-  rgb888(85, 85, 255), rgb888(255, 85, 255), rgb888(85, 255, 255), rgb888(255, 255, 255),
+constexpr uint8_t ANSI_RGB[16][3] = {
+  { 0, 0, 0 }, { 170, 0, 0 }, { 0, 170, 0 }, { 170, 85, 0 },
+  { 0, 0, 170 }, { 170, 0, 170 }, { 0, 170, 170 }, { 170, 170, 170 },
+  { 85, 85, 85 }, { 255, 85, 85 }, { 85, 255, 85 }, { 255, 255, 85 },
+  { 85, 85, 255 }, { 255, 85, 255 }, { 85, 255, 255 }, { 255, 255, 255 },
 };
+#define C(i) rgb888(ANSI_RGB[i][0], ANSI_RGB[i][1], ANSI_RGB[i][2])
+
+}  // namespace
+
+// terminal.h's, for the dense terminal's fg_of and bg_of.
+extern const uint8_t ANSI[16];
+constexpr uint8_t ANSI[16] = {
+  C(0), C(1), C(2), C(3), C(4), C(5), C(6), C(7), C(8), C(9), C(10), C(11), C(12), C(13), C(14), C(15),
+};
+#undef C
+
+namespace {
 
 // A colour as SGR set it: 0-255 xterm's indexed colours, DEFAULT, or
 // DIRECT and a pixel byte from 38;2;r;g;b.
@@ -50,6 +62,44 @@ struct Pen {
   uint16_t fg, bg;
   uint8_t flags;
 };
+
+#ifdef TERMINAL_DENSE
+
+// The dense terminal's colours are ANSI's indexes, as SGR's 30-37 and 90-97
+// give them; extended() makes xterm's 256 and 38;2's RGB the nearest of the
+// 16, by the sum of the three differences.  A background's bright 8 show as
+// the first 8, as 100-107 do.
+uint8_t nearest(unsigned r, unsigned g, unsigned b) {
+  auto d = [](unsigned a, unsigned b) { return a > b ? a - b : b - a; };
+  uint8_t best = 0;
+  unsigned least = ~0u;
+  for (int i = 0; i < 16; i++) {
+    unsigned e = d(r, ANSI_RGB[i][0]) + d(g, ANSI_RGB[i][1]) + d(b, ANSI_RGB[i][2]);
+    if (e < least) least = e, best = i;
+  }
+  return best;
+}
+
+// xterm's 256 as RGB: its cube's levels, 0, 95, 135, 175, 215 and 255, and
+// its 24 greys from 8 by 10.
+uint8_t nearest_indexed(unsigned c) {
+  if (c < 16) return c;
+  if (c >= 232) {
+    unsigned v = 8 + 10 * (c - 232);
+    return nearest(v, v, v);
+  }
+  c -= 16;
+  auto level = [](unsigned l) { return l ? 55 + 40 * l : 0; };
+  return nearest(level(c / 36), level(c / 6 % 6), level(c % 6));
+}
+
+uint8_t colour(uint16_t c, bool bold, uint8_t otherwise) {
+  if (c == DEFAULT) return otherwise;
+  if (c < 8 && bold) c += 8;
+  return c;
+}
+
+#else
 
 // xterm's 6x6x6 cube, 16-231, is the display's, a level for each of xterm's:
 // 0, 95, 135, 175, 215 and 255 show as 0, 51, ... 255, darker at the bottom but
@@ -67,6 +117,8 @@ uint8_t colour(uint16_t c, bool bold, uint8_t otherwise) {
   c -= 16;
   return rgb(c / 36, c / 6 % 6, c % 6);
 }
+
+#endif
 
 // --- what is not one cell -----------------------------------------------------
 
@@ -174,7 +226,8 @@ Screen *s = &screens[0];
 bool alt;                               // the alternate screen is shown
 
 Pen pen;
-uint8_t ink, paper, under, erase_bg;    // the pen as cells take it
+uint8_t ink, paper, under, erase_bg;    // the pen as cells take it: dense,
+                                        // ink and erase_bg are attr bytes
 
 uint8_t x, y;
 bool pending;                           // a character in the last column: the
@@ -220,18 +273,38 @@ uint8_t &mark_at(Row &r, int i) { return r.mark[i]; }
 uint8_t &paragraph(Row &r) { return r.bidi; }
 #endif
 
+#ifdef TERMINAL_DENSE
+// A cell's colours, ANSI's indexes in the attr byte, the background's first
+// 8.  resolve() makes the bytes once, when the pen changes: ink the attr of
+// a character, erase_bg that of a blank, white on the pen's background.
+constexpr uint8_t WHITE = 7, BRIGHT_WHITE = 15, BLACK = 0, BACKGROUNDS = 7;
+void paint_pen(Row &r, int i) { r.attr[i] = ink; }
+void paint_blank(Row &r, int i) { r.attr[i] = erase_bg; }
+void copy_colours(Row &r, int to, int at) { r.attr[to] = r.attr[at]; }
+#else
+constexpr uint8_t WHITE = ANSI[7], BRIGHT_WHITE = ANSI[15], BLACK = ANSI[0], BACKGROUNDS = 0xff;
+void paint_pen(Row &r, int i) { r.fg[i] = ink; r.bg[i] = paper; }
+void paint_blank(Row &r, int i) { r.fg[i] = WHITE; r.bg[i] = erase_bg; }
+void copy_colours(Row &r, int to, int at) { r.fg[to] = r.fg[at]; r.bg[to] = r.bg[at]; }
+#endif
+
 void resolve() {
   bool bold = pen.flags & BOLD;
-  uint8_t f = colour(pen.fg, bold, ANSI[bold ? 15 : 7]), b = colour(pen.bg, false, ANSI[0]);
+  uint8_t f = colour(pen.fg, bold, bold ? BRIGHT_WHITE : WHITE);
+  uint8_t b = colour(pen.bg, false, BLACK) & BACKGROUNDS;
   erase_bg = b;
   if (pen.flags & REVERSE) {
     uint8_t t = f;
     f = b;
-    b = t;
+    b = t & BACKGROUNDS;
   }
   ink = pen.flags & HIDDEN ? b : f;
   paper = b;
   under = pen.flags & UNDER ? UNDERLINE : 0;
+#ifdef TERMINAL_DENSE
+  ink |= paper << 4;
+  erase_bg = WHITE | erase_bg << 4;
+#endif
 }
 
 // Columns from to to - 1 of a line blank, in the pen's background, as
@@ -241,8 +314,7 @@ void erase(int line, int from, int to) {
   for (int i = from; i < to; i++) {
     r.base[i] = ' ';
     mark_at(r, i) = 0;
-    r.fg[i] = ANSI[7];
-    r.bg[i] = erase_bg;
+    paint_blank(r, i);
   }
   touch(line);
 }
@@ -288,8 +360,7 @@ void slide(int from, int n, bool right) {
     int to = right ? COLUMNS - 1 - k : from + k, at = right ? to - n : to + n;
     r.base[to] = r.base[at];
     mark_at(r, to) = mark_at(r, at);
-    r.fg[to] = r.fg[at];
-    r.bg[to] = r.bg[at];
+    copy_colours(r, to, at);
   }
   if (right) erase(y, from, from + n);
   else erase(y, COLUMNS - n, COLUMNS);
@@ -370,8 +441,7 @@ void cell(int col, uint8_t base, uint8_t mark) {
   Row &r = row(y);
   r.base[col] = base;
   mark_at(r, col) = mark | under;
-  r.fg[col] = ink;
-  r.bg[col] = paper;
+  paint_pen(r, col);
   touch(y);
 }
 
@@ -513,10 +583,20 @@ void set_mode(unsigned m, bool on) {
 // colon form, 2::r:g:b, so the last three.  NONE if neither.
 constexpr uint16_t NONE = 0xffff;
 uint16_t extended(int i, int n) {
-  if (n >= 2 && params[i + 1] == 5) return params[i + 2] & 0xff;
+  if (n >= 2 && params[i + 1] == 5) {
+#ifdef TERMINAL_DENSE
+    return nearest_indexed(params[i + 2] & 0xff);
+#else
+    return params[i + 2] & 0xff;
+#endif
+  }
   if (n < 4 || params[i + 1] != 2) return NONE;
   auto v = [&](int k) { return params[i + n - 2 + k] > 255 ? 255u : params[i + n - 2 + k]; };
+#ifdef TERMINAL_DENSE
+  return nearest(v(0), v(1), v(2));
+#else
   return DIRECT | rgb888(v(0), v(1), v(2));
+#endif
 }
 
 // SGR.  A parameter's colon sub-parameters are its own: 4:0 to 4:5 are

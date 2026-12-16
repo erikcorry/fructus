@@ -432,6 +432,21 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
     fi
     rm -f build/_uart build/_uart.bin build/_uin.txt build/_uout.txt
 
+    # tests/uart-cts.c: crt/events-uart.c's hold, the board's CTS#, keeping
+    # a handler slower than a 921600 baud line from losing a byte.
+    node -e "const b = Buffer.alloc(8000); for (let i = 0; i < 8000; i++) b[i] = i * 7;
+             require('fs').writeFileSync('build/_ctsin', b)"
+    if tools/fcc -O2 tests/uart-cts.c -o build/_cts 2>build/_err \
+       && node tools/fcc-run.mjs build/_cts.bin --input build/_ctsin --paced --max 100000000 > build/_ctsout \
+       && grep -qx 'bytes 8000 sum 36000 lost 0 held [1-9][0-9]*' build/_ctsout; then
+        printf 'ok    the UART held back on CTS#: 8000 bytes at 921600 baud into a slow handler, none lost (%s)\n' \
+               "$(sed 's/.*held/held/' build/_ctsout)"
+    else
+        printf 'FAIL  the UART held back on CTS#\n'
+        head -10 build/_err build/_ctsout; fail=1
+    fi
+    rm -f build/_cts build/_cts.bin build/_ctsin build/_ctsout
+
     # --- the USB port's header, on a simulator without the port -------------
     # tests/usb.c checks the CRCs fructus/usb.h makes against packets as
     # analysers show them, and the words its helpers store.

@@ -789,13 +789,15 @@ difference of two readings there is what the hardware takes.
 
 **The UART** is an option of the system's, `tools/fpga-system.sv` built with
 `FRUCTUS_UART` and `rtl/uart.sv`, for the serial line most boards take to a
-USB converter: ports `uart_rx` and `uart_tx`. Eight data bits, no parity, one
+USB converter: ports `uart_rx` and `uart_tx`, and `uart_cts_n` for the
+converter's CTS#, open drain. Eight data bits, no parity, one
 stop bit, at 115200 baud from reset; the divisor at 0x0428 is clocks to a bit
 less one, 12 bits, so 9600 baud and up.
 Its data register is the console, so `putchar` reaches the host on the
 hardware as it does on the simulator: a byte stored is sent, and a load takes
 the byte received. The status word at 0x0422 has bit 0 `busy`, bit 1
-`received`, bit 2 `overrun`, bit 4 the enable of an interrupt on `received`
+`received`, bit 2 `overrun`, bit 3 `hold` (CTS# let go: the host should
+wait), bit 4 the enable of an interrupt on `received`
 and bit 5 of one while not `busy`, for a handler feeding a buffer out; both
 are ORed with the interrupt pin. Its status and data, like the USB port's
 and the display's status, reach a load only while the mode's late bit is

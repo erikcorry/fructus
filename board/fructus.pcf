@@ -22,13 +22,15 @@ set_io flash_cs_n 16
 set_io flash_miso 17
 # din: the soft boot button, 10k to ground; the hard boot button is on
 # CRESET_N, not a user pin.  irq: no source on the board, 10k to ground.
-# uart: FT2232H channel B.  usb: the upper USB-A
+# uart: FT2232H channel B, uart_cts_n its CTS#, open drain on RGB pin 41
+# with a 10k pull-up, so the host waits unless the FPGA pulls it low.  usb: the upper USB-A
 # port, usb_dp2 and usb_dm2 the lower; audio_out on 2 and amp_sd_n on 3, for
 # when the RTL has those ports.
 set_io din 6
 set_io irq 9
 set_io uart_rx 12
 set_io uart_tx 13
+set_io uart_cts_n 41
 set_io usb_dp 18
 set_io usb_dm 19
 set_io usb_dp2 21
@@ -36,6 +38,6 @@ set_io usb_dm2 23
 # the SPI port's header, sharing the flash's clock and data pins
 set_io spi_cs0_n 38
 set_io spi_cs1_n 11
-# I2C on the Qwiic socket, i2c_sda 39 and i2c_scl 40, and HDMI's hot plug
-# detect through a divider, hdmi_hpd 41, for when the RTL has those ports: the
-# RGB pins, open-drain I/O (SB_IO_OD) when the LED drivers are unused.
+# I2C on the Qwiic socket, i2c_sda 39 and i2c_scl 40, for when the RTL has
+# those ports: the RGB pins, open-drain I/O (SB_IO_OD) when the LED drivers
+# are unused, as uart_cts_n's 41 is.

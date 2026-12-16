@@ -60,7 +60,7 @@ int main() {
   int at = cursor_x;
   for (int y = 0; y < ROWS; y++) {
     const Row &r = screen->rows[screen->line[y]];
-    for (int c = 0; c < COLUMNS; c++) code[y][c] = r.base[c], fg[y][c] = r.fg[c], bg[y][c] = r.bg[c];
+    for (int c = 0; c < COLUMNS; c++) code[y][c] = r.base[c], fg[y][c] = fg_of(r, c), bg[y][c] = bg_of(r, c);
   }
   auto glyph = [&](int row, int line, int c) { return FONT[128 * line + code[row][c]]; };
 #else
@@ -79,8 +79,8 @@ int main() {
   if (cursor_shown) {
     int y = cursor_y, x = cursor_x;
     const Row &row = screen->rows[screen->line[y]];
-    fg[y][at] = row.bg[x];
-    bg[y][at] = row.fg[x];
+    fg[y][at] = bg_of(row, x);
+    bg[y][at] = fg_of(row, x);
   }
 
   constexpr int HEIGHT = 480;

@@ -33,6 +33,7 @@ extern volatile uint16_t __uart_divisor;
 #define FRUCTUS_UART_BUSY      0x01   /* a byte is being sent */
 #define FRUCTUS_UART_RECEIVED  0x02   /* a byte is waiting at __console */
 #define FRUCTUS_UART_OVERRUN   0x04   /* another arrived while it waited */
+#define FRUCTUS_UART_HOLD      0x08   /* ask the host to wait: CTS# let go */
 #define FRUCTUS_UART_RX_INTERRUPT 0x10  /* raise the interrupt line on RECEIVED */
 #define FRUCTUS_UART_TX_INTERRUPT 0x20  /* and while not BUSY */
 

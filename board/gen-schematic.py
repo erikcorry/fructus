@@ -297,7 +297,7 @@ fpga = {
     '18': 'usb1_dp', '19': 'usb1_dm', '21': 'usb2_dp', '23': 'usb2_dm',
     '2': 'audio_out', '3': 'amp_sd_n', '38': 'spi_cs0_n', '11': 'spi_cs1_n',
     # The RGB pins, open-drain I/O when the LED drivers are unused.
-    '39': 'i2c_sda', '40': 'i2c_scl', '41': 'hdmi_hpd',
+    '39': 'i2c_sda', '40': 'i2c_scl', '41': 'uart_cts_n',
 }
 title('FPGA', 20, 20)
 place('U1', 'FPGA_Lattice:ICE40UP5K-SG48ITR', 'ICE40UP5K-SG48I', 50, 90, fpga,
@@ -309,7 +309,7 @@ ft.update({n: 'VCORE' for n in '12 37 49 64'.split()})
 ft.update({n: '+3V3' for n in '14 20 31 42 50 56'.split()})
 ft.update({'2': 'CLK_FT', '4': 'VPHY', '9': 'VPLL', '6': 'FT_REF', '7': 'USBC_DM', '8': 'USBC_DP',
            '16': 'FT_CLK', '17': 'FT_DO', '18': 'FT_DI', '21': 'FT_CS', '23': 'CDONE', '24': 'CRESET_N',
-           '38': 'uart_rx', '39': 'uart_tx', '61': 'EEDATA', '62': 'EECLK', '63': 'EECS'})
+           '38': 'uart_rx', '39': 'uart_tx', '41': 'uart_cts_n', '61': 'EEDATA', '62': 'EECLK', '63': 'EECS'})
 title('USB to flash and serial', 255, 20)
 place('U2', 'Interface_USB:FT2232HL', 'FT2232HL', 300, 100, ft, 'Package_QFP:LQFP-64_10x10mm_P0.5mm', 'C27882')
 
@@ -376,6 +376,9 @@ c.r('10k', '+3V3', 'FLASH_WP_N')
 c.r('10k', '+3V3', 'FLASH_HOLD_N')
 c.c('0.1u', '+3V3')
 c.r('10k', '+3V3', 'CRESET_N')
+# Channel B's CTS#, from pin 41, which is open drain: let go, the host waits,
+# as it does while the FPGA is unconfigured.
+c.r('10k', '+3V3', 'uart_cts_n')
 c = Column(x, 115, 'Clock')
 c.r('33', 'CLK', 'CLK_FT')
 c.r('33', 'CLK', 'CLK_FPGA')
@@ -467,19 +470,15 @@ for n in ('VBUS_IN', '+5V', '5V_A', 'GND', 'VPP', 'VPHY', 'VPLL', 'USB1_VBUS', '
     c.flag(n)
 # HDMI, docs/vga.md: each TMDS line is an FPGA pin through 270 ohms, a
 # starting point, into the sink's 50 ohms to 3.3 V.  The resistors belong at
-# the FPGA.  +5V through a Schottky, so a monitor can't feed the board; DDC
-# and CEC are not connected, as there are no pins for them.
+# the FPGA.  +5V through a Schottky, so a monitor can't feed the board; DDC,
+# CEC and hot plug detect are not connected, as there are no pins for them:
+# pin 41, which had hot plug, is the serial line's CTS#.
 c = Column(x, c.y + 10, 'HDMI')
 # In the socket's pin order, which is the order of the board's row of them
 # (gen-pcb.py's series_row()): their references read along it, under one label.
 for n in ('D2_P', 'D2_N', 'D1_P', 'D1_N', 'D0_P', 'D0_N', 'CLK_P', 'CLK_N'):
     c.r('270', f'TMDS_{n}', f'HDMI_{n}')
 c.row('D', 'Device:D_Schottky', 'B5819W', 'HDMI_5V', '+5V', 'Diode_SMD:D_SOD-123', 'C8598')
-# Hot plug detect: the monitor's, up to 5.3 V, divided by 0.6 for pin 41, which
-# may not take 5 V.  A sink's usual 5 V through 1k reads about 2.8 V, over the
-# 2.0 V the pin needs; the 15k reads low with nothing plugged in.
-c.r('10k', 'HDMI_HPD_5V', 'hdmi_hpd')
-c.r('15k', 'hdmi_hpd', 'GND')
 # The SPI header, rtl/spi.sv: a Pmod socket, Digilent's extended SPI pinout,
 # on the flash's clock and data.  270 ohms in every line, near Digilent's
 # 200 for their own hosts (interface spec 1.3.1, section 2): it limits the
@@ -596,8 +595,7 @@ place('J7', 'Connector_Generic:Conn_02x06_Odd_Even', 'Pmod SPI', x + 400, dy + 1
 place('J6', 'Connector:HDMI_A', '10029449-001RLF', x + 400, dy + 60,
       {'1': 'HDMI_D2_P', '3': 'HDMI_D2_N', '4': 'HDMI_D1_P', '6': 'HDMI_D1_N',
        '7': 'HDMI_D0_P', '9': 'HDMI_D0_N', '10': 'HDMI_CLK_P', '12': 'HDMI_CLK_N',
-       '2': 'GND', '5': 'GND', '8': 'GND', '11': 'GND', '17': 'GND', 'SH': 'GND', '18': 'HDMI_5V',
-       '19': 'HDMI_HPD_5V'},
+       '2': 'GND', '5': 'GND', '8': 'GND', '11': 'GND', '17': 'GND', 'SH': 'GND', '18': 'HDMI_5V'},
       'Connector_Video:HDMI_A_Amphenol_10029449-x01xLF_Horizontal', 'C428493')
 place('J8', 'Connector_Generic_MountingPin:Conn_01x04_MountingPin', 'Qwiic', x + 400, dy + 175,
       {'1': 'GND', '2': '+3V3', '3': 'i2c_sda', '4': 'i2c_scl', 'MP': 'GND'},

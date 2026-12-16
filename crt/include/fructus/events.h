@@ -197,7 +197,10 @@ void events_run (void) __attribute__ ((noreturn));
    with events_cli before its getters.
 
    events_uart_rx: EVENT_RX, the UART's bytes, and the receive interrupt
-   turned on; the baud rate is the program's, __uart_divisor.
+   turned on; the baud rate is the program's, __uart_divisor.  The host is
+   held back while the ring is nearly full, by FRUCTUS_UART_HOLD on the
+   board's CTS#, so that a host with crtscts loses nothing however fast the
+   line: crt/events-uart.c has how.
 
    events_display_line: EVENT_LINE, the display's line interrupt, for the
    lines in fructus_events.line.  The program turns the interrupt on,

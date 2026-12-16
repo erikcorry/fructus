@@ -25,7 +25,10 @@
 //     its load of the data register drops the line before its rti;
 //   - with the transmitter's interrupt enabled, a handler sends a buffer a
 //     byte an entry, one entry for each byte and one more to find it empty
-//     and switch the interrupt off.
+//     and switch the interrupt off;
+//   - hold, status bit 3: low on uart_cts_n from reset, the pin let go
+//     (pulled up, as the board's is) while it is set, and low again once
+//     cleared; it reads back.
 //
 // Needs iverilog and yosys's ice40 cell models.  Skips with a message when
 // either is absent.
@@ -84,6 +87,14 @@ const src = `
         mov  r1, #${DATA}
         mov  r0, #${BIT - 1}
         st   r0, [r1, #${DIV}]
+        mov  r0, #8
+        st   r0, [r1, #${STAT}]    ; hold
+        ld   r0, [r1, #${STAT}]
+        st   r0, [r4, #34]         ; 8: it reads back
+${ask(6, 'mb6')}
+        mov  r0, #0
+        st   r0, [r1, #${STAT}]
+${ask(7, 'mb7')}
 ${sends}
 txend:  ld   r0, [r1, #${STAT}]
         brset r0, #1, txend
@@ -202,9 +213,11 @@ const MBW = (RESULT + MB) >> 1;
 writeFileSync('build/uart-tb.sv', `module tb;
     logic clk = 0, din = 1, host_tx = 1;
     wire hsync_n, vsync_n, host_rx; wire [2:0] red, green, blue;
+    wire cts_n; pullup (cts_n);         // the board's 10k
+    logic cts_reset, cts_held, cts_go;
     top #(.BOOT(0)) dut (.clk, .din, .irq(1'b0), .hsync_n, .vsync_n, .red, .green, .blue,
                          .flash_sck(), .flash_cs_n(), .flash_mosi(), .flash_miso(1'b0),
-                         .uart_rx(host_tx), .uart_tx(host_rx));
+                         .uart_rx(host_tx), .uart_tx(host_rx), .uart_cts_n(cts_n));
     integer cyc, k, div0 = -1;
 
     // THE HOST'S TRANSMITTER: the bursts the program asks for, a bit every
@@ -226,6 +239,8 @@ writeFileSync('build/uart-tb.sv', `module tb;
                 16'd3: begin send(8'h11, 1); send(8'h22, 1); end
                 16'd4: begin send(8'h5a, 0); send(8'h3c, 1); end
                 16'd5: send(8'h77, 1);
+                16'd6: cts_held = cts_n;
+                16'd7: cts_go = cts_n;
             endcase
             dut.ram_lo.mem[${MBW}] = 16'd0;
         end
@@ -250,6 +265,7 @@ writeFileSync('build/uart-tb.sv', `module tb;
         $readmemh("build/uart-hi.hex", dut.ram_hi.mem);
         repeat (4) begin #1 clk = 1; #1 clk = 0; end
         div0 = dut.ser.div;
+        cts_reset = cts_n;
         din = 0;
         for (cyc = 0; cyc < 100000 && !dut.halted && !dut.trapped; cyc = cyc + 1) begin
             #1 clk = 1; #1 clk = 0;
@@ -257,6 +273,7 @@ writeFileSync('build/uart-tb.sv', `module tb;
         repeat (2) begin #1 clk = 1; #1 clk = 0; end
         $display("END %0d %0d %0d", dut.halted, dut.trapped, cyc);
         $display("DIV %0d", div0);
+        $display("CTS %b %b %b", cts_reset, cts_held, cts_go);
         for (k = 0; k < 24; k = k + 1) $display("R %0d %h", k, dut.ram_lo.mem[${RESULT >> 1} + k]);
         $display("N %0d", n);
         for (k = 0; k < 16 && k < n; k = k + 1) $display("T %0d %h %0d", k, got[k], stops[k]);
@@ -286,6 +303,8 @@ const check = (what, ok, why = '') => {
 };
 check('the program halts', end && end[1] === '1' && end[2] === '0', end ? `halted ${end[1]}, trapped ${end[2]}` : 'no END');
 check('the divisor comes up as 217', /^DIV 217$/m.test(out), /^DIV (.*)$/m.exec(out)?.[1]);
+check('uart_cts_n: low from reset, let go while held, low once cleared', /^CTS 0 1 0$/m.test(out),
+      /^CTS (.*)$/m.exec(out)?.[1]);
 const want = [...SENT, 0x21, ...BUFFERED];
 check('the host received every byte sent, in order',
       tx.length === want.length && tx.every(([b], k) => b === want[k]),
@@ -307,13 +326,14 @@ const results = [
   [40, 1,      'the interrupt entered the handler exactly once'],
   [30, BUFFERED.length + 1, 'the transmitter\'s interrupt: an entry a byte, and one to stop'],
   [32, 0,      'status after the buffer: interrupts off, idle'],
+  [34, 8,      'hold reads back'],
 ];
 for (const [off, v, what] of results)
   check(what, word(off) === v, `0x${word(off)?.toString(16)} where 0x${v.toString(16)} was expected`);
 
 if (bad === 0)
   console.log(`ok    rtl/uart.sv in tools/fpga-system.sv: ${want.length} bytes sent, ${BUFFERED.length} of them `
-            + `by interrupt, 5 received, overrun, a framing error and the interrupt, in ${end[3]} cycles`);
+            + `by interrupt, 5 received, overrun, a framing error, the interrupt and hold, in ${end[3]} cycles`);
 else {
   console.log(`FAIL  rtl/uart.sv: ${bad} checks failed`);
   process.exit(1);

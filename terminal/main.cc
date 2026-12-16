@@ -45,7 +45,7 @@
 //     0xde00   128 bytes of black, for lines 480-511
 //     0xf000   the line tables
 //
-// Its one screen is 23K of the 28K below 0x8000, so the primary screen,
+// Its one screen is 15K of the 28K below 0x8000, so the primary screen,
 // while the alternate one is shown, is kept above the code, in .upper: the
 // processor's own RAM there, which it stores to only in DISPLAY_CPU.
 //
@@ -145,9 +145,10 @@ void set_mode(uint16_t m) {
 // .upper, which WRITETHRU's loads see and its stores do not reach, so it is
 // written in DISPLAY_CPU.  The dense terminal has no room for one and draws
 // from the screen itself, so its pass puts nothing until it is done: its
-// rows are plain copies, some 1,100 cycles each, so a pass of all 60 is
-// some 70,000 cycles - 65 bytes' time at 230400 baud, which wait in the
-// queue.  Either way A has one state of the screen, never a mix.
+// rows were plain copies, some 1,100 cycles each, a pass of all 60 some
+// 70,000 cycles; with the colours' runs (draw() below) a few hundred more
+// a row of a few colours, so roughly 100,000 - some 90 bytes' time at
+// 230400 baud, which wait in the queue.  Either way A has one state of the screen, never a mix.
 #ifdef TERMINAL_DENSE
 const Screen &view() { return *screen; }
 #else
@@ -173,12 +174,36 @@ void line_tables() {
 
 // A row, as it is: no bidi, so cell x shows at x.  memcpy moves words, and
 // both sides are even (terminal.cc's screens): a byte loop was 3.4 times as
-// slow.
+// slow.  The colours are a byte a cell, terminal.h's attr, made the
+// display's two a run of equal bytes at a time: a row is mostly one or a
+// few runs.  The run is found a word, two cells, at a time, and a long one
+// filled by memset, a word at a time.  Measured on a 128-cell row, against
+// 600 cycles for the three copies when a cell's colours were two bytes:
+// 1,000 for one run, 1,400 for 4, 2,600 for 16, 14,000 when every cell
+// differs.  With the host held back on CTS#, only the average matters.
 int draw(int r, int x = 0) {
   const Row &row = view().rows[r];
   __builtin_memcpy(CODES + r * COLUMNS, row.base, COLUMNS);
-  __builtin_memcpy(FG + r * COLUMNS, row.fg, COLUMNS);
-  __builtin_memcpy(BG + r * COLUMNS, row.bg, COLUMNS);
+  uint8_t *fg = FG + r * COLUMNS, *bg = BG + r * COLUMNS;
+  const uint8_t *a = row.attr;
+  for (int i = 0; i < COLUMNS;) {
+    uint8_t v = a[i];
+    int j = i + 1;
+    if (j & 1 && j < COLUMNS && a[j] == v) j++;
+    if (!(j & 1)) {
+      uint16_t w = v * 0x101;
+      while (j < COLUMNS && *(const uint16_t *) (a + j) == w) j += 2;
+      if (j < COLUMNS && a[j] == v) j++;
+    }
+    uint8_t f = ANSI[v & 15], b = ANSI[v >> 4 & 7];
+    if (j - i <= 6) {
+      for (int k = i; k < j; k++) fg[k] = f, bg[k] = b;
+    } else {
+      __builtin_memset(fg + i, f, j - i);
+      __builtin_memset(bg + i, b, j - i);
+    }
+    i = j;
+  }
   return x;
 }
 
@@ -214,8 +239,8 @@ int draw(int r, int x = 0) {
 // The cursor's cell, x, with its colours swapped where it shows, at.
 void draw_cursor(int r, int at, int x) {
   const Row &row = view().rows[r];
-  FG[r * COLUMNS + at] = row.bg[x];
-  BG[r * COLUMNS + at] = row.fg[x];
+  FG[r * COLUMNS + at] = bg_of(row, x);
+  BG[r * COLUMNS + at] = fg_of(row, x);
 }
 
 // The parts that never change: the font, the modes, the black outside the

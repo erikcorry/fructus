@@ -75,7 +75,14 @@
 //
 // THE DENSE TERMINAL, built with -DTERMINAL_DENSE, is 128x60 cells of 5x8,
 // the display's 5-pixel cells, in font5.h's Spleentt.  The same sequences,
-// but a cell is ASCII and its colours: 3 bytes, 23,100 a screen.
+// but a cell is ASCII and a byte of colours: 2 bytes, 15,420 a screen.
+//
+//   - The colours are the 16 of ANSI, terminal.cc's ANSI: the cell's attr
+//     byte has the foreground in bits 0-3, bold and SGR 90-97 its bright 8,
+//     and the background in bits 4-6, the first 8 only - SGR 100-107 show
+//     as 40-47.  Bit 7 is spare.  xterm's 256 and 38;2's RGB take the
+//     nearest of the 16, and a background then its first 8.  fg_of and
+//     bg_of give the display's bytes.
 //
 //   - A base is ASCII, box drawing, or FALLBACK for the rest.  Box drawing,
 //     the DEC line drawing among it, is light lines: heavy, double, dashed
@@ -103,8 +110,13 @@ using Rows = uint64_t;          // a bit a row
 
 struct Row {
   uint8_t base[COLUMNS];        // ASCII, or font5.h's FALLBACK
-  uint8_t fg[COLUMNS], bg[COLUMNS];
+  uint8_t attr[COLUMNS];        // foreground bits 0-3, background 4-6
 };
+
+// The 16 colours, in the display's pixel format.
+extern const uint8_t ANSI[16];
+inline uint8_t fg_of(const Row &r, int i) { return ANSI[r.attr[i] & 15]; }
+inline uint8_t bg_of(const Row &r, int i) { return ANSI[r.attr[i] >> 4 & 7]; }
 #else
 constexpr int COLUMNS = 80, ROWS = 28;
 using Rows = uint32_t;
@@ -115,6 +127,9 @@ struct Row {
   uint8_t fg[COLUMNS], bg[COLUMNS];
   uint8_t bidi;                 // BIDI_EXPLICIT and the rest
 };
+
+inline uint8_t fg_of(const Row &r, int i) { return r.fg[i]; }
+inline uint8_t bg_of(const Row &r, int i) { return r.bg[i]; }
 #endif
 
 struct Screen {

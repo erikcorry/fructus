@@ -158,8 +158,10 @@ const denseCases = [
   ['box drawing', `${E}(0lqkx${E}(B \u2550\u2551\u256d\u254c\u254e\u254b\u2542\u2578\u2577\u2573\u2580`,
     ['\u250c\u2500\u2510\u2502 \u2500\u2502\u250c\u2500\u2502\u253c\u253c\u2574\u2577X\ufffd'], [16, 0]],
   // Neither does anything, nor leaves a mark.
-  ['xterm cube, a level each', `${CSI}38;5;188mA${CSI}38;5;17mB`, ['AB'], [2, 0], [],
-    { 0: '0-0 fg f8 bg 28 1-1 fg 29 bg 28 2-127 fg 97 bg 28' }],
+  // The 16 colours only: xterm's 256 and RGB the nearest, 215 grey bright
+  // white and 0;0;95 blue, 250;10;10 red; a background's bright 8 the first.
+  ['the nearest of the 16', `${CSI}38;5;188mA${CSI}38;5;17mB${CSI}38;2;250;10;10mC${CSI}0;101mD`, ['ABCD'], [4, 0], [],
+    { 0: '0-0 fg ff bg 28 1-1 fg 31 bg 28 2-2 fg 74 bg 28 3-3 fg 97 bg 74 4-127 fg 97 bg 28' }],
   ['underline and bidi', `${CSI}4mA${CSI}0m${CSI}2 k\u05d0B${CSI}?2501h`, ['A\ufffdB'], [3, 0], [], { 0: undefined }],
   ['bold is brighter', `${CSI}1mA${CSI}22;31mB${CSI}1mC${CSI}0;7mD`, ['ABCD'], [4, 0], [],
     { 0: '0-0 fg ff bg 28 1-1 fg 74 bg 28 2-2 fg dc bg 28 3-3 fg 28 bg 97 4-127 fg 97 bg 28' }],

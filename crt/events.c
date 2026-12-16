@@ -167,11 +167,18 @@ event_next (void)
   return e;
 }
 
+/* A driver that waits for room - events-uart.c, holding the host back -
+   defines __events_freed, and hears of each event freed.  Without it the
+   weak reference is 0 and nothing is called.  */
+extern void __events_freed (void) __attribute__ ((weak));
+
 void
 event_done (struct event *e)
 {
   uint16_t t = (uint8_t *) e - E.ring + room (e->length);
   E.tail = t == E.size ? 0 : t;
+  if (__events_freed)
+    __events_freed ();
 }
 
 /* ---- the event loop ------------------------------------------------------ */

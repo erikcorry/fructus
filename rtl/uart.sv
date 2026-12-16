@@ -33,6 +33,13 @@
 // THE COUNTERS COUNT DOWN to zero and reload from `div', so a bit is a
 // compare with zero on each side, and nothing compares with the divisor.
 //
+// HOLD ASKS THE HOST TO WAIT: status bit 3, read and written, which the
+// system puts on pin uart_cts_n for the converter's CTS#.  Software sets it
+// when it has nowhere to put what comes, and clears it when it has; the
+// converter finishes the byte it is sending, and may send a few more, so
+// software sets it with room to spare.  Nothing in here looks at it: the receiver takes whatever arrives.
+// Zero from reset, so a program that never writes it lets the host send.
+//
 // TWO INTERRUPTS, A LINE EACH, so a vector each ([cpu.irq] uart_rx and
 // uart_tx): `received', and the transmitter idle, each with an enable in
 // the status word.  Both are levels: the first holds until
@@ -46,27 +53,29 @@ module uart #(parameter logic [11:0] DIV_RESET = 12'd217) (
     input  logic        rst,
     // The processor's accesses, decoded by the system a cycle after its write.
     input  logic        wr_data,      // a byte stored to the data register: send it
-    input  logic        wr_status,    // the status word: bits 4 and 5, the interrupts' enables
+    input  logic        wr_status,    // the status word: bit 3, hold, and 4 and 5, the interrupts' enables
     input  logic        wr_div,       // the divisor
     input  logic [15:0] wword,        // the stored word
     input  logic        rd_data,      // a load took rx_byte
     output logic  [7:0] rx_byte,
-    output logic [15:0] status,       // {10'b0, ie_tx, ie_rx, 1'b0, overrun, rx_full, busy}
+    output logic [15:0] status,       // {10'b0, ie_tx, ie_rx, hold, overrun, rx_full, busy}
     output logic        irq_rx,       // rx_full, if enabled: a line of its own
     output logic        irq_tx,       // the transmitter idle, if enabled: another
+    output logic        hold,         // status bit 3: the host should wait
     input  logic        rx_pin,
     output logic        tx_pin
 );
 
     logic [11:0] div = DIV_RESET;
     logic        ie_rx = 1'b0, ie_tx = 1'b0;
+    initial hold = 1'b0;
     always_ff @(posedge clk)
         if (rst) begin
             div <= DIV_RESET;
-            ie_rx <= 1'b0; ie_tx <= 1'b0;
+            ie_rx <= 1'b0; ie_tx <= 1'b0; hold <= 1'b0;
         end else begin
             if (wr_div)    div <= wword[11:0];
-            if (wr_status) begin ie_rx <= wword[4]; ie_tx <= wword[5]; end
+            if (wr_status) begin hold <= wword[3]; ie_rx <= wword[4]; ie_tx <= wword[5]; end
         end
 
     // --- the transmitter -----------------------------------------------------------
@@ -134,7 +143,7 @@ module uart #(parameter logic [11:0] DIV_RESET = 12'd217) (
         end
     end
 
-    assign status = {10'd0, ie_tx, ie_rx, 1'b0, overrun, rx_full, busy};
+    assign status = {10'd0, ie_tx, ie_rx, hold, overrun, rx_full, busy};
     assign irq_rx = ie_rx & rx_full;
     assign irq_tx = ie_tx & !busy;
 

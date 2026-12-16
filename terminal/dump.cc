@@ -135,7 +135,7 @@ static void cell(const Row &r, int i, uint8_t base) {
 
 int main() {
   reset();
-  const uint8_t WHITE = screen->rows[0].fg[0], BLACK = screen->rows[0].bg[0];
+  const uint8_t WHITE = fg_of(screen->rows[0], 0), BLACK = bg_of(screen->rows[0], 0);
   for (int c; (c = in()) >= 0;) put(c);
 
   text("cursor ");
@@ -153,7 +153,7 @@ int main() {
   }
   for (int l = 0; l < ROWS; l++) {
     const Row &r = screen->rows[screen->line[l]];
-    auto look = [&](int i) { return (uint32_t) r.fg[i] << 9 | r.bg[i] << 1 | underlined(r, i); };
+    auto look = [&](int i) { return (uint32_t) fg_of(r, i) << 9 | bg_of(r, i) << 1 | underlined(r, i); };
     bool any = false;
     for (int i = 0; i < COLUMNS; i++)
       any |= look(i) != ((uint32_t) WHITE << 9 | BLACK << 1);
@@ -167,9 +167,9 @@ int main() {
       out('-');
       number(j - 1);
       text(" fg ");
-      number(r.fg[i], 16, 2);
+      number(fg_of(r, i), 16, 2);
       text(" bg ");
-      number(r.bg[i], 16, 2);
+      number(bg_of(r, i), 16, 2);
       if (underlined(r, i)) text(" u");
     }
     out('\n');

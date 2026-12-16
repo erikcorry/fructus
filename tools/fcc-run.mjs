@@ -31,7 +31,9 @@
 // never set it - 2,180 cycles at 115200 baud.  The line starts when the
 // program first looks at the receiver, by its status or by enabling its
 // interrupt.  As in rtl/uart.sv, one byte is held: one arriving while it
-// waits is lost and sets `overrun', and fcc-run says how many were.
+// waits is lost and sets `overrun', and fcc-run says how many were.  Status
+// bit 3, hold, is the board's CTS#: a few bytes more, and then the line
+// waits until the program clears it.
 //
 // THE RECEIVE INTERRUPT is modelled, status bit 4: the line, tools/sim.js's
 // irq, is high while it is enabled and a byte waits: [cpu.irq] uart_rx.  The
@@ -76,8 +78,10 @@
 // -l, unless --tty-command says - TERM=xterm-256color and COLSxROWS, 80x28,
 // terminal/'s size; 128x60 for its dense build.  What the program sends
 // goes to the shell, and what the shell writes arrives at the UART paced
-// at the program's baud rate, overruns and all, as on the board, which has
-// no flow control: those lost are counted on stderr.  The run keeps to the
+// at the program's baud rate, overruns and all, as on the board, held back
+// by its CTS# as the board's converter is: past 4 KB waiting, fcc-run stops
+// reading the shell, which then waits as it would on the board's serial
+// line with crtscts.  Bytes lost are counted on stderr.  The run keeps to the
 // board's 25.175 MHz, so that the key repeat and the baud rate are the
 // board's, and ends when the shell does or the window is closed.  --trace
 // says on stderr when each thing happens, the wall's time and the
@@ -171,14 +175,21 @@ m.wr8 = (a, v) => {
   else wr8(a, v);
 };
 // The UART's receiving side: `held' is the byte waiting, -1 for none, and
-// a load of the data register's even byte takes it.  The status's bits 4
-// and 5, the interrupts' enables, are memory's, written through as the
-// hardware's are.
+// a load of the data register's even byte takes it.  The status's bits 3, 4
+// and 5, hold and the interrupts' enables, are memory's, written through as
+// the hardware's are.
 const STATUS = spec.cpu.io.uart_status, DIVISOR = spec.cpu.io.uart_divisor;
 const peek = m.peek.bind(m);
 const word = (a) => (m.little ? peek(a) | peek(a + 1) << 8 : peek(a) << 8 | peek(a + 1));
 const lostAt = [];                      // offsets in --tty-log of bytes lost
 let next = 0, held = -1, overrun = false, lost = 0, due = -1;
+// HOLD, status bit 3, is the board's CTS#: the converter sends CTS_LAG more
+// bytes once it is set - the FT2232H's datasheet does not say how many, so
+// this is a guess to measure on the board - and then none until it clears,
+// the next a byte's time after.  `lag' is the bytes still to come, -1 when
+// not holding.
+const CTS_LAG = 3;
+let lag = -1;
 function arrive() {
   if (!input) return;
   if (!paced) {
@@ -186,7 +197,15 @@ function arrive() {
     return;
   }
   if (due < 0) due = m.cyc;
+  const byteTime = 10 * ((word(DIVISOR) || 217) + 1);
+  if (!(peek(STATUS) & 8)) lag = -1;
+  else if (lag < 0) lag = CTS_LAG;
   while (next < input.length && m.cyc >= due) {
+    if (lag === 0) {
+      due = m.cyc + byteTime;
+      break;
+    }
+    if (lag > 0) lag--;
     if (held >= 0) {
       overrun = true;
       lost++;
@@ -194,7 +213,7 @@ function arrive() {
     }
     else held = input[next];
     next++;
-    due += 10 * ((word(DIVISOR) || 217) + 1);
+    due += byteTime;
   }
 }
 m.peek = (a) => {
@@ -202,7 +221,7 @@ m.peek = (a) => {
   if (!gpu.late()) return peek(a);
   if (a === STATUS) {
     arrive();
-    return (peek(a) & 0x30) | (held >= 0 ? 2 : 0) | (overrun ? 4 : 0);
+    return (peek(a) & 0x38) | (held >= 0 ? 2 : 0) | (overrun ? 4 : 0);
   }
   if (a === STATUS + 1) return 0;
   if (a === CONSOLE) {
@@ -253,6 +272,7 @@ const win = x11 ? await openWindow({ title: file, scale, ...(onKey ? { onKey } :
 // The shell, on a pty of script(1)'s.  Its --echo is the pty's ECHO flag,
 // which must be on: readline, seeing it off, echoes nothing.
 let shell = null, shellStatus = null;
+const BACKLOG = 4096;                   // the FT2232H's receive buffer, a channel's
 if (tty) {
   const [cols, rows] = ttySize.split('x').map(Number);
   const command = ttyCommand ?? `${process.env.SHELL || '/bin/sh'} -l`;
@@ -267,6 +287,8 @@ if (tty) {
     if (ttyLog) appendFileSync(ttyLog, b);
     note?.(`the shell wrote ${JSON.stringify(b.toString('latin1').slice(0, 40))}${b.length > 40 ? '...' : ''}`);
     for (const c of b) input.push(c);
+    // The converter's buffer and the host's: past them the shell waits.
+    if (input.length - next > BACKLOG) shell.stdout.pause();
   });
   shell.on('exit', (code) => { shellStatus = code ?? 1; });
   shell.stdin.on('error', () => {});
@@ -310,6 +332,7 @@ for (;;) {
       drawn = Date.now();
     }
   }
+  if (tty && shell.stdout.isPaused() && input.length - next <= BACKLOG / 2) shell.stdout.resume();
   if (tty && lost > told) {
     console.error(`fcc-run: ${lost} bytes from the shell lost to overrun`
                 + (lostAt.length ? `, at ${lostAt.splice(0).join(', ')} in ${ttyLog}` : ''));

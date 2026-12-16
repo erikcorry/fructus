@@ -116,7 +116,10 @@
 // before software has written it.
 //
 // WITH FRUCTUS_UART, A SERIAL LINE: rtl/uart.sv, on ports uart_rx and
-// uart_tx, its words at 0x0420 - 0x0429 in the processor's half of the I/O
+// uart_tx, and uart_cts_n, its `hold' for the converter's CTS#, open drain:
+// the board's pin 41 is one of the RGB pins, which can be nothing else, and
+// a pull-up there makes an unconfigured FPGA, or one that never pulls it
+// low, a wait.  Its words at 0x0420 - 0x0429 in the processor's half of the I/O
 // page, [cpu.io] in isa/fructus.toml.  Written and read like the GPU's
 // registers; without the define, this file's netlist is what it was.
 //
@@ -145,7 +148,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             input logic din, input logic irq,
             output wire flash_sck, flash_cs_n, flash_mosi, input logic flash_miso
 `ifdef FRUCTUS_UART
-            , input logic uart_rx, output logic uart_tx
+            , input logic uart_rx, output logic uart_tx, inout wire uart_cts_n
 `endif
 `ifdef FRUCTUS_USB
             , inout wire usb_dp, usb_dm, usb_dp2, usb_dm2
@@ -458,13 +461,19 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     localparam [15:0] U_DATA = `FRUCTUS_IO_CONSOLE, U_STAT = `FRUCTUS_IO_UART_STATUS,
                       U_DIV  = `FRUCTUS_IO_UART_DIVISOR;
     wire uw = we_w && mask_w[0];
-    wire [7:0] u_byte; wire [15:0] u_status;
+    wire [7:0] u_byte; wire [15:0] u_status; wire u_hold;
     wire u_rd = rld && late_m && ra[15:1] == U_DATA[15:1];   // only in the window
     uart ser (.clk, .rst, .wr_data(uw && addr_w[15:1] == U_DATA[15:1]),
               .wr_status(uw && addr_w[15:1] == U_STAT[15:1]),
               .wr_div(uw && addr_w[15:1] == U_DIV[15:1]), .wword(wword_w),
               .rd_data(u_rd), .rx_byte(u_byte), .status(u_status), .irq_rx(uart_rx_irq), .irq_tx(uart_tx_irq),
-              .rx_pin(uart_rx), .tx_pin(uart_tx));
+              .rx_pin(uart_rx), .tx_pin(uart_tx), .hold(u_hold));
+    // Pulled low to let the host send, let go to ask it to wait: a 0 driven
+    // while not holding.  A plain SB_IO, which nextpnr 0.7 places on an RGB
+    // pin when no LED driver claims it; SB_IO_OD, Lattice's cell for these
+    // pins, it does not know.
+    SB_IO #(.PIN_TYPE(6'b1010_01)) cts_pad (.PACKAGE_PIN(uart_cts_n), .OUTPUT_ENABLE(!u_hold),
+                                            .D_OUT_0(1'b0));
 `endif
 
     // --- the USB port, with FRUCTUS_USB: rtl/usb.sv --------------------------------
