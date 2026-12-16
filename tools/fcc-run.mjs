@@ -76,7 +76,9 @@
 // pressed in it.  Without either, the frames are drawn and dropped.
 //
 // --tty MAKES IT A MACHINE TO USE: the window, as --x11, whose keys are a
-// USB keyboard on connector 0, by tools/x11-keys.js, and the UART on a
+// USB keyboard on connector 0, by tools/x11-keys.js, and whose pointer is a
+// USB mouse on connector 1, by tools/x11-mouse.js, if --usb-keyboard1 or
+// --usb-mouse1 has not put something else there; and the UART on a
 // pseudo-terminal from script(1) with CMD in it - the login shell, $SHELL
 // -l, unless --tty-command says - TERM=xterm-256color and COLSxROWS, 80x28,
 // terminal/'s size; 128x60 for its dense build.  What the program sends
@@ -101,6 +103,7 @@ import { Gpu } from './gpu.js';
 import { png } from './png.js';
 import { openWindow } from './x11.js';
 import { X11Keys } from './x11-keys.js';
+import { X11Mouse } from './x11-mouse.js';
 import { spawn } from 'node:child_process';
 import { Flash } from './flash.js';
 import { attachSpi } from './spi.js';
@@ -111,7 +114,7 @@ import { UsbMouse, MOUSE_KINDS } from './usb-mouse.js';
 const args = process.argv.slice(2);
 let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
-let mouseKind = 'wheel';
+let mouseKind = 'wheel', liveMouse = false;
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
@@ -166,6 +169,7 @@ if (tty) {
   input = [];                           // grows as the shell writes
   max = Infinity;
   texts[0] ??= '';
+  if (texts[1] === null && mice[1] === null) { mice[1] = ''; liveMouse = true; }
 }
 
 const spec = loadSpec();
@@ -259,7 +263,7 @@ m.irq = () => {
 const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined);
 attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io });
 for (let k = 0; k < 2; k++) {
-  if (mice[k] !== null) keyboards[k] = new UsbMouse({ text: mice[k], kind: mouseKind, unplug });
+  if (mice[k] !== null) keyboards[k] = new UsbMouse({ text: mice[k], kind: liveMouse ? 'wide' : mouseKind, unplug });
   if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug, ...(hold ? { hold, every: hold + 30 } : {}) });
 }
 const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.cpu.io, noise });
@@ -280,7 +284,12 @@ if (keys && trace) {
     endIn(acked);
   };
 }
-const win = x11 ? await openWindow({ title: file, scale, ...(onKey ? { onKey } : {}) }) : null;
+const pointer = liveMouse ? new X11Mouse(keyboards[1], { scale }) : null;
+const onMouse = pointer && ((what, x, y, button) => {
+  note?.(`X: pointer ${what}${button ? ` ${button}` : ''} at ${x}, ${y}`);
+  pointer.event(what, x, y, button);
+});
+const win = x11 ? await openWindow({ title: file, scale, ...(onKey ? { onKey } : {}), ...(onMouse ? { onMouse } : {}) }) : null;
 
 // The shell, on a pty of script(1)'s.  Its --echo is the pty's ECHO flag,
 // which must be on: readline, seeing it off, echoes nothing.
@@ -327,13 +336,15 @@ const gpu = new Gpu(m, {
 // drawn rather than all at the end.
 // With --tty, a slice is waited for until the wall clock has caught up.
 const HZ = 25175000, began = Date.now(), cyc0 = m.cyc;
-let why, told = 0, drawn = 0, refreshed = 0;
+let why, told = 0, drawn = 0, refreshed = 0, cursorHidden = false;
 for (;;) {
   why = m.run({ max: win ? Math.min(max, m.count + 200000) : max, stopAt: spec.cpu.vectors.io_guard });
   if (sent.length) note?.(`sent ${JSON.stringify(Buffer.from(sent).toString('latin1'))}`);
   if (sent.length) { shell?.stdin.write(Buffer.from(sent)); sent.length = 0; }
   if (why !== 'ran out' || m.count >= max || !win) break;
   if (tty && (win.isClosed || shellStatus !== null)) break;
+  // The program has a mouse, and so an arrow of its own.
+  if (liveMouse && !cursorHidden && keyboards[1].configuration) { win.hideCursor(); cursorHidden = true; }
   if (tty) {
     gpu.sync();                         // the display's syncs, which an idle program does not make
     if (Date.now() - refreshed >= 1000) { gpu.refresh(); refreshed = Date.now(); }

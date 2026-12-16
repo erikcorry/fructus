@@ -14,20 +14,47 @@
 // let go; and with the event ring full, when events merge but their sums
 // must not change.  And a program that asked for keyboards alone must leave
 // a mouse alone.  Skipped when the compiler is not built.
+//
+// And tools/x11-mouse.js: an X pointer's places as a live mouse's movements.
 // =============================================================================
 
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
-import { MOUSE_KINDS } from '../tools/usb-mouse.js';
+import { MOUSE_KINDS, UsbMouse } from '../tools/usb-mouse.js';
+import { X11Mouse } from '../tools/x11-mouse.js';
 
-if (!existsSync('tools/fcc') || spawnSync('tools/fcc', ['--version']).status !== 0) {
-  console.log('skip  crt/events-usb-mouse.c: no compiler');
-  process.exit(0);
-}
 let bad = 0;
 const check = (what, ok, why = '') => {
   if (!ok) { bad++; console.log(`FAIL  the mouse driver, ${what}${why ? `: ${why}` : ''}`); }
 };
+{
+  const mouse = new UsbMouse({ kind: 'wide' }), pointer = new X11Mouse(mouse, { scale: 2 });
+  const moves = () => mouse.schedule.slice(mouse.next).map((s) => s.move.join(' ')).join(', ');
+  const take = () => { for (const s of mouse.schedule.slice(mouse.next)) s.report = []; mouse.next = mouse.schedule.length; };
+  const step = (what, want, ...events) => {
+    for (const e of events) pointer.event(...e);
+    check(`an X pointer, ${what}`, moves() === want, moves());
+    take();
+  };
+  step('the first place, by the corner', '0 -1280 -960 0, 0 100 50 0', ['move', 201, 100]);
+  step('three movements added up', '0 30 -10 0', ['move', 220, 100], ['move', 240, 90], ['move', 260, 80]);
+  step('no movement of a whole pixel', '', ['move', 261, 81]);
+  step('a click where it moved to', '0 1 0 0, 1 0 0 0, 0 0 0 0', ['down', 262, 80, 1], ['up', 262, 80, 1]);
+  step('a drag past the edge', '2 0 0 0, 2 508 439 0', ['down', 262, 80, 3], ['move', 1500, 2000]);
+  step('and back', '2 -9 -9 0, 0 0 0 0', ['move', 1260, 940], ['up', 1260, 940, 3]);
+  step('the wheel and the other buttons', '0 0 0 1, 4 0 0 0, 12 0 0 0, 28 0 0 0',
+       ['down', 1260, 940, 4], ['up', 1260, 940, 4], ['down', 1260, 940, 4], ['down', 1260, 940, 5], ['down', 1260, 940, 6],
+       ['down', 1260, 940, 2], ['down', 1260, 940, 8], ['down', 1260, 940, 9]);
+  // Once offered to the host, a report is not added to: it may be sent again.
+  pointer.event('move', 1258, 940);
+  mouse.schedule.at(-1).report = [];
+  pointer.event('move', 1256, 940);
+  check('an X pointer, a report already offered', moves() === '28 -1 0 0, 28 -1 0 0', moves());
+}
+if (!existsSync('tools/fcc') || spawnSync('tools/fcc', ['--version']).status !== 0) {
+  console.log('skip  crt/events-usb-mouse.c: no compiler');
+  process.exit(0);
+}
 
 // Every bit of 8, both signs and both ends, buttons alone and together, and
 // the wheel; the side buttons, which some kinds have; then past 8 bits, which the kinds with 8 clamp.
@@ -102,4 +129,4 @@ for (const f of FILES) rmSync(`build/${f}`, { force: true });
 
 if (bad) { console.log(`FAIL  the mouse driver: ${bad} checks failed`); process.exit(1); }
 console.log(`ok    crt/events-usb-mouse.c: ${MOUSE_KINDS.join(', ')} mice, with noise, beside a keyboard, unplugged, `
-          + 'with the ring full, and left alone');
+          + 'with the ring full, and left alone; tools/x11-mouse.js');

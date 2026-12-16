@@ -105,6 +105,7 @@ export class UsbMouse extends UsbDevice {
     super({ descriptors, start, unplug,
             refuses: k.refuses });
     this.kind = k;
+    this.liveButtons = 0;
     let at = start * MS, n = 0;
     for (const line of text.split('\n')) {
       if (!line.trim() || line.startsWith('#')) continue;
@@ -115,6 +116,20 @@ export class UsbMouse extends UsbDevice {
       this.schedule.push({ at, move: [b, x, y, w], report: null });
       at += every * MS;
     }
+  }
+
+  // A live mouse's movement, with the buttons as they are now, sent after
+  // the ones before it.  A movement alone is added to one alone before it
+  // that the host has yet to be offered, and so are the wheel's notches, so
+  // that a hand faster than the host's polls leaves no queue behind it; but
+  // not to a button's report, which says where the button was pressed.
+  live(buttons, dx, dy, wheel, add = true) {
+    if (this.next > 1000 && !this.inFlight) { this.schedule.splice(0, this.next); this.next = 0; }
+    const last = this.schedule.at(-1), kind = buttons !== this.liveButtons ? 'button' : wheel ? 'wheel' : 'move';
+    this.liveButtons = buttons;
+    if (add && kind !== 'button' && last?.kind === kind && this.next < this.schedule.length && last.report === null) {
+      last.move[1] += dx; last.move[2] += dy; last.move[3] += wheel;
+    } else this.schedule.push({ at: 0, move: [buttons, dx, dy, wheel], kind, report: null });
   }
 
   // A report is made as it is sent, the protocol being the host's to choose.

@@ -11,11 +11,17 @@
 // server's keycode - evdev's code + 8 where the server is XWayland or Xorg
 // with evdev or libinput - and onKey(null) when the window loses the focus.
 //
+// With onMouse, onMouse('move' | 'down' | 'up', x, y, button) for the pointer
+// moved over the window and its buttons, X's numbers, the wheel's being 4 and
+// 5; x and y in the window's pixels, and past its edges while a button is
+// held.  win.hideCursor() hides X's own cursor over the window.
+//
 // No Xlib, no libraries: the protocol is a few fixed-layout requests over the
-// server's Unix socket, and this file sends seven of them - CreateWindow,
+// server's Unix socket, and this file sends a dozen of them - CreateWindow,
 // ChangeProperty for the title, CreateGC, MapWindow, ConfigureWindow when the
 // size changes, PutImage, and InternAtom, with a second ChangeProperty, for
-// WM_DELETE_WINDOW, so that the close button closes the window; FreeGC's
+// WM_DELETE_WINDOW, so that the close button closes the window, and for
+// hideCursor those that make an empty cursor; FreeGC's
 // absence is the server's business when the connection goes.  The machine
 // this was written on is a Chromebook, where Linux programs reach the
 // display through XWayland; anything with an X server at $DISPLAY will do.
@@ -78,7 +84,7 @@ function parseSetup(b) {
   return s;
 }
 
-export function openWindow({ title = 'fructus', width = 640, height = 480, scale = 1, onKey = null } = {}) {
+export function openWindow({ title = 'fructus', width = 640, height = 480, scale = 1, onKey = null, onMouse = null } = {}) {
   const m = /^(?:unix)?:(\d+)(?:\.\d+)?$/.exec(process.env.DISPLAY ?? '');
   if (!m) return Promise.reject(new Error(`x11: DISPLAY=${process.env.DISPLAY ?? ''} is not a local display`));
   const sock = createConnection(`/tmp/.X11-unix/X${m[1]}`);
@@ -111,7 +117,7 @@ export function openWindow({ title = 'fructus', width = 640, height = 480, scale
           return reject(new Error(`x11: connection refused: ${reply.subarray(8, 8 + reply[1]).toString('latin1')}`));
         }
         try { setup = parseSetup(reply); } catch (e) { sock.destroy(); return reject(e); }
-        win = new Window(sock, setup, { title, width, height, scale, onKey });
+        win = new Window(sock, setup, { title, width, height, scale, onKey, onMouse });
         resolve(win);
       }
       // Events, errors and replies: 32 bytes each, a reply longer by its length.
@@ -127,8 +133,8 @@ export function openWindow({ title = 'fructus', width = 640, height = 480, scale
 }
 
 class Window {
-  constructor(sock, s, { title, width, height, scale, onKey }) {
-    this.sock = sock; this.s = s; this.scale = scale; this.onKey = onKey;
+  constructor(sock, s, { title, width, height, scale, onKey, onMouse }) {
+    this.sock = sock; this.s = s; this.scale = scale; this.onKey = onKey; this.onMouse = onMouse;
     this.id = s.idBase | 1; this.gc = s.idBase | 2;
     this.width = width * scale; this.height = height * scale;
     this.pic = null;
@@ -141,8 +147,9 @@ class Window {
     const titleBuf = Buffer.from(title, 'latin1');
     this.req(1, s.depth, [this.id, s.root, 0 /* x | y */, this.width | this.height << 16, 0 | 1 << 16, 0,
                           0x2 | 0x800, s.black,
-                          // KeyPress, Exposure, StructureNotify; KeyRelease and FocusChange for onKey
-                          0x1 | 0x8000 | 0x20000 | (onKey ? 0x2 | 0x200000 : 0)]);
+                          // KeyPress, Exposure, StructureNotify; KeyRelease and FocusChange for onKey;
+                          // ButtonPress, ButtonRelease and PointerMotion for onMouse
+                          0x1 | 0x8000 | 0x20000 | (onKey ? 0x2 | 0x200000 : 0) | (onMouse ? 0x4 | 0x8 | 0x40 : 0)]);
     this.req(18, 0, [this.id, 39 /* WM_NAME */, 31 /* STRING */, 8, titleBuf.length], titleBuf);
     this.req(55, 0, [this.gc, this.id, 0]);
     // The close button: InternAtom WM_PROTOCOLS and WM_DELETE_WINDOW, the
@@ -164,6 +171,18 @@ class Window {
     words.forEach((w, i) => buf.writeUInt32LE(w >>> 0, 4 + 4 * i));
     if (data) data.copy(buf, 4 + words.length * 4);
     if (!this.isClosed) this.sock.write(buf);
+  }
+
+  // A cursor of one pixel that its mask leaves out: CreatePixmap, one bit
+  // deep, CreateGC for it, whose foreground is 0, PolyFillRectangle,
+  // CreateCursor, and the window's attribute.
+  hideCursor() {
+    const { s } = this, pixmap = s.idBase | 3, gc = s.idBase | 4, cursor = s.idBase | 5;
+    this.req(53, 1, [pixmap, this.id, 1 | 1 << 16]);
+    this.req(55, 0, [gc, pixmap, 0x4, 0]);
+    this.req(70, 0, [pixmap, gc, 0, 1 | 1 << 16]);
+    this.req(93, 0, [cursor, pixmap, pixmap, 0, 0, 0, 0]);
+    this.req(2, 0, [this.id, 0x4000, cursor]);
   }
 
   show(pic) {
@@ -241,6 +260,8 @@ class Window {
                && e.readUInt32LE(12) === this.atoms[1]) this.close();      // ClientMessage: the close button
     else if (code === 12 && e.readUInt16LE(16) === 0) this.draw();     // Expose, the last of a batch
     else if ((code === 2 || code === 3) && this.onKey) this.onKey(code === 2, e[1], e.readUInt32LE(4));
+    else if (code >= 4 && code <= 6 && this.onMouse)
+      this.onMouse(['down', 'up', 'move'][code - 4], e.readInt16LE(24), e.readInt16LE(26), code === 6 ? 0 : e[1]);
     else if (code === 10 && this.onKey) this.onKey(null);                // FocusOut
     else if (code === 2) this.close();                                    // KeyPress
     else if (code === 17) this._close();                                  // DestroyNotify

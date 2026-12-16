@@ -196,6 +196,9 @@ b has shift, alt and control from the USB keyboard added. With none of the
 first three on, the wheel sends three arrow keys a notch on the alternate
 screen, so that `less` scrolls, and nothing on the primary one.
 
+In `tools/fcc-run.mjs --tty`'s window the X pointer is that mouse, on
+connector 1, and X's own cursor is hidden over the window.
+
 ## The font
 
 Each cell is 8×17, cut into five zones, and each zone has its own 256
