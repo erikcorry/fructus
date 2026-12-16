@@ -14,6 +14,8 @@ FPGA bitstreams.
 * We try to apply modern software engineering to a retro platform. Eg the file format is ELF, making use of weak symbols, custom relocation modes, tree shaking, whatever. We are not against LTO if it helps. The calling convention is not retro. We are happy to avoid traditional embedded software design tropes like heavy use of ifdefs, no C++, static memory, old compiler revisions.
 * We put a high value on correctness and can make use of testing frameworks, fuzzing, and proofs off-device.
 * Everything is open source. We want others to be able and allowed to play with it.
+* One off scripts in whatever language eg python. Remember awk is mawk, not gawk.
+* Tools we are going to reuse should be in node.js or C++ for better performance.
 
 ## Names
 
