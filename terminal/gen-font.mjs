@@ -212,6 +212,8 @@ const ALIASES = {
   '⏺': '●', '⏵': '►', '✔': '✓', '✘': '✗',
   // Stars, as Claude Code's spinner turns through them with · between.
   '✢': '*', '✳': '*', '✶': '*', '✻': '*', '✽': '*',
+  // And what it writes before an insight and a recap.
+  '★': '*', '※': '*',
   '\u2002': ' ', '\u2003': ' ', '\u2004': ' ', '\u2005': ' ', '\u2006': ' ', '\u2007': ' ',
   '\u2008': ' ', '\u2009': ' ', '\u200a': ' ',
 };

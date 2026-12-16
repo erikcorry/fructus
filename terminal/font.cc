@@ -1468,8 +1468,8 @@ const Unicode UNICODE[504] = {
   { 0xfffd, 0xad },
 };
 
-extern const int ALIAS_COUNT = 84;
-const Unicode ALIASES[84] = {
+extern const int ALIAS_COUNT = 86;
+const Unicode ALIASES[86] = {
   { 0x02b9, 0x112 },  // ʹ as ′
   { 0x02bb, 0x98 },  // ʻ as ‘
   { 0x02bc, 0x99 },  // ʼ as ’
@@ -1488,6 +1488,7 @@ const Unicode ALIASES[84] = {
   { 0x2010, 0x2d },  // ‐ as -
   { 0x2011, 0x2d },  // ‑ as -
   { 0x2015, 0xa3 },  // ― as —
+  { 0x203b, 0x2a },  // ※ as *
   { 0x2212, 0x2d },  // − as -
   { 0x2219, 0x12 },  // ∙ as ·
   { 0x223c, 0x7e },  // ∼ as ~
@@ -1547,6 +1548,7 @@ const Unicode ALIASES[84] = {
   { 0x257d, 0xb0 },  // ╽ as │
   { 0x257e, 0xae },  // ╾ as ─
   { 0x257f, 0xb0 },  // ╿ as │
+  { 0x2605, 0x2a },  // ★ as *
   { 0x2714, 0x100 },  // ✔ as ✓
   { 0x2718, 0x101 },  // ✘ as ✗
   { 0x2722, 0x2a },  // ✢ as *

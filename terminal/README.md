@@ -242,9 +242,9 @@ letter. Other Hebrew points are dropped.
 - A Greek capital's tonos (Ά Έ Ή ...) is a mark of its own, placed at the
   letter's left.
 
-**Aliases** draw 84 other code points as an existing base: ʼ as ’, − as -,
+**Aliases** draw 86 other code points as an existing base: ʼ as ’, − as -,
 Hawaiian's ʻokina as ‘, the typographic spaces as a space, Claude Code's
-spinner stars as *, and so on. Box drawing that mixes light and heavy
+spinner stars, ★ and ※ as *, and so on. Box drawing that mixes light and heavy
 (┍ ┝ ╂ ╼ ...) is drawn all light: ┌ ├ ┼ ─.
 
 ### Languages
