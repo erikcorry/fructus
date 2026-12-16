@@ -1,4 +1,4 @@
-/* usb-keys.c - crt/events-usb.c, the keyboard driver, against
+/* usb-keys.c - crt/events-usb.c and its keyboards, against
    tools/usb-keyboard.js on tools/fcc-run.mjs: tests/usb-keyboard-check.mjs.
 
    events_run with nothing but EVENT_KEY's handler, which is slow on

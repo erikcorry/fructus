@@ -70,7 +70,7 @@
 // little more than the bytes themselves.  put() is some 550 cycles a byte,
 // and at 460800 baud it would be all of them.
 //
-// THE KEYBOARD is crt/events-usb.c's, on either USB connector: each key
+// THE KEYBOARD is crt/events-usb-keyboard.c's, on either USB connector: each key
 // pressed is an EVENT_KEY, and typed() sends what keys.cc makes of it on
 // the line, waiting on the UART a byte at a time - 8 bytes at most, some
 // 8,700 cycles, while the receive interrupt goes on filling the ring.  A

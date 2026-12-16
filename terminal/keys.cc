@@ -1,6 +1,6 @@
 // keys.cc - a key pressed, as the bytes xterm sends the host for it.
 //
-// What the USB keyboard's driver gives, crt/events-usb.c's struct
+// What the USB keyboard's driver gives, crt/events-usb-keyboard.c's struct
 // event_key: the key's HID usage, the modifiers, and its character in the
 // layout's - US, UK or DK - with shift, AltGr and DK's dead keys heeded.
 // What goes back is xterm's, with its defaults, for TERM=xterm-256color:

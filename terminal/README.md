@@ -152,7 +152,7 @@ that came in.
 ## The keyboard
 
 A USB keyboard on either connector, through the C library's driver,
-`crt/events-usb.c`: each key pressed, and repeated while held, is sent on the
+`crt/events-usb-keyboard.c`: each key pressed, and repeated while held, is sent on the
 line as xterm sends it, in the driver's layout - US, UK or DK, control-space
 going to the next, which shows for a second in the top right corner - with
 characters beyond ASCII in UTF-8.

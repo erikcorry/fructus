@@ -168,7 +168,7 @@ void send(const char *s);
 
 // THE KEYBOARD, keys.cc: a key pressed as the bytes xterm sends for it,
 // into out, 8 bytes at most, and their count.  usage, modifiers and ch are
-// crt/events-usb.c's struct event_key's: the HID usage, the modifier bits,
+// crt/events-usb-keyboard.c's struct event_key's: the HID usage, the modifier bits,
 // and the character, a Unicode code point, or 0.
 int key(uint8_t usage, uint8_t modifiers, uint16_t ch, char *out);
 

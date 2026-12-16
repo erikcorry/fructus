@@ -178,7 +178,7 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
     command -v flock >/dev/null && flock 9
     stale=
     [ -f $lib ] || stale=1
-    for s in $root/crt/crt0.s $root/crt/vectors.s $root/crt/*.c $root/crt/*.cc $root/crt/include/*.h $root/crt/include/*/*.h \
+    for s in $root/crt/crt0.s $root/crt/vectors.s $root/crt/*.c $root/crt/*.h $root/crt/*.cc $root/crt/include/*.h $root/crt/include/*/*.h \
              $root/libc/*.s $B/gcc/gcc/cc1 \
              $B/gcc/gcc/cc1plus $B/binutils/gas/as-new; do
         [ $s -nt $lib ] && stale=1
@@ -216,7 +216,7 @@ if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then
         # classifies outcomes by matching `error:' in the output, so promoting
         # warnings to errors there would file working programs as compile
         # failures.
-        for c in libc malloc events events-uart events-line events-usb; do
+        for c in libc malloc events events-uart events-line events-usb events-usb-keyboard; do
             $CCC $mflags -Os -Wall -Werror -ffunction-sections -c $root/crt/$c.c -o $crt/$c.o
             $X/fructus-elf-ar rc $new $crt/$c.o
         done

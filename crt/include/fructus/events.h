@@ -208,9 +208,9 @@ void events_run (void) __attribute__ ((noreturn));
    every eighth line.
 
    events_usb_keyboard: EVENT_KEY, a key pressed or released on a boot
-   keyboard on either of the USB port's connectors, crt/events-usb.c,
-   which has the whole of how.  The port's interrupt only puts an
-   EVENT_USB, and the driver is events_run's handler for those, so the
+   keyboard on either of the USB port's connectors, crt/events-usb.c
+   and crt/events-usb-keyboard.c, which have the whole of how.  The port's
+   interrupt only puts an EVENT_USB, and the driver is events_run's handler for those, so the
    keyboards need events_run, and the program leaves EVENT_USB alone.  A
    keyboard is found within about 150 ms of being plugged in, and one
    unplugged has its keys still down released.  The port is the driver's:

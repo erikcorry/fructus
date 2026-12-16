@@ -73,7 +73,7 @@ export const DESCRIPTORS = { DEVICE, CONFIG, REPORT, HID };
 // Characters to the keys that type them, {usage, mods} each: mods 0x02
 // left shift, 0x01 left control, 0x40 the right alt, AltGr.  One map a
 // layout, US, UK and DK, as Windows has them, written out here apart from
-// crt/events-usb.c's tables so that each checks the other.  A character
+// crt/events-usb-keyboard.c's tables so that each checks the other.  A character
 // with an accent is DK's dead key and then its letter, by Unicode's own
 // decomposition; \0 is control-space, which goes to the next layout, and
 // \x1f is Caps Lock, \x1e Num Lock, \x1d the keypad's 7 and \x1c its 5.

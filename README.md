@@ -278,8 +278,9 @@ so a program carries only what it calls.
 - `crt/events.c`: the event queue and the event loop
 - `crt/events-uart.c`, `crt/events-line.c`, `crt/events-usb.c`: the drivers,
   one member each, for the UART's received bytes, the display's line
-  interrupt and keyboards on the USB port, each with the handler for its
-  interrupt line
+  interrupt and the USB port, each with the handler for its interrupt line
+- `crt/events-usb-keyboard.c`: keyboards, a class of the USB driver's
+  (`crt/usb-class.h`), linked only into a program that asks for them
 - `crt/vectors.s`: the interrupt vector table, linked into any program that
   uses the event queue, on any linker script, and always by
   `ld/fructus-writethru.ld`: each interrupt line goes to its driver's
@@ -834,8 +835,9 @@ connector, `--usb-unplug` and `--usb-noise` for what goes wrong on a real
 wire; `tests/usb-keyboard.c` enumerates it through `usb.h`.
 `crt/events-usb.c` is the driver, for a program on `events_run`: the port's
 interrupt only puts an event, and the driver, that event's handler, finds,
-resets and enumerates a boot keyboard on either connector, polls it, and
-puts an `EVENT_KEY` for each key pressed, released or repeated, with its
+resets, enumerates and polls a device on either connector, and gives its
+reports to the device's class. `crt/events-usb-keyboard.c` is the class of boot
+keyboards: it puts an `EVENT_KEY` for each key pressed, released or repeated, with its
 character as a Unicode code point in one of three layouts, US, UK and DK,
 which control-space cycles through, DK's five dead keys composing all 111
 accented letters Unicode has for them, and Caps Lock with its light; a
