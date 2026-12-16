@@ -178,18 +178,22 @@ constexpr struct {
   { 0x2013, '-' }, { 0x2014, '-' },                     // – —
   { 0x2018, '`' }, { 0x2019, '\'' },                    // ‘ ’
   { 0x201c, '"' }, { 0x201d, '"' },                     // “ ”
-  { 0x2022, 0xb7 }, { 0x2026, ELLIPSIS },               // • as ·, and …
+  { 0x2022, 0xb7 }, { 0x276f, '>' },                    // • as ·, ❯
+  { 0x23fa, symbol(u'●') },                             // ⏺
+  { 0x2714, symbol(u'✓') }, { 0x2718, symbol(u'✗') },   // ✔ ✘
   { 0x203b, '*' }, { 0x2605, '*' }, { 0x2722, '*' },    // ※ ★ ✢
   { 0x2733, '*' }, { 0x2736, '*' }, { 0x273b, '*' },    // ✳ ✶ ✻
   { 0x273d, '*' },                                      // ✽
 };
 
 // c's base in the dense font: ASCII, Latin-1, box drawing's arms, the
-// diagonals as / \ X, STAND_INS's, and the rest FALLBACK.
+// diagonals as / \ X, SYMBOLS, STAND_INS's, and the rest FALLBACK.
 uint8_t base_of(uint32_t c) {
   if ((c >= 0x20 && c < 0x7f) || (c >= 0xa0 && c <= 0xff)) return c;
   if (c >= 0x2571 && c <= 0x2573) return "/\\X"[c - 0x2571];
   if (c >= 0x2500 && c <= 0x257f) return BOX[c - 0x2500];
+  for (int i = 0; i < SYMBOL_COUNT; i++)
+    if (SYMBOLS[i] == c) return SYMBOL + i;
   for (const auto &t : STAND_INS)
     if (t.code == c) return t.base;
   return FALLBACK;

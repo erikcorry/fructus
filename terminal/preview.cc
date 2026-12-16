@@ -2,7 +2,7 @@
 //
 //   g++ -O2 -Iterminal terminal/preview.cc terminal/terminal.cc
 //       terminal/decompose.cc terminal/font.cc terminal/row.cc terminal/bidi.cc
-//       -o build/terminal-preview
+//       terminal/keys.cc terminal/mouse.cc -o build/terminal-preview
 //   build/terminal-preview < bytes > screen.ppm
 //
 // For the host.  Each text row goes through draw_row into its six arrays,

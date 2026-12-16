@@ -19,7 +19,7 @@ const lines = dense ? [
   [...Array(96).keys()].map((i) => String.fromCharCode(0xa0 + i)).join(''),
   'Rødgrød på Ærø.  Größe, Übung, Füße.  Où êtes-vous? Garçon, déjà vu, crème brûlée.  ¿Señor Muñoz? ¡Pingüino!  Þórður á Ísafirði.',
   'Substitutes: ‘single’ “double” – — • ★ ※ ✢ ✳ ✶ ✻ ✽, and an ellipsis of its own…',
-  'Not Latin-1: Zażółć, €, →, 中 - each one box, the wide one two cells.',
+  'Symbols: ← ↑ → ↓ ↔ ↕ ←──→ ⎿ ✓ ✗ ● ▔▔▔▔ and ❯ as >.  Not there: Zażółć, €, 中 - a box each, the wide one two cells.',
   '',
   '┌──────────┬─────────┐ ╔══════════╦═════════╗ ┏━━━━━━━━━┓ ╭─────────╮',
   '│ light    │ box     │ ║ double   ║ box     ║ ┃ heavy   ┃ │ rounded │',

@@ -168,6 +168,10 @@ const denseCases = [
   // GNU's messages quote names so in a UTF-8 locale.  … is a glyph.
   ['stand-ins', 'find: \u2018x\u2019: don\u2019t \u201cy\u201d 1\u20132\u20143 \u2022 wait\u2026',
     [`find: \`x': don't "y" 1-2-3 \u00b7 wait\u2026`], [34, 0]],
+  // font5.h's SYMBOLS, and what is drawn as one of them or as >.
+  ['symbols', '\u2190\u2191\u2192\u2193\u2594\u2026\u2194\u2195\u23bf\u2713\u2717\u25cf',
+    ['\u2190\u2191\u2192\u2193\u2594\u2026\u2194\u2195\u23bf\u2713\u2717\u25cf'], [12, 0]],
+  ['Claude Code', '\u23fa \u276f \u2714\u2718 \u21d2', ['\u25cf > \u2713\u2717 \ufffd'], [8, 0]],
   ['stars', '\u203b\u2605\u2722\u2733\u2736\u273b\u273d\u2606', ['*******\ufffd'], [8, 0]],
   // Wide is still two cells; marks and joiners are dropped.
   ['beyond Latin-1', 'éĀ中x\u0301\u200dy', ['é\ufffd\ufffd xy'], [6, 0]],

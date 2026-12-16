@@ -89,9 +89,9 @@
 //     UTF-8 as ever - box drawing, or FALLBACK for the rest.  Box drawing,
 //     the DEC line drawing among it, is light lines: heavy, double, dashed
 //     and rounded are drawn as the light with the same arms, and the
-//     diagonals are / \ X.  … is in the font; other quotes,
-//     dashes, • and some stars are ASCII's or · (terminal.cc's STAND_INS).
-//     Combining marks are dropped.
+//     diagonals are / \ X.  Arrows, … and font5.h's other SYMBOLS are in
+//     the font; quotes, dashes, • ❯ and some stars are ASCII's or ·
+//     (terminal.cc's STAND_INS).  Combining marks are dropped.
 //   - No underline, so SGR 4 does nothing, and no bidi, so the sequences
 //     that set its properties do nothing either.
 //   - ONE SCREEN.  Two would not fit in the 28K below 0x8000, so the

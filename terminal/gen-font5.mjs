@@ -17,8 +17,9 @@
 // drawing, light, a code its arms: up 1, down 2, left 4, right 8.  Each arm
 // runs from the cell's edge to the middle, column 2, line 3, as Spleentt's
 // own 11 do; the four half lines ╴╵╶╷ it lacks are made the same way.
-// 0x85 is the ellipsis, drawn here, where Windows-1252 has it; 0x00,
-// 0x10-0x1f and the rest of 0x80-0x9f are blank.  One font row a line, 256 bytes
+// From 0x80 are font5.h's SYMBOLS, in its order: ⎿ ✓ ✗ and the ellipsis, which
+// is where Windows-1252 has it, are drawn here, and the rest X11's, ← → ↔ a
+// row up so that their shafts meet ─.  The other codes are blank.  One font row a line, 256 bytes
 // each, so the line table's font_line for line L is 4 L.  A row's five pixels are its
 // byte's low five bits, bit 0 leftmost, as the display's 5-pixel cells take
 // them (docs/vga.md, "Mode word"); BDF has them in the top five, bit 7
@@ -77,6 +78,11 @@ const DRAWN = {
   'þ': rows('#....', '#....', '###..', '#..#.', '#..#.', '#..#.', '###..', '#....'),
   'µ': rows('.....', '.....', '#..#.', '#..#.', '#..#.', '#..#.', '###..', '#....'),
 };
+const fromX11 = (c) => {
+  const g = x11.glyph(c);
+  if (!g || g.width !== 5 || g.ascent !== 7 || g.descent !== 1) throw new Error(`X11's 5x8 has no 5x8 glyph ${c}`);
+  return g.rows.map((r) => r << 3);
+};
 for (let c = 0xa0; c < 0x100; c++) {
   const ch = String.fromCharCode(c), [base, accent] = ch.normalize('NFD');
   if (DRAWN[ch]) {
@@ -87,13 +93,22 @@ for (let c = 0xa0; c < 0x100; c++) {
     else g.splice(0, 2, ...(base === 'i' ? I_ACCENTS : ACCENTS)[accent]);
     font[c] = g;
   } else {
-    const g = x11.glyph(c);
-    if (!g || g.width !== 5 || g.ascent !== 7 || g.descent !== 1) throw new Error(`X11's 5x8 has no 5x8 glyph ${c}`);
-    font[c] = g.rows.map((r) => r << 3);
+    font[c] = fromX11(c);
   }
 }
 
-font[0x85] = rows('.....', '.....', '.....', '.....', '.....', '.....', '#.#.#', '.....');   // …
+const SYMBOLS = readFileSync(new URL('font5.h', import.meta.url), 'utf8').match(/SYMBOLS\[\] = u"(.*)"/)[1];
+const SYMBOLS_DRAWN = {
+  '…': rows('.....', '.....', '.....', '.....', '.....', '.....', '#.#.#', '.....'),
+  '⎿': rows('.....', '.#...', '.#...', '.#...', '.#...', '.#...', '.####', '.....'),
+  '✓': rows('.....', '.....', '....#', '...#.', '#..#.', '#.#..', '.#...', '.....'),
+  '✗': rows('.....', '.....', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '.....'),
+};
+[...SYMBOLS].forEach((ch, i) => {
+  if (0x80 + i >= 0xa0) throw new Error(`no code for ${ch}`);
+  const g = SYMBOLS_DRAWN[ch] ?? fromX11(ch.codePointAt(0));
+  font[0x80 + i] = '←→↔'.includes(ch) ? [...g.slice(1), 0] : g;
+});
 
 const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, MIDDLE = 3;
 for (let code = 1; code < 16; code++) {

@@ -398,15 +398,20 @@ them. Heavy, double, mixed, dashed and rounded draw as the light shape with
 the same arms, through `BOX`, from `box-arms.mjs`'s table, which `gen-font.mjs`
 shares. The diagonals ╱ ╲ ╳ are `/ \ X`.
 
-**Punctuation.** … has a glyph of its own, at 0x85. Others are drawn as a
-character the font has, from `STAND_INS` in `terminal.cc`: ‘ and ’, as GNU's
-tools put round names in their messages, as the backtick and `'`; “ and ” as
-`"`; – and — as `-`; • as ·; and ★ ※ and Claude Code's spinner stars as `*`.
+**Symbols.** ← ↑ → ↓ ▔ … ↔ ↕ ⎿ ✓ ✗ ● are the codes from 0x80, `SYMBOLS` in
+`font5.h`, with room for 20 more. ⎿ ✓ ✗ … are drawn in the generator and the
+rest are X11's, ← → ↔ moved up a row so that their shafts meet ─. ⏺ ✔ ✘ are
+drawn as ● ✓ ✗.
+
+**Punctuation.** Some of what the font lacks is drawn as a character it has,
+from `STAND_INS` in `terminal.cc`: ‘ and ’, as GNU's tools put round names in
+their messages, as the backtick and `'`; “ and ” as `"`; – and — as `-`; • as
+·; ❯ as `>`; and ★ ※ and Claude Code's spinner stars as `*`.
 
 **One screen.** At 2 bytes a cell a screen is 15,420 bytes, and only 28K is
 writable below 0x8000, so the alternate screen can't have one of its own.
 When it comes, `main.cc` copies the primary into `.upper`, in the processor's
-own RAM below the code (0x8e56–0xca92 now). Stores up there reach the
+own RAM below the code (0x8f1c–0xcb58 now). Stores up there reach the
 processor's RAM only in `DISPLAY_CPU`, so the copy switches the mode for its
 duration. When the alternate screen goes, the copy comes back with plain
 loads, which WRITETHRU reads from the same RAM.
