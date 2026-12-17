@@ -21,7 +21,9 @@ set_io flash_sck 15
 set_io flash_cs_n 16
 set_io flash_miso 17
 # din: the soft boot button, 10k to ground; the hard boot button is on
-# CRESET_N, not a user pin.  irq: no source on the board, 10k to ground.
+# CRESET_N, not a user pin.  irq: the SPI header's pins 7,
+# Digilent's interrupt, and 10, a third chip select, through 270 ohms each,
+# with a 10k pull-up: an input or an output, as the bitstream has it.
 # uart: FT2232H channel B, uart_cts_n its CTS#, open drain on RGB pin 41
 # with a 10k pull-up, so the host waits unless the FPGA pulls it low.  usb: the upper USB-A
 # port, usb_dp2 and usb_dm2 the lower; audio_out on 2 and amp_sd_n on 3, for

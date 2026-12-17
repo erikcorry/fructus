@@ -17,7 +17,10 @@ label on the silkscreen clear of pads, holes and the other labels, or, where
 the parts are packed too tightly for one, on the fab layer (the assembly
 drawing).  On the back's silkscreen it puts `art/opcode-artwork.png`, a
 stylised opcode map, 0.2 mm a pixel, where it covers no part, pad or hole: it
-stops if a change of layout puts one under it.  `route-pcb.py` then routes it with Freerouting, about three minutes
+stops if a change of layout puts one under it.  `held.json` keeps the small
+parts where the routed board has them, and the HDMI lanes' tracks: take the
+parts in a change's way out of it and only they are placed afresh.
+`gen-pcb.py hold` writes it again from the finished board.  `route-pcb.py` then routes it with Freerouting, about three minutes
 at the Pi 4's 85 x 56 mm, balances the tracks into small parts' pads against
 tombstoning, takes out the router's dead stubs and vias, splits tracks where
 another ends on their middle (KiCad calls those dangling), and stitches the
@@ -62,7 +65,7 @@ maker, ideally with a footprint in KiCad's library made from it.
 | `SH-JST-C160404.pdf` | I2C socket, JST `SM04B-SRSS-TB`, 1 mm SMD side entry, Qwiic / STEMMA QT pinout; JST's SH catalogue | <https://www.lcsc.com/product-detail/C160404.html> |
 | `PZ254V-11-04P-C2691448.pdf` | power header for jumper wires, XFCN `PZ254V-11-04P`, 1x4 2.54 mm vertical pins: 5 V, 3.3 V, GND, GND.  A generic part on KiCad's `PinHeader_1x04_P2.54mm_Vertical` | <https://www.lcsc.com/product-detail/C2691448.html> |
 | `PH-JST-C160352.pdf` | speaker connector, JST `B2B-PH-SM4-TB`, 2 mm SMD vertical; JST's PH catalogue | <https://www.lcsc.com/product-detail/C160352.html> |
-| `RVT-series-C970684.pdf` | DMBJ's RVT sheet: 100 µF 16 V, audio output, `RVT1C101M0605`; 22 µF 16 V, USB-A port rails, `RVT1C220M0505` ([C970662](https://www.lcsc.com/product-detail/C970662.html)) | <https://www.lcsc.com/product-detail/C970684.html> |
+| `RVT-series-C970684.pdf` | DMBJ's RVT sheet: 100 µF 16 V, audio output and USB-A port rails, `RVT1C101M0605` | <https://www.lcsc.com/product-detail/C970684.html> |
 | `74LVC1G34-C52140426.pdf` | audio buffer, MDD `74LVC1G34GW`, SOT353 | <https://www.lcsc.com/product-detail/C52140426.html> |
 | `TLV9061.pdf` | audio op-amp; TI's Chinese-language sheet, Rev. N, English is SBOS839 | <https://www.ti.com/product/TLV9061> |
 | `CGA-series-C2178075.pdf` | 10 nF C0G, audio filter; TDK's CGA catalogue, the part is `CGA3E2NP01H103J080AA` | <https://www.lcsc.com/product-detail/C2178075.html> |

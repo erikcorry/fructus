@@ -22,9 +22,9 @@ HDMI, VGA and USB lines.  0.3 W from a USB port doesn't justify that here.
 **Chosen:** the audio rail's regulator, U8, is the same AMS1117-3.3, only so
 the order has no AP2127K-3.3 (extended, C156285) and its fee.  The AMS1117
 regulates only above 10 mA and the audio parts draw a milliamp or two, so
-R82, 270 Ω, loads the rail with the rest: 12 mA, 40 mW, one more part.
+R81, 270 Ω, loads the rail with the rest: 12 mA, 40 mW, one more part.
 
-**At a larger run:** the AP2127K-3.3, which needs no minimum load, and no R82.
+**At a larger run:** the AP2127K-3.3, which needs no minimum load, and no R81.
 
 ## Passives: JLC basic parts only
 
@@ -54,7 +54,7 @@ name per board, so several plugged into one computer can be told apart.
 
 ## Diagnostics: test pads and 0 Ω supply links
 
-**Chosen:** the 0 Ω links R80 and R81 between the regulators and their rails
+**Chosen:** the 0 Ω links R79 and R80 between the regulators and their rails
 (lift one to split a short, or measure the rail's current), and test pads for
 1.2 V, the 12 MHz clock and ground.  For bringing up the first boards.
 

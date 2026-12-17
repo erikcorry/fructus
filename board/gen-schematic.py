@@ -187,7 +187,6 @@ R0603 = 'Resistor_SMD:R_0603_1608Metric'
 C0402 = 'Capacitor_SMD:C_0402_1005Metric'
 C0603 = 'Capacitor_SMD:C_0603_1608Metric'
 C0805 = 'Capacitor_SMD:C_0805_2012Metric'
-CP5 = 'Capacitor_SMD:CP_Elec_5x5.4'
 CP63 = 'Capacitor_SMD:CP_Elec_6.3x5.4'
 BEAD0805 = 'Inductor_SMD:L_0805_2012Metric'
 BEAD0603 = 'Inductor_SMD:L_0603_1608Metric'
@@ -201,6 +200,7 @@ FUSE = 'Fuse:Fuse_1812_4532Metric'
 # odd values are made from pairs of them.  Resistors are 0603.
 RES = {
     '0': (R0603, 'C21189'), '22': (R0603, 'C23345'), '33': (R0603, 'C23140'),
+    '47': (R0603, 'C23182'),
     '100': (R0603, 'C22775'), '200': (R0603, 'C8218'), '270': (R0603, 'C22966'),
     '560': (R0603, 'C23204'), '680': (R0603, 'C23228'), '1k': (R0603, 'C21190'),
     '1.2k': (R0603, 'C22765'), '2k': (R0603, 'C22975'), '2.2k': (R0603, 'C4190'),
@@ -393,14 +393,14 @@ c.row('D', 'Device:LED', 'KT-0805Y', 'GND', 'LED_PWR', 'LED_SMD:LED_0805_2012Met
 # in whichever bitstream is running.  Hard boot, CRESET_N: the FPGA
 # reconfigures from the flash's power-on image, the chooser.  The 1k is for
 # when the FT2232H is driving CRESET_N high while programming.
-c = Column(x, 200, 'Soft and hard boot, and the unused irq input')
+c = Column(x, 200, 'Soft and hard boot')
 c.row('SW', 'Switch:SW_Push', 'TS-1187A-B-A-B', '+3V3', 'din',
       'Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A', 'C318884')
 c.r('10k', 'din', 'GND')
 c.row('SW', 'Switch:SW_Push', 'TS-1187A-B-A-B', 'HARD_BOOT', 'GND',
       'Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A', 'C318884')
 c.r('1k', 'HARD_BOOT', 'CRESET_N')
-c.r('10k', 'irq', 'GND')
+ref('R')  # R22, irq's pull-down, is gone; the others keep their numbers
 c = Column(x, 250, 'Unfitted: EEPROM parts')
 c.r('2k', 'EEDATA', 'EEPROM_DO', dnp=True)
 c.r('10k', '+3V3', 'EEDATA', dnp=True)
@@ -418,10 +418,12 @@ for colour, net in (('red', 'VGA_R'), ('green', 'VGA_G'), ('blue', 'VGA_B')):
     c.r('680', f'{colour.upper()}0_M', net)
 c.r('100', 'hsync_n', 'VGA_HS')
 c.r('100', 'vsync_n', 'VGA_VS')
+# 100 uF on each port's 5 V, after its fuse, carries the surge of a device
+# plugged in: USB asks a host for 120 uF, and this is the audio output's part.
 c = Column(x, 170, 'USB-A ports')
 for p, pre in [(1, 'USB1'), (2, 'USB2')]:
     c.fuse('SMD1812P050TF', '+5V', f'{pre}_VBUS', 'C12558')
-    c.row('C', 'Device:C_Polarized', '22u 16V', f'{pre}_VBUS', 'GND', CP5, 'C970662')
+    c.row('C', 'Device:C_Polarized', '100u 16V', f'{pre}_VBUS', 'GND', CP63, 'C970684')
     c.c('0.1u', f'{pre}_VBUS')
     c.r('22', f'{pre}_CONN_DP', f'usb{p}_dp')
     c.r('22', f'{pre}_CONN_DM', f'usb{p}_dm')
@@ -480,15 +482,19 @@ for n in ('D2_P', 'D2_N', 'D1_P', 'D1_N', 'D0_P', 'D0_N', 'CLK_P', 'CLK_N'):
     c.r('270', f'TMDS_{n}', f'HDMI_{n}')
 c.row('D', 'Device:D_Schottky', 'B5819W', 'HDMI_5V', '+5V', 'Diode_SMD:D_SOD-123', 'C8598')
 # The SPI header, rtl/spi.sv: a Pmod socket, Digilent's extended SPI pinout,
-# on the flash's clock and data.  270 ohms in every line, near Digilent's
-# 200 for their own hosts (interface spec 1.3.1, section 2): it limits the
-# current into a short or a clash at the socket.  In the lines out it sits at
-# the junction, so the header's wiring is a well-damped stub on the flash's
-# clock; in MISO, a header device that drives it when it shouldn't loses to
-# the flash.  The selects are held high while the FPGA is unconfigured, so
+# on the flash's clock and data.  270 ohms in every line but the clock, near
+# Digilent's 200 for their own hosts (interface spec 1.3.1, section 2): it
+# limits the current into a short or a clash at the socket.  In the lines out
+# it sits at the junction, so the header's wiring is a damped stub on the
+# flash's; in MISO, a header device that drives it when it shouldn't loses to
+# the flash.  The clock has 47: a module with three chips on it, as the QSPI
+# Pmod with a flash and two PSRAMs, is some 33 pF, and through 270 its edges
+# would take 20 ns, all of a half cycle.  So a short on the header's clock can
+# stop the flash, and the board's boot, where one on the other lines should
+# not.  The selects are held high while the FPGA is unconfigured, so
 # nothing on the header answers while the flash is programmed or read.
 c = Column(x - 2 * W, 280, 'SPI header')
-c.r('270', 'FLASH_CLK', 'HDR_SCK')
+c.r('47', 'FLASH_CLK', 'HDR_SCK')
 c.r('270', 'FLASH_DI', 'HDR_MOSI')
 c.r('270', 'HDR_MISO', 'FLASH_DO')
 c.r('270', 'spi_cs0_n', 'HDR_CS0_N')
@@ -527,6 +533,24 @@ c.r('270', 'A3V3', 'GND')
 # same header as J9, so no new part in the order.
 c = Column(SPARE_X, c.y + 10, 'Boot buttons for a case')
 c.r('1k', '+3V3', 'SOFT_BOOT_V')
+# The SPI header's other pins.  On the QSPI Pmod 7 and 8 are the memories'
+# third and fourth data lines, and to a flash not set to quad mode, as a
+# W25Q128JV-IM comes, the fourth is /HOLD: left floating it could stop the
+# flash in the middle of a read, so both are held high.  Digilent has an
+# interrupt and a reset on them, which rest high as well.
+#
+# The irq pin, an ordinary I/O, goes to pin 7, Digilent's interrupt, and to
+# pin 10, a third chip select, which is the QSPI Pmod's second PSRAM: the
+# bitstream says which it is.  As a chip select it moves that module's third
+# data line too, which its memories don't read in single-bit mode (the flash's
+# is /WP, for its status registers only).  The resistors limit the current
+# should a module drive both.  Pin 7's pull-up holds all of it high, the chip
+# select off, while the FPGA is unconfigured.
+c = Column(SPARE_X, c.y + 10, 'SPI header: pins 7, 8 and 10')
+c.r('10k', '+3V3', 'HDR_IO2')
+c.r('10k', '+3V3', 'HDR_IO3')
+c.r('270', 'irq', 'HDR_IO2')
+c.r('270', 'irq', 'HDR_CS2_N')
 
 # --- regulators, ESD, audio ICs, connectors -------------------------------------------
 group = ''  # placed one by one in the layout
@@ -588,7 +612,8 @@ place('J5', 'Connector_Generic_MountingPin:Conn_01x02_MountingPin', 'B2B-PH-SM4-
 # pads are next to the body), but pad 1 is at the left looking in: so pin n is
 # pad 13 - 2n for n <= 6, pad 26 - 2n above.
 pmod = {1: 'HDR_CS0_N', 2: 'HDR_MOSI', 3: 'HDR_MISO', 4: 'HDR_SCK', 5: 'GND', 6: '+3V3',
-        9: 'HDR_CS1_N', 11: 'GND', 12: '+3V3'}
+        7: 'HDR_IO2', 8: 'HDR_IO3', 9: 'HDR_CS1_N',
+        10: 'HDR_CS2_N', 11: 'GND', 12: '+3V3'}
 place('J7', 'Connector_Generic:Conn_02x06_Odd_Even', 'Pmod SPI', x + 400, dy + 130,
       {str(13 - 2 * n if n <= 6 else 26 - 2 * n): v for n, v in pmod.items()},
       'Connector_PinSocket_2.54mm:PinSocket_2x06_P2.54mm_Horizontal', 'C2936003')
