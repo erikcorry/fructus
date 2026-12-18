@@ -5,8 +5,8 @@
 // AN OPTION OF THE SYSTEM'S, FRUCTUS_SPI in tools/fpga-system.sv: two words
 // in the I/O page, [cpu.io] in isa/fructus.toml and crt/include/fructus/spi.h.
 // It shares the flash's clock, data out and data in with rtl/spiboot.sv, which
-// has them only while it boots, and has three chip selects: the flash's and a
-// header's two.  So the running system can read the flash beyond its own
+// has them only while it boots, and has four chip selects: the flash's and a
+// header's three.  So the running system can read the flash beyond its own
 // image - the chooser's directory, crt/include/fructus/chooser.h - or program
 // it, and talk to whatever is on the header.
 //
@@ -34,7 +34,10 @@
 // select never starts on half a byte.  Its bits, 1 to select:
 //
 //     0  the flash         1  the header's CS0      2  the header's CS1
-//     3  stream
+//     3  stream            4  the header's CS2
+//
+// CS2 is after `stream' because it came later; its pin is the board's irq
+// pin too, and tools/fpga-system.sv says how the two share it.
 //
 // It is the system's to keep the flash's select off while spiboot reads; reset
 // clears every select, so after a soft boot nothing is selected.
@@ -52,7 +55,7 @@ module spi (
     input  logic        rd_data,      // a load of the data register, in its window
     output logic [7:0]  rx_byte,      // the last byte the device sent
     output logic        busy,         // a byte is on the wire
-    output logic [2:0]  sel,          // the chip selects, 1 selected: flash, CS0, CS1
+    output logic [3:0]  sel,          // the chip selects, 1 selected: flash, CS0, CS1, CS2
     output logic        sck_on,       // -> the clock's DDR output, its second half
     output logic        mosi,
     input  logic        miso
@@ -60,7 +63,7 @@ module spi (
     logic       stream = 1'b0;
     logic [6:0] tx;                   // the byte's bits still to go
     logic [2:0] n;                    // and how many of them
-    initial begin busy = 1'b0; sel = 3'b000; rx_byte = 8'hff; end
+    initial begin busy = 1'b0; sel = 4'b0000; rx_byte = 8'hff; end
 
     wire go = !busy && (wr_data || rd_data && stream);
     assign sck_on = busy;
@@ -77,7 +80,7 @@ module spi (
         if (rst || wr_ctrl)  busy <= 1'b0;
         else if (go)         busy <= 1'b1;
         else if (n == 3'd0)  busy <= 1'b0;
-        if (rst) begin sel <= 3'b000; stream <= 1'b0; end
-        else if (wr_ctrl) begin sel <= wword[2:0]; stream <= wword[3]; end
+        if (rst) begin sel <= 4'b0000; stream <= 1'b0; end
+        else if (wr_ctrl) begin sel <= {wword[4], wword[2:0]}; stream <= wword[3]; end
     end
 endmodule

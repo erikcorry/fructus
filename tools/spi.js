@@ -6,7 +6,7 @@
 // and spi_ctrl, to a machine with the I/O page: `late' says whether a load
 // is in the late bit's window, tools/gpu.js's late(), and `flash' is a
 // tools/flash.js Flash behind the flash's select, or null.  Nothing is behind
-// the header's two: their bytes read as 0xff.
+// the header's three: their bytes read as 0xff.
 //
 // AS THE HARDWARE HAS IT: a store to spi_data sends its byte unless one is on
 // the wire, and keeps what came back; a load of it, in the window, reads
@@ -52,7 +52,7 @@ export function attachSpi(m, { late, flash = null, io = loadSpec().cpu.io } = {}
       if (!busy(t)) { send(v & 0xff, t); port.bytes++; }
     } else if (a === CTRL) {
       const was = sel;
-      sel = v & 7;
+      sel = v & 7 | (v & 16) >> 1;
       stream = (v & 8) !== 0;
       start = -1;
       if (flash && (was & 1) && !(sel & 1)) flash.deselect();

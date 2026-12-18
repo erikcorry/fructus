@@ -86,7 +86,8 @@ writeFileSync('build/boot-tb.sv', `module tb;
     wire hsync_n, vsync_n; wire [2:0] red, green, blue;
     wire flash_sck, flash_cs_n, flash_mosi;
     logic flash_miso = 0;
-    top dut (.clk, .din, .irq(1'b0), .hsync_n, .vsync_n, .red, .green, .blue,
+    wire irq; pullup (irq);             // as the board has it
+    top dut (.clk, .din, .irq, .hsync_n, .vsync_n, .red, .green, .blue,
              .flash_sck, .flash_cs_n, .flash_mosi, .flash_miso);
 
     // THE FLASH: a command's 32 bits in on the rising clock, then its bytes

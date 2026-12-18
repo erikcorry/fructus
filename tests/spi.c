@@ -122,6 +122,13 @@ run (void)
   if (OUT[33] & FRUCTUS_SPI_BUSY)
     return 8;
 
+  /* 9: 7 again, from the header's third select, on the irq pin.  */
+  fructus_spi_read (FRUCTUS_SPI_CS2, buf, 8);
+  fructus_spi_select (0);
+  for (i = 0; i < 8; i++)
+    if (buf[i] != 0xff)
+      return 9;
+
   return 0;
 }
 

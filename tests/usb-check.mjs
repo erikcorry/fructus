@@ -511,7 +511,7 @@ module tb;
     pulldown (weak0) (usb_dp2);
     pulldown (weak0) (usb_dm2);
     dev #(.DEVF(1.01), .ID(0)) d0 (.dp(usb_dp), .dm(usb_dm), .h_oe(dut.b_oe[0]), .d_oe, .d_dp, .d_dm);
-    top #(.BOOT(0)) dut (.clk, .din, .irq(1'b0), .hsync_n, .vsync_n, .red, .green, .blue,
+    top #(.BOOT(0)) dut (.clk, .din, .irq(1'b1), .hsync_n, .vsync_n, .red, .green, .blue,
                          .flash_sck(), .flash_cs_n(), .flash_mosi(), .flash_miso(1'b0),
                          .uart_rx(1'b1), .uart_tx(), .usb_dp, .usb_dm, .usb_dp2, .usb_dm2);
     integer cyc, k;

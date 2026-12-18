@@ -172,7 +172,7 @@ loop:   ld   r4, [r1]
         mov  r0, #1
         mov  r5, #0x${spec.cpu.io.irq_pin.toString(16)}
         st   r0, [r5, #0]          ; the irq pin may interrupt
-        st   r0, [r4, #44]         ; the test bench raises irq when it sees this
+        st   r0, [r4, #44]         ; the test bench pulls irq low when it sees this
         sei
 irqw:   ld   r0, [r4, #40]         ; until the handler has run twice
         add  r0, r0, #-2
@@ -401,7 +401,7 @@ writeFileSync('build/blit-tb.sv', `module tb;
     wire hsync_n, vsync_n; wire [2:0] red, green, blue;
     // The interrupt line: raised once the program says it is waiting, and
     // held until the handler has counted two entries - brk's and its own.
-    wire irq = dut.ram_lo.mem[${(RESULT + 44) >> 1}] == 16'd1 && dut.ram_lo.mem[${(RESULT + 40) >> 1}] < 16'd2;
+    wire irq = !(dut.ram_lo.mem[${(RESULT + 44) >> 1}] == 16'd1 && dut.ram_lo.mem[${(RESULT + 40) >> 1}] < 16'd2);
     top #(.BOOT(0)) dut (.clk, .din, .irq, .hsync_n, .vsync_n, .red, .green, .blue,
                          .flash_sck(), .flash_cs_n(), .flash_mosi(), .flash_miso(1'b0));
     integer cyc, k;

@@ -130,7 +130,12 @@
 //
 // WITH FRUCTUS_SPI, AN SPI PORT: rtl/spi.sv, on the flash's pins, which
 // rtl/spiboot.sv has while it boots, and with ports spi_cs0_n and spi_cs1_n
-// for a header's devices; its words at 0x0438 - 0x043b.
+// for a header's devices; its words at 0x0438 - 0x043b.  The header's third
+// select is on the irq pin, which is then an output while it is selected.
+//
+// THE IRQ PIN IS ACTIVE LOW: the board pulls it high, and a device on the SPI
+// header, whose pin 7 is the interrupt in Digilent's interface, pulls it low
+// for as long as it wants service.
 //
 // WITH FRUCTUS_HDMI, THE DISPLAY LEAVES ON HDMI AND NOT THE DACS: rtl/video/tmds.sv
 // and its ROM, on ports tmds_p and tmds_n, with a PLL on clk12 making every clock;
@@ -145,7 +150,12 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             input logic clk,
             output logic hsync_n, vsync_n, output logic [2:0] red, green, blue,
 `endif
-            input logic din, input logic irq,
+            input logic din,
+`ifdef FRUCTUS_SPI
+            inout wire irq,             // and the header's third chip select
+`else
+            input logic irq,
+`endif
             output wire flash_sck, flash_cs_n, flash_mosi, input logic flash_miso
 `ifdef FRUCTUS_UART
             , input logic uart_rx, output logic uart_tx, inout wire uart_cts_n
@@ -230,8 +240,12 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     logic irq_q, irq_s;
     logic [2:0] irq_n;
     logic pin_ie;                        // [cpu.io] irq_pin bit 0: below
+    wire irq_in;                         // the pin, low to interrupt
     wire line_irq;                       // the display's: below
     wire uart_rx_irq, uart_tx_irq, usb_irq;
+`ifndef FRUCTUS_SPI
+    assign irq_in = irq;                 // else from its pad, with the SPI port
+`endif
 `ifndef FRUCTUS_UART
     assign uart_rx_irq = 1'b0; assign uart_tx_irq = 1'b0;
 `endif
@@ -250,7 +264,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
         first = 3'd0;
         for (int n = 7; n >= 0; n--) if (lines[n]) first = n[2:0];
     end
-    always_ff @(posedge clk) begin irq_q <= irq; irq_s <= |lines; irq_n <= first; end
+    always_ff @(posedge clk) begin irq_q <= ~irq_in; irq_s <= |lines; irq_n <= first; end
 
     wire [15:0] addr; wire [15:0] wdata; wire [1:0] lanes;
     wire we = |lanes;
@@ -330,7 +344,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                 .retire(), .retire_pc());
 
     // --- the irq pin's enable, [cpu.io] irq_pin: off at reset, as every
-    // interrupt's is, so a board whose pin floats high interrupts only a
+    // interrupt's is, so a board whose pin floats low interrupts only a
     // program that asks.  Written through, so a load reads it back.
     always_ff @(posedge clk)
         if (rst) pin_ie <= 1'b0;
@@ -510,7 +524,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `ifdef FRUCTUS_SPI
     localparam [15:0] S_DATA = `FRUCTUS_IO_SPI_DATA, S_CTRL = `FRUCTUS_IO_SPI_CTRL;
     wire sw = we_w && mask_w[0];
-    wire [7:0] s_byte; wire s_busy, s_on, s_mosi; wire [2:0] s_sel;
+    wire [7:0] s_byte; wire s_busy, s_on, s_mosi; wire [3:0] s_sel;
     wire s_rd = rld && late_m && ra[15:1] == S_DATA[15:1];   // only in the window
     spi sport (.clk, .rst, .wr_data(sw && addr_w[15:1] == S_DATA[15:1]),
                .wr_ctrl(sw && addr_w[15:1] == S_CTRL[15:1]), .wword(wword_w),
@@ -522,6 +536,17 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     assign flash_mosi = spi_on ? sb_mosi : s_mosi;
     assign spi_cs0_n  = ~s_sel[1];
     assign spi_cs1_n  = ~s_sel[2];
+    // THE HEADER'S THIRD SELECT IS THE IRQ PIN'S: board/gen-schematic.py has
+    // it on the header's pins 7 and 10, with a 10k pull-up.  Driven low while
+    // selected, then high for the one cycle after, `s_rel', and let go.  Not
+    // held high, as a device's interrupt on pin 7 must be able to pull it low;
+    // not just let go, as the pull-up takes half a microsecond to raise it,
+    // and the device would hear the start of the next one's command.  A
+    // program that selects it leaves the pin's interrupt off.
+    logic s_rel = 1'b0;
+    always_ff @(posedge clk) s_rel <= s_sel[3];
+    SB_IO #(.PIN_TYPE(6'b1010_01)) irq_pad (.PACKAGE_PIN(irq), .OUTPUT_ENABLE(s_sel[3] | s_rel),
+                                            .D_OUT_0(~s_sel[3]), .D_IN_0(irq_in));
 `endif
 
 `ifdef FRUCTUS_AUDIO

@@ -865,10 +865,12 @@ byte at a time; the HDMI build 5210 against 5166 (2026-12-14).
 **The SPI port** is another option, `FRUCTUS_SPI` and `rtl/spi.sv`: a byte at
 a time on the flash's own pins, which `rtl/spiboot.sv` has only while it
 boots, so a running program can read and program the flash beyond its 64 KB
-image, with two more chip selects, ports `spi_cs0_n` and `spi_cs1_n`, for a
-header. Mode 0 at the system's clock, eight cycles a byte. A byte stored at
+image, with three more chip selects for a header: ports `spi_cs0_n` and
+`spi_cs1_n`, and the `irq` pin, which is driven only while it is selected and for
+a cycle after. That pin interrupts while it is low, as a header device's
+interrupt does, when the third select is not in use. Mode 0 at the system's clock, eight cycles a byte. A byte stored at
 0x0438 is sent and the byte received kept; a load, through the late bit's
-window, reads it with bit 15 `busy`. The control word at 0x043a has the three
+window, reads it with bit 15 `busy`. The control word at 0x043a has the four
 selects and `stream`, with which a load that finds the port idle sends the
 next byte, so a block is read at a load a byte; writing it ends any byte under
 way. `crt/include/fructus/spi.h` has `fructus_flash_read()`, the JEDEC ID,

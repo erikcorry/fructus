@@ -37,7 +37,8 @@ extern "C" {
 #define FRUCTUS_IO_LATE  8    /* the mode's late bit */
 
 /* THE IRQ PIN'S ENABLE, [cpu.io] irq_pin: bit 0 lets the board's irq pin
-   interrupt, at its own vector, [cpu.irq] pin.  Off at reset, as every
+   interrupt, at its own vector, [cpu.irq] pin, for as long as it is low: the
+   SPI header's pin 7, pulled high on the board.  Off at reset, as every
    interrupt's enable is; a plain load reads back what was written.  */
 extern volatile uint16_t __irq_pin_enable;
 #define FRUCTUS_IRQ_PIN_ON 1

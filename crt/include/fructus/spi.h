@@ -13,7 +13,7 @@
    fructus_spi_read.
 
    THE FLASH IS ON ITS OWN PINS, which rtl/spiboot.sv has only while it boots;
-   the header's two devices share its clock and data lines, each with a chip
+   the header's three devices share its clock and data lines, each with a chip
    select of its own.  A write to __spi_ctrl ends any byte under way.
 
    The functions keep the mode's late bit set only while they load the data
@@ -39,6 +39,8 @@ extern volatile uint16_t __spi_ctrl;
 #define FRUCTUS_SPI_FLASH   0x01      /* the flash's */
 #define FRUCTUS_SPI_CS0     0x02      /* the header's, pin 38 */
 #define FRUCTUS_SPI_CS1     0x04      /* the header's, pin 11 */
+#define FRUCTUS_SPI_CS2     0x10      /* the header's, pin 9, the irq pin: keep
+                                         __irq_pin_enable 0 */
 #define FRUCTUS_SPI_STREAM  0x08      /* a load that finds the port idle sends 0xff */
 
 /* Select the devices in `sel', FRUCTUS_SPI_FLASH and so on, or 0 for none.

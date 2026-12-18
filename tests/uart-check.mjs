@@ -215,7 +215,7 @@ writeFileSync('build/uart-tb.sv', `module tb;
     wire hsync_n, vsync_n, host_rx; wire [2:0] red, green, blue;
     wire cts_n; pullup (cts_n);         // the board's 10k
     logic cts_reset, cts_held, cts_go;
-    top #(.BOOT(0)) dut (.clk, .din, .irq(1'b0), .hsync_n, .vsync_n, .red, .green, .blue,
+    top #(.BOOT(0)) dut (.clk, .din, .irq(1'b1), .hsync_n, .vsync_n, .red, .green, .blue,
                          .flash_sck(), .flash_cs_n(), .flash_mosi(), .flash_miso(1'b0),
                          .uart_rx(host_tx), .uart_tx(host_rx), .uart_cts_n(cts_n));
     integer cyc, k, div0 = -1;

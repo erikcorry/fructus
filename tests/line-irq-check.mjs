@@ -151,7 +151,7 @@ if (!have('iverilog') || !existsSync(CELLS)) {
   writeFileSync('build/lirq-tb.sv', `module tb;
     logic clk = 0, din = 1;
     wire hsync_n, vsync_n; wire [2:0] red, green, blue;
-    top #(.BOOT(0)) dut (.clk, .din, .irq(1'b0), .hsync_n, .vsync_n, .red, .green, .blue,
+    top #(.BOOT(0)) dut (.clk, .din, .irq(1'b1), .hsync_n, .vsync_n, .red, .green, .blue,
                          .flash_sck(), .flash_cs_n(), .flash_mosi(), .flash_miso(1'b0));
     integer cyc, k;
     initial begin

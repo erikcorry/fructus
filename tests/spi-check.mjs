@@ -21,6 +21,10 @@
 //     how tools/spi.js's BUSY_FROM and BUSY_TO are held to the hardware;
 //   - the erased sector is the same in both flashes afterwards, byte for
 //     byte, and nothing else in the RTL's changed;
+//   - the header's third select, on the irq pin: low once, for the program's
+//     one read, with a clock for every bit and no other select low; driven
+//     high for a cycle after it, and at no other time driven; and the pin
+//     pulled low from outside reaches the interrupt's flop, inverted;
 //   - the flash's chip select was never low while spiboot had the pins: this
 //     system is preloaded, so tests/boot-check.mjs --spi boots one with the
 //     port built in, which this runs too.
@@ -101,7 +105,9 @@ writeFileSync('build/spi-tb.sv', `module tb;
     wire hsync_n, vsync_n; wire [2:0] red, green, blue;
     wire flash_sck, flash_cs_n, flash_mosi, spi_cs0_n, spi_cs1_n;
     logic flash_miso = 1;
-    top #(.BOOT(0)) dut (.clk, .din, .irq(1'b0), .hsync_n, .vsync_n, .red, .green, .blue,
+    logic yank = 0;                     // a device's interrupt
+    wire irq; pullup (irq); assign irq = yank ? 1'b0 : 1'bz;
+    top #(.BOOT(0)) dut (.clk, .din, .irq, .hsync_n, .vsync_n, .red, .green, .blue,
                          .flash_sck, .flash_cs_n, .flash_mosi, .flash_miso,
                          .spi_cs0_n, .spi_cs1_n);
 
@@ -162,7 +168,21 @@ writeFileSync('build/spi-tb.sv', `module tb;
     integer clash = 0;
     always @(negedge clk) if (!flash_cs_n && (!spi_cs0_n || !spi_cs1_n)) clash = clash + 1;
 
-    integer cyc, k, changed;
+    // THE THIRD SELECT, by the strength on its pin: St0 and St1 are driven,
+    // Pu1 is the board's pull-up.
+    integer low = 0, high = 0, odd = 0, falls = 0, cs2_bits = 0, cs2_clash = 0;
+    reg [23:0] str; reg was_low = 0;
+    always @(negedge clk) if (!din) begin
+        $sformat(str, "%v", irq);
+        if (str == "St0") begin low = low + 1; if (!was_low) falls = falls + 1; end
+        else if (str == "St1") begin high = high + 1; if (!was_low) odd = odd + 1; end
+        else if (str != "Pu1" || was_low) odd = odd + 1;
+        was_low = str == "St0";
+        if (str == "St0" && (!flash_cs_n || !spi_cs0_n || !spi_cs1_n)) cs2_clash = cs2_clash + 1;
+    end
+    always @(posedge flash_sck) if (irq === 1'b0) cs2_bits = cs2_bits + 1;
+
+    integer cyc, k, changed; reg rest, taken;
     always #10 clk = ~clk;
     initial begin
         for (k = 0; k < ${FLASH_SIZE}; k = k + 1) flash[k] = 8'(k * 7 + (k >> 8));
@@ -174,6 +194,12 @@ writeFileSync('build/spi-tb.sv', `module tb;
             @(posedge clk);
         repeat (2) @(posedge clk);
         $display("END %0d %0d %0d %0d %0d", dut.halted, dut.trapped, cyc, cmds, clash);
+        $display("CS2 %0d %0d %0d %0d %0d %0d", falls, low, high, odd, cs2_bits, cs2_clash);
+        rest = dut.irq_q; din = 1; yank = 1;
+        repeat (2) @(posedge clk);
+        #1 taken = dut.irq_q; yank = 0;
+        repeat (2) @(posedge clk);
+        #1 $display("IRQ %b %b %b", rest, taken, dut.irq_q);
         for (k = 0; k < ${NOUT}; k = k + 1) $display("R %0d %h", k, dut.ram_lo.mem[${OUT >> 1} + k]);
         for (k = 0; k < 4096; k = k + 1) $display("F %h", flash[${SECTOR} + k]);
         changed = 0;
@@ -198,6 +224,12 @@ const changed = Number(/CHANGED (\d+)/.exec(out)?.[1] ?? -1);
 check('the hardware: the program halted', end && end[1] === '1' && end[2] === '0', end?.[0] ?? 'no END');
 check('the hardware: the program\'s own checks', rtlOut[0] === 0, `check ${rtlOut[0]} failed`);
 check('the hardware: no header select with the flash\'s', end && end[5] === '0', end?.[5]);
+const cs2 = (/^CS2 (.*)$/m.exec(out)?.[1] ?? '').split(' ').map(Number);
+check('the third select: low once, then driven high a cycle, and else let go',
+      cs2[0] === 1 && cs2[1] > 64 && cs2[2] === 1 && cs2[3] === 0, cs2.join(' '));
+check('the third select: a clock for each of 8 bytes\' bits', cs2[4] >= 64, cs2.join(' '));
+check('the third select: no other low with it', cs2[5] === 0, cs2.join(' '));
+check('the irq pin: low interrupts, high does not', /^IRQ 0 1 0$/m.test(out), /^IRQ.*$/m.exec(out)?.[0]);
 for (let k = 1; k <= 10; k++)
   check(`a load ${k - 1} instructions after a store: busy alike`,
         (rtlOut[k] & 0x8000) === (simOut[k] & 0x8000),
