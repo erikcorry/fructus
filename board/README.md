@@ -1,6 +1,6 @@
 # The board
 
-`gen-schematic.py` writes `fructus.kicad_sch` and `fructus-jlc-bom.csv`, the BOM
+`gen-schematic.py` writes `fructus.kicad_sch` and `jlc/fructus-jlc-bom.csv`, the BOM
 for JLC's assembly: fitted parts only, matched by LCSC number.  `BOM.md` is the
 same list to read, with links to each part at LCSC and JLC, and the parts not
 fitted.
@@ -26,10 +26,11 @@ tombstoning, takes out the router's dead stubs and vias, splits tracks where
 another ends on their middle (KiCad calls those dangling), and stitches the
 back's ground fill to layer 2's plane with vias.
 
-`gen-jlc.py` then writes JLC's order files into `build/jlc/`:
-`fructus-gerbers.zip` (gerbers and drill files) and `fructus-cpl.csv` (the
-placements of the BOM's parts).  With `fructus-jlc-bom.csv` those are the
-three files an assembled order takes.
+`gen-jlc.py` then writes JLC's order files into `jlc/`: `fructus-gerbers.zip`
+(gerbers and drill files) and `fructus-cpl.csv` (the placements of the BOM's
+parts).  With `fructus-jlc-bom.csv` those are the three files an assembled
+order takes.  They are committed, so ordering the board needs none of the
+tools below: upload the zip, and the two CSV files for assembly.
 
 The scripts need (`just install-board-deps` installs the first two):
 

@@ -1,7 +1,7 @@
 # Fructus Model A: bill of materials
 
 Written by `gen-schematic.py`, from the schematic it writes: edit the
-script, not this file.  JLC assembles from `fructus-jlc-bom.csv`, the same
+script, not this file.  JLC assembles from `jlc/fructus-jlc-bom.csv`, the same
 parts.  LCSC is the parts' shop; JLC's page says whether a part is a basic
 one (no loading fee) or extended.
 

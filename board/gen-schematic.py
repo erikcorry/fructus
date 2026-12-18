@@ -666,7 +666,7 @@ for r, v, fp, lcsc, dnp, *_ in parts:
         if v not in g[1]:
             g[1].append(v)
 rows = sorted(groups.items(), key=lambda kv: natural(min(kv[1][0], key=natural)))
-with open(f'{HERE}/fructus-jlc-bom.csv', 'w', encoding='utf-8', newline='') as f:
+with open(f'{HERE}/jlc/fructus-jlc-bom.csv', 'w', encoding='utf-8', newline='') as f:
     w = csv.writer(f)
     w.writerow(['Comment', 'Designator', 'Footprint', 'JLCPCB Part #'])
     for (fp, lcsc), (refs, values) in rows:
@@ -711,7 +711,7 @@ with open(f'{HERE}/BOM.md', 'w', encoding='utf-8') as f:
         '# Fructus Model A: bill of materials',
         '',
         'Written by `gen-schematic.py`, from the schematic it writes: edit the',
-        'script, not this file.  JLC assembles from `fructus-jlc-bom.csv`, the same',
+        'script, not this file.  JLC assembles from `jlc/fructus-jlc-bom.csv`, the same',
         'parts.  LCSC is the parts\' shop; JLC\'s page says whether a part is a basic',
         'one (no loading fee) or extended.',
         '',
