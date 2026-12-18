@@ -32,6 +32,18 @@ parts).  With `fructus-jlc-bom.csv` those are the three files an assembled
 order takes.  They are committed, so ordering the board needs none of the
 tools below: upload the zip, and the two CSV files for assembly.
 
+JLC fits its own model of each part, by LCSC number, and its models don't all
+agree with KiCad's footprints about where a part's origin is or which way is
+0 degrees.  KiCad's own CPL put 18 of the first order's parts on wrong:
+turned a quarter or a half turn, or off their pads by up to 2 mm.  Its 2D and
+3D previews after the upload show that, and the fixes are in `gen-jlc.py`:
+`TURN` turns a part by its LCSC number and `MIDDLE` places it at the middle of
+its pads.  The purple dot there is pin 1 of JLC's footprint, the one to go by;
+the white dot, where there is one, is only the model's.  A part with a
+shape (a regulator's tab, a socket's mouth, a connector's leads) has to be
+checked by the shape too: a half turn of an AMS1117 keeps its pin 1 in place.
+A part not yet in those tables needs the same look after the upload.
+
 The scripts need (`just install-board-deps` installs the first two):
 
 | what | for | from |
