@@ -18,15 +18,17 @@
 // sound on with either board.
 //
 // THE LINE, from the sync's start: 8 clocks of preamble (CTL 1010), 2 of guard,
-// two packets of 32, 2 of guard.  Then control codes until the 10 clocks
+// three packets of 32, 2 of guard.  Then control codes until the 10 clocks
 // before a visible line, 8 of preamble (CTL 1000) and 2 of guard: `lead',
 // from rtl/video/video.sv, delayed like the syncs.  640x480's sync and back
-// porch are 144 clocks; this takes 76 + 10 of them, every line.  hsync and
+// porch are 144 clocks; this takes 108 + 10 of them, every line.  hsync and
 // vsync go on in lane 0's TERC4 bits 0 and 1 through an island.
 //
-// THE PACKETS.  The second is an audio sample packet with the samples that
-// arrived since the last, one or two (48 kHz is 1.52 a line), or a null
-// packet if none.  The first, by the line: an AVI InfoFrame, an audio
+// THE PACKETS.  The second and third are audio sample packets of one sample
+// each, or null packets (48 kHz is 1.52 a line).  The second sends the sample
+// waiting here, the third the one waiting in rtl/decimate.sv, whose output
+// holds for 432 clocks: so one register here is all the buffer there is.
+// The first, by the line: an AVI InfoFrame, an audio
 // InfoFrame, audio clock regeneration (N 6144, CTS 25200, exact at 25.2 MHz),
 // then nulls, every 32 lines.  The constant packets are bytes here; every
 // packet's BCH parity is made as it goes, two bits a clock for the four
@@ -96,13 +98,13 @@ module island (
 
     // --- where in the line -------------------------------------------------------
     // i from 22 at the sync's start: preamble 22 - 29, guard 30 and 31,
-    // packets 32 - 63 and 64 - 95 (the clock in a packet is i[4:0]), guard 96
-    // and 97; it stops at 127.
+    // packets 32 - 63, 64 - 95 and 96 - 127 (the clock in a packet is i[4:0],
+    // the sample packets i[6]), guard 128 and 129; it stops at 255.
     logic on = 1'b0, hs_q = 1'b0, vs_q = 1'b0;
-    logic [6:0] i = 7'd127;
+    logic [7:0] i = 8'd255;
     logic [4:0] ln = 5'd0;
     logic [3:0] lc = 4'd0;           // clocks into lead
-    wire [6:0] i_next = hs && !hs_q ? 7'd22 : i != 7'd127 ? i + 7'd1 : i;
+    wire [7:0] i_next = hs && !hs_q ? 8'd22 : i != 8'd255 ? i + 8'd1 : i;
     always_ff @(posedge clk) begin
         hs_q <= hs; vs_q <= vs;
         if (vs && !vs_q) on <= on_req;
@@ -110,42 +112,45 @@ module island (
         i <= i_next;
         lc <= lead ? lc + 4'd1 : 4'd0;
     end
-    wire pre = i >= 7'd22 && i < 7'd30;
-    wire guard = i == 7'd30 || i == 7'd31 || i == 7'd96 || i == 7'd97;
-    wire in_pkt = i >= 7'd32 && i < 7'd96;
+    wire pre = i >= 8'd22 && i < 8'd30;
+    wire guard = i == 8'd30 || i == 8'd31 || i == 8'd128 || i == 8'd129;
+    wire in_pkt = !i[7] && i[6:5] != 2'b00;
     wire slot_b = i[6];
     wire [4:0] t = i[4:0];
     wire lead_p = lead && lc < 4'd8, lead_g = lead && !lead_p;
 
     // --- the samples -------------------------------------------------------------
-    // Taken only outside an island, so none changes under one.  `fc' is the
+    // Taken only outside an island, so none changes under one, but at i 95,
+    // between the sample packets, when the second packet's is sent and the
+    // third's loads from the decimator if it has one.  `fc' is the
     // IEC 60958 frame of the next sample, 0 - 191, counted as samples
     // arrive: frame 0 sets B, and the channel status is 0 but for 48 kHz
     // (bits 24 - 27 0010: bit 25).  The channel number is 0, "do not take
     // into account", which spares a channel a status of its own.
-    wire busy = i < 7'd98;
-    assign smp_ack = smp_ready && !busy;
-    // A sample's register turns two bits a clock while it is sent, t 4 - 11
+    wire busy = i < 8'd130;
+    logic n = 1'b0;                  // s0 holds a sample to send
+    wire push = smp_ready && !busy && !n;
+    wire reload = smp_ready && i == 8'd95;
+    wire load = push || reload;
+    assign smp_ack = load;
+    // The sample's register turns two bits a clock while it is sent, t 4 - 11
     // and again 16 - 23, so its bits are always s[1:0] and it is whole again
-    // after; its parity is taken once, as it arrives.
+    // after; its parity is taken once, as it arrives.  Off, samples still
+    // come and go, unsent.
     wire win = (t >= 5'd4 && t < 5'd12) || (t >= 5'd16 && t < 5'd24);
     wire turn = in_pkt && slot_b && win;
-    logic [15:0] s0 = 16'd0, s1 = 16'd0;
-    logic q0 = 1'b0, q1 = 1'b0;      // parity of the sample and its C
-    logic c0b = 1'b0, c1b = 1'b0;    // its C, the same left and right
-    logic b0 = 1'b0, b1 = 1'b0;      // its B
-    logic [1:0] n = 2'd0;
+    logic [15:0] s0 = 16'd0;
+    logic q0 = 1'b0;                 // parity of the sample and its C
+    logic c0b = 1'b0;                // its C, the same left and right
+    logic b0 = 1'b0;                 // its B
     logic [7:0] fc = 8'd0;
-    wire push = smp_ack && on && n != 2'd2;
     wire cs = fc == 8'd25;
     always_ff @(posedge clk) begin
-        if (push && n == 2'd0) begin s0 <= smp; q0 <= ^smp ^ cs; c0b <= cs; b0 <= fc == 8'd0; end
+        if (load) begin s0 <= smp; q0 <= ^smp ^ cs; c0b <= cs; b0 <= fc == 8'd0; end
         else if (turn) s0 <= {s0[1:0], s0[15:2]};
-        if (push && n == 2'd1) begin s1 <= smp; q1 <= ^smp ^ cs; c1b <= cs; b1 <= fc == 8'd0; end
-        else if (turn) s1 <= {s1[1:0], s1[15:2]};
-        if (i == 7'd97) n <= 2'd0;
-        else if (push) n <= n + 2'd1;
-        if (push) fc <= fc == 8'd191 ? 8'd0 : fc + 8'd1;
+        if (i == 8'd129 || i == 8'd95 && !smp_ready) n <= 1'b0;
+        else if (load) n <= 1'b1;
+        if (load) fc <= fc == 8'd191 ? 8'd0 : fc + 8'd1;
     end
 
     // A sample subpacket's two bits at clock t: the sample in the top 16 of
@@ -160,6 +165,7 @@ module island (
     // --- this clock's bits ---------------------------------------------------------
     // The constant packets as one table by {type, clock}: {header bit,
     // subpacket 0's two bits, subpackets 1 - 3's two}.  Type 3 is null.
+    // Sample packets have only subpacket 0, so 1 - 3 are always these.
     function automatic logic [4:0] konst(input logic [1:0] ty, input logic [4:0] tt);
         logic [23:0] h; logic [55:0] a, x; logic [7:0] ex;
         h = ty == 2'd0 ? H_AVI : ty == 2'd1 ? H_AIF : ty == 2'd2 ? H_ACR : 24'd0;
@@ -169,37 +175,35 @@ module island (
         konst = {tt < 5'd24 && h[tt], a[2 * tt + 1], a[2 * tt],
                  tt < 5'd28 ? x[2 * tt + 1] : ex[2 * (tt - 28) + 1], tt < 5'd28 ? x[2 * tt] : ex[2 * (tt - 28)]};
     endfunction
-    // In a block RAM, {slot, type, clock}, the second slot's half zeros: its
+    // In a block RAM, {not the first packet, type, clock}, the half zeros: its
     // read is registered, so it is addressed with the next clock's place.
     // The line doesn't change between the sync's start and a packet.
     (* rom_style = "block" *) logic [4:0] ktab [0:255];
     initial for (int k = 0; k < 256; k++) ktab[k] = k >= 128 ? 5'd0 : konst(2'(k >> 5), 5'(k));
     wire [1:0] ty = ln == 5'd0 ? 2'd0 : ln == 5'd1 ? 2'd1 : ln == 5'd2 ? 2'd2 : 2'd3;
     logic [4:0] kb;
-    always_ff @(posedge clk) kb <= ktab[{i_next[6], ty, i_next[4:0]}];
+    always_ff @(posedge clk) kb <= ktab[{i_next[6:5] != 2'b01, ty, i_next[4:0]}];
 `ifndef SYNTHESIS
     initial kb = 5'd0;
 `endif
-    wire has0 = slot_b && n != 2'd0, has1 = slot_b && n == 2'd2;
+    wire has0 = slot_b && n;
     wire data = t < 5'd28;
-    wire [23:0] h_smp = {2'b00, has1 && b1, has0 && b0, 4'd0, 6'd0, has1, has0, 6'd0, has0, 1'b0};
-    wire hdata = kb[4] || slot_b && h_smp[t];
-    wire [1:0] sm0 = sbits(s0[1:0], q0, c0b, win, t), sm1 = sbits(s1[1:0], q1, c1b, win, t);
+    wire [23:0] h_smp = {3'b000, has0 && b0, 4'd0, 7'd0, has0, 6'd0, has0, 1'b0};
+    wire hdata = kb[4] || h_smp[t];
+    wire [1:0] sm0 = sbits(s0[1:0], q0, c0b, win, t);
     wire [1:0] c0d = kb[3:2] | (has0 ? sm0 : 2'b00);
-    wire [1:0] c1d = kb[1:0] | (has1 ? sm1 : 2'b00);
     wire [1:0] c2 = kb[1:0];
 
-    logic [7:0] e0 = 8'd0, e1 = 8'd0, eh = 8'd0;
+    logic [7:0] e0 = 8'd0, eh = 8'd0;
     wire hbit = t < 5'd24 ? hdata : eh[0];
-    wire [1:0] c0 = data ? c0d : e0[1:0], c1 = data ? c1d : e1[1:0];
-    wire [3:0] lo = {c2[0], c2[0], c1[0], c0[0]}, hi = {c2[1], c2[1], c1[1], c0[1]};
+    wire [1:0] c0 = data ? c0d : e0[1:0];
+    wire [3:0] lo = {c2[0], c2[0], c2[0], c0[0]}, hi = {c2[1], c2[1], c2[1], c0[1]};
     // Each register shifts its parity out after the data, and is 0 again by
     // the packet's end.
     always_ff @(posedge clk)
         if (in_pkt) begin
             eh <= t < 5'd24 ? bch(eh, hdata) : eh >> 1;
             e0 <= data ? bch(bch(e0, c0d[0]), c0d[1]) : e0 >> 2;
-            e1 <= data ? bch(bch(e1, c1d[0]), c1d[1]) : e1 >> 2;
         end
 
     // --- the word: what HDMI wants, XOR what the ROM sends -------------------------

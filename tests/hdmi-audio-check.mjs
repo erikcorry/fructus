@@ -19,7 +19,7 @@
 // - THE FILTER's every output is exactly this file's own 45-tap FIR of the
 //   engine's samples, saturated, from rtl/audio-fir.hex.
 // - EACH LINE, as a sink parses it: a data island preamble (CTL 1010) of 8,
-//   a leading guard band of 2, two packets of 32 TERC4 symbols, a trailing
+//   a leading guard band of 2, three packets of 32 TERC4 symbols, a trailing
 //   guard of 2; and before each visible line only, a video preamble (CTL 1000)
 //   of 8 and a video guard band of 2, then pixels that are the ROM's own.
 //   Lane 0 carries the syncs all through, as the ROM's control codes would.
@@ -27,7 +27,7 @@
 //   bit 3 is 0 on its first clock only.
 // - THE FIRST PACKET goes AVI, audio InfoFrame, clock regeneration, then
 //   nulls, every 32 lines; InfoFrames sum to 0; N 6144 and CTS 25200.
-// - THE SECOND carries one or two samples, the filter's outputs in order, none
+// - THE SECOND AND THIRD carry one sample each, the filter's outputs in order, none
 //   lost or repeated, 800 in a frame; parity even, B every 192 frames, and the
 //   channel status over a block 48 kHz, its channel number 0.
 //
@@ -245,7 +245,7 @@ while (c < endAt) {
     packets.push({ at: c, line: Math.floor((c - onAt) / HTOT), slot: n, hb: bytesOf(hdr.slice(0, 24)), sb: sub.map((s) => bytesOf(s.slice(0, 56))), sbits: sub });
     c += 32; n++;
   }
-  if (n !== 2) many('npkt', `island at ${c}: ${n} packets`);
+  if (n !== 3) many('npkt', `island at ${c}: ${n} packets`);
   guard(c, 'trailing'); c += 2;
   islands++;
   // Control until the next preamble: a video one before a visible line.
@@ -296,8 +296,8 @@ for (const p of packets.filter((q) => q.slot === 0)) {
   } else many('type', `first packet of type ${type.toString(16)}`);
   // By the line, every 32: AVI, then the audio InfoFrame, then ACR.
   const at = packets.indexOf(p);
-  if (at >= 32 * 2) {
-    const before = packets[at - 64];
+  if (at >= 32 * 3) {
+    const before = packets[at - 96];
     if (before.hb[0] !== type) many('cycle', `first packet of type ${type} where 32 lines before was ${before.hb[0]}`);
   }
 }
@@ -309,11 +309,11 @@ else fail(`first packets by type: ${JSON.stringify(kinds)}`);
 const sent = [];
 const cs = { L: [], R: [] };
 let bAt = [];
-for (const p of packets.filter((q) => q.slot === 1)) {
+for (const p of packets.filter((q) => q.slot >= 1)) {
   if (p.hb[0] === 0) continue;
-  if (p.hb[0] !== 2) { many('stype', `second packet of type ${p.hb[0]}`); continue; }
+  if (p.hb[0] !== 2) { many('stype', `sample packet of type ${p.hb[0]}`); continue; }
   const present = p.hb[1] & 15;
-  if (present !== 1 && present !== 3) many('pres', `sample packet present bits ${present}`);
+  if (present !== 1) many('pres', `sample packet present bits ${present}`);
   if (p.hb[1] & 0x10) many('layout', 'sample packet layout 1');
   for (let k = 0; k < 4; k++) {
     if (!(present >> k & 1)) { if (p.sb[k].some(Boolean)) many('empty', 'an absent sample not 0'); continue; }
@@ -338,7 +338,7 @@ for (const p of packets.filter((q) => q.slot === 1)) {
   if (bad) fail(`${bad} samples sent differ from the filter's, in order`);
   // Over one whole frame, from vsync to vsync, the frame's 800.
   const fA = vsStarts.find((x) => x > onAt + 2000), fB = vsStarts.find((x) => x > fA);
-  const inFrame = packets.filter((p) => p.slot === 1 && p.hb[0] === 2 && p.at >= fA && p.at < fB)
+  const inFrame = packets.filter((p) => p.slot >= 1 && p.hb[0] === 2 && p.at >= fA && p.at < fB)
     .reduce((a, p) => a + ((p.hb[1] & 1) + (p.hb[1] >> 1 & 1)), 0);
   if (fB && inFrame !== 800) fail(`${inFrame} samples in a frame, wanted 800`);
   const gaps = bAt.slice(1).map((x, k) => x - bAt[k]);
