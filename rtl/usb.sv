@@ -53,7 +53,11 @@
 // same data again with the same toggle, and nothing is lost.  `busy' stays
 // set until the ACK has gone.
 //
-// TIME.  A frame counter counts 1500 bits, 1 ms; at each it sets `frame',
+// TIME.  `frame_tick', a cycle about every millisecond, from outside: in
+// tools/fpga-system.sv every 32 of the display's lines, 1.016 ms at 800
+// clocks a line, as low speed needs no exact frame - only a keep-alive more
+// often than 3 ms.  A system without a display would count the clock for
+// it.  At each it sets `frame',
 // and with `keepalive' on sends a bare EOP - the low-speed keep-alive,
 // without which a device suspends after 3 ms - as soon as the bus is idle and
 // no answer is awaited.  A GO meanwhile waits for it.  A connector's reset
@@ -67,9 +71,9 @@
 // bit count, the count of 1s and the line's last level.
 // =============================================================================
 
-module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61,
-             parameter logic [10:0] FRAME = 11'd1500) (
+module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61) (
     input  logic        clk,
+    input  logic        frame_tick,   // about every millisecond: above
     input  logic        rst,
     input  logic        wr_data,      // bits 7:0 a byte to send, bit 8: the last
     input  logic        wr_status,    // 1s clear eop, timeout, frame and error
@@ -147,13 +151,13 @@ module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61,
     logic [15:0] crc;
     logic [1:0]  gap = 2'd0;
     logic [4:0]  tmo = 5'd0;
-    logic [10:0] fc = 11'd0;
 
     wire rbit = dp == lvl;
     assign sh_next = {rbit, sh[7:1]};
     wire more = tx_r != tx_w;
     wire quiet = !txing && rs == R_IDLE && gap == 2'd0 && !ka_pend;
-    wire ka_go  = ka_pend && !txing && rs == R_IDLE && !ack_pend && tmo == 5'd0;
+    // On a bit's tick, as frame_tick comes at any clock: two whole bits of SE0.
+    wire ka_go  = ka_pend && tick && !txing && rs == R_IDLE && !ack_pend && tmo == 5'd0;
     wire ack_go = ack_pend && quiet;
     wire tx_go  = go && quiet && !ack_pend && tmo == 5'd0 && !force_se0[port];
 
@@ -162,7 +166,7 @@ module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61,
         if (rst) begin
             ts <= T_IDLE; rs <= R_IDLE; go <= 1'b0; ack_want <= 1'b0; ack_pend <= 1'b0;
             eop <= 1'b0; timeout <= 1'b0; frame <= 1'b0; error <= 1'b0; ka_pend <= 1'b0;
-            gap <= 2'd0; tmo <= 5'd0; fc <= 11'd0; lvl <= 1'b0; acking <= 1'b0;
+            gap <= 2'd0; tmo <= 5'd0; lvl <= 1'b0; acking <= 1'b0;
             tx_w <= 4'd0; tx_r <= 4'd0; rx_w <= 4'd0; rx_r <= 4'd0;
             ie_eop <= 1'b0; ie_tmo <= 1'b0; ie_frame <= 1'b0; ka_en <= 1'b0;
             force_se0 <= 2'b00; port <= 1'b0;
@@ -186,9 +190,8 @@ module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61,
             end
 
             // The frame.
+            if (frame_tick) begin frame <= 1'b1; ka_pend <= ka_en; end
             if (tick) begin
-                fc <= fc == FRAME - 11'd1 ? 11'd0 : fc + 11'd1;
-                if (fc == FRAME - 11'd1) begin frame <= 1'b1; ka_pend <= ka_en; end
                 if (gap != 2'd0) gap <= gap - 2'd1;
                 if (tmo != 5'd0) begin
                     tmo <= tmo == 5'd20 ? 5'd0 : tmo + 5'd1;

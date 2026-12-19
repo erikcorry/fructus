@@ -461,7 +461,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     assign vdata       = on_a_q ? fba_word : fbb_word;
     assign fb_cpu_word = to_a_2 ? fba_word : fbb_word;
 
-    wire [9:0] line; wire vblank, line_start;
+    wire [9:0] line; wire vblank, line_start, line_end;
 
     // --- the line interrupt ---------------------------------------------------------
     // `line_ip` is set as each line whose number is a multiple of 8 begins
@@ -510,7 +510,10 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     wire [7:0] b_byte; wire [15:0] b_status;
     wire [1:0] b_dp_in, b_dm_in, b_dp_out, b_dm_out, b_oe;
     wire b_rd = rld && late_m && ra[15:1] == B_DATA[15:1];   // only in the window
-    usb port (.clk, .rst, .wr_data(bw && addr_w[15:1] == B_DATA[15:1]),
+    // Its frame, every 32 of the display's lines: 1.016 ms.
+    logic [4:0] b_lines = 5'd0;
+    always_ff @(posedge clk) if (line_end) b_lines <= b_lines + 5'd1;
+    usb port (.clk, .rst, .frame_tick(line_end && b_lines == 5'd31), .wr_data(bw && addr_w[15:1] == B_DATA[15:1]),
               .wr_status(bw && addr_w[15:1] == B_STAT[15:1]),
               .wr_ctrl(bw && addr_w[15:1] == B_CTRL[15:1]),
               .wword({wword_w[15:9], wword_w[8] & mask_w[2], wword_w[7:0]}),
@@ -669,5 +672,5 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `else
                .red, .green, .blue,
 `endif
-               .hsync_n, .vsync_n, .line, .line_start, .vblank);
+               .hsync_n, .vsync_n, .line, .line_start, .line_end, .vblank);
 endmodule

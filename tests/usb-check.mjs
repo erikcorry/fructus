@@ -202,7 +202,10 @@ module tb;
     wire dm0 = h_oe[0] ? h_dm[0] : d0_oe ? d0_dm : 1'b1;
     wire dp1 = h_oe[1] ? h_dp[1] : d1_oe ? d1_dp : 1'b0;
     wire dm1 = h_oe[1] ? h_dm[1] : d1_oe ? d1_dm : 1'b1;
-    usb u (.clk, .rst, .wr_data, .wr_status, .wr_ctrl, .wword, .rd_data,
+    // The frame, as tools/fpga-system.sv's: 32 lines of 800 clocks.
+    integer fcount = 0;
+    always @(posedge clk) fcount <= fcount == 32 * 800 - 1 ? 0 : fcount + 1;
+    usb u (.clk, .frame_tick(fcount == 32 * 800 - 1), .rst, .wr_data, .wr_status, .wr_ctrl, .wword, .rd_data,
            .rx_byte, .status, .irq, .dp_in({dp1, dp0}), .dm_in({dm1, dm0}),
            .dp_out(h_dp), .dm_out(h_dm), .oe(h_oe));
     dev #(.DEVF(DEVF), .ID(0)) d0 (.dp(dp0), .dm(dm0), .h_oe(h_oe[0]), .d_oe(d0_oe), .d_dp(d0_dp), .d_dm(d0_dm));

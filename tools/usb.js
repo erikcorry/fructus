@@ -23,7 +23,7 @@
 // empties them; sixteen stores wrap, as the RTL's 4-bit pointer does.
 // Loads of usb_data, in the window, take the answer's bytes from the PID
 // on.  ACK with GO ACKs an answer with a good CRC16.  `frame' comes every
-// 1500 bits.  The interrupt is eop, timeout and frame, each if enabled.
+// 32 lines of the display's, as tools/fpga-system.sv makes it.  The interrupt is eop, timeout and frame, each if enabled.
 //
 // THE DEVICE, for each transaction:
 //
@@ -52,7 +52,7 @@ import { loadSpec } from './isa.js';
 
 export const HZ = 25.175e6;
 export const BIT = HZ / 1.5e6;                 // cycles a bit at low speed
-export const FRAME = 1500 * BIT;               // 1 ms
+export const FRAME = 32 * 800;                 // 32 display lines, 1.016 ms at 25.2 MHz
 const SUSPEND = 3 * FRAME;
 
 // A packet's bits on the wire from its SYNC to the end of its EOP's J:

@@ -98,6 +98,7 @@ module video #(
 
     output logic [9:0]  line,        // for the status register: signed, below
     output logic        line_start,  // a cycle as a line of 8n begins, for its interrupt
+    output logic        line_end,    // a cycle as every line ends
     output logic        vblank
 );
 
@@ -139,6 +140,7 @@ module video #(
             sl <= sl_next;
     assign line       = sl;
     assign line_start = h_wrap && sl_next[2:0] == 3'd0;
+    assign line_end   = h_wrap;
 
     // --- the line tables ---------------------------------------------------------
     // tc counts the cycles since the front porch ended.  Each word arrives the
