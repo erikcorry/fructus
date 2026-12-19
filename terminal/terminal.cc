@@ -516,7 +516,9 @@ void print(uint32_t c) {
   if (in(c, ZERO_WIDTH)) return;
   int width = in(c, WIDE) ? 2 : 1;
   uint8_t mark = 0;
-  uint16_t b = width == 2 || c > 0xffff ? FALLBACK : base_of(decompose(c, mark));
+  // A wide character is FALLBACK unless it is an alias, 〈 as ‹; either way
+  // its second cell is blank.
+  uint16_t b = c > 0xffff ? FALLBACK : base_of(decompose(c, mark));
   uint8_t base = b;
   if (b & SECOND_SET) mark = SECOND;
   else if (b & THIRD_SET) mark = THIRD;

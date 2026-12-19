@@ -223,7 +223,10 @@ const THIRD_REPERTOIRE = [
 const ALIASES = {
   'ʼ': '’', 'ʽ': '‘', '―': '—', '‐': '-', '‑': '-', '−': '-', '∙': '·', '⋅': '·', '∼': '~',
   '\u2329': '‹', '\u232a': '›',   // 〈 〉, the technical ones
+  '\u27e8': '‹', '\u27e9': '›',   // ⟨ ⟩, the mathematical ones
+  '\u3008': '‹', '\u3009': '›',   // 〈 〉, CJK's: wide, the second cell blank
   '⋯': '…', 'ʹ': '′',   // Skolt Sámi's palatalisation mark
+  '⎮': '│',              // the integral's middle, between ⌠ and ⌡ in column 4
   'ʻ': '‘',              // Hawaiian's ʻokina
   'ә': 'ə', 'Ә': 'Ə',    // Tatar's and Bashkir's schwa, Azerbaijani's
   '⏺': '●', '⏵': '►', '✔': '✓', '✘': '✗',
@@ -426,6 +429,12 @@ function glyphOf(ch) {
                              '.....#..', '.....#..', '.....#..', '.#...#..', '..###...']);
   // { a column left, off the right edge, as } is off the left.
   case '{': return x11(0x7b).map((r) => (r << 1) & 0xff);
+  // 1's serifs a pixel shorter: its base 2-6, its flag to column 2.
+  case '1': return x11(0x31).map((r, l) => (r & 0x08 ? r & 0x3e : r) & ~(l === 6 ? 0x40 : 0));
+  // . , : ; PUNCT_LEFT columns left, nearer the middle of the 6 columns.
+  case '.': case ',': case ':': case ';': return x11(ch.codePointAt(0)).map((r) => (r << PUNCT_LEFT) & 0xff);
+  // ✓ ✗ a column left, columns 1-6, off the right edge.
+  case '✓': case '✗': return x11(ch.codePointAt(0)).map((r) => (r << 1) & 0xff);
   // ŧ's bars both as long as t's crossbar.
   case 'ŧ': {
     const g = spaced('t', x11(0x74)), bar = g.findIndex((r) => r & 0x80 >> 1);
@@ -467,6 +476,7 @@ function glyphOf(ch) {
 
 // A letter with a gap each side, as LETTERS above says.  Column x is bit 7 - x.
 const UNSPACED = 'æÆmMwWkKXĸкК';
+const PUNCT_LEFT = 1;
 const TAILED = 'uцЦ';          // strokes in 1 and 6, as a's once cut; the tail in 7
 const column = (g, x) => g.map((r) => (r >> (7 - x)) & 1).join('');
 const cutMiddle = (g) => g.map((r) => (r & 0xf0) | ((r & 0x07) << 1));
@@ -788,7 +798,8 @@ if (sheet) {
     cells = [];
     for (const l of lines) {
       const row = [];
-      for (const ch of l) {
+      for (let ch of l) {
+        if (ch in ALIASES) ch = ALIASES[ch];
         if (ch === '\u0332') {
           row[row.length - 1][2] = true;
           continue;

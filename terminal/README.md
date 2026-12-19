@@ -143,7 +143,8 @@ colour, all brought down to the display's 8-bit pixels: red 0–5, green
 0–6, blue 0–4.
 
 **Wide characters** (CJK, emoji) take two cells, shown as � and a space, so
-that the host and the terminal agree on the columns. Joiners, variation
+that the host and the terminal agree on the columns; one the font has an
+alias for, CJK's 〈 〉, is that and a space. Joiners, variation
 selectors, tags, and combining marks outside U+0300–U+036F have zero width
 and are dropped.
 
