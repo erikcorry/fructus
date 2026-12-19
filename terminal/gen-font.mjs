@@ -33,6 +33,18 @@
 // middlemost - an arrow's shaft - or failing that the right one (the
 // generator lists those).
 //
+// LETTERS are spaced apart (spaced()): 9x15's are mostly 7 wide, columns
+// 1-7, a pixel from the next.  Where column 4 is the same as a column beside
+// it - H n o, two strokes and what is between - it goes, so the letter is
+// columns 1-6 with a gap each side.  Where it is not - a diagonal or a third
+// stroke - the letter stays, and so do UNSPACED's, whose column 4 is the same
+// by chance.  A letter that is one stroke, I l 1, has it in column 4, under
+// W's and M's middle, 4 blank columns left and 3 right; f has its in 3, so
+// once cut it moves a column right (STEM_RIGHT).  t keeps its in 3.  u's strokes are
+// in 1 and 6 already, a's once cut, and its tail in 7 stays (TAILED).  The
+// round digits 6 8 9 are drawn with O's curves, and 0 is O with a dot; 2 3
+// 5 7 are cut or moved to the same 6 columns.  j's dot is i's.  ¨'s dots come in to columns 2 and 5, Braille's.
+//
 // FIVE ZONES.  The display reads each line's character codes from its line
 // table's pointer, so each zone has an array of 80 codes a text row and its
 // own 256 codes: a code in one zone means nothing in another.
@@ -86,7 +98,8 @@
 // would fill the first two sets' last codes: Catalan's ŀ Ŀ, the long ſ, and
 // Mohawk's ʌ Ʌ.  Then the left eighths, ▔ ▕, dashed box drawing and the half
 // lines; box drawing mixing light and heavy is an alias of the light.  Last
-// the superscript digits ⁴-⁹, which take X_TOP's last code.
+// the superscript digits ⁴-⁹, and the rest of Kuhn's SECS, as many as fit:
+// the generator lists those left out.
 //
 // BRAILLE, U+2800-U+28FF, is the mark BRAILLE, 0x7c, with the dots as the
 // base: bit n is dot n + 1, as Unicode has them.  Its four rows are a pixel
@@ -168,8 +181,6 @@ const SECOND_REPERTOIRE = [
   '∞√≈≡∑∂∫∀∃∈∅∧∨∩∪⌈⌉⌊⌋',               // maths
   'ĸƏəƒ',                             // letters: Greenlandic, Azerbaijani, florin
   '△‴ⁿ⁰₀₁₂₃∏∇∆⇑⇓⇕⊂⊃☐☑☒♪☺ℕℤℝℚℂ↤↥↦↧',
-  // The rest of SECS.
-  '‗₧∁∄∉∋∌∓∘∝∟∡∤∥∦∮≃≅≉≙≟≢≪≫⊄⊅⊆⊇⊈⊉⊊⊋⊕⊗⊤⊥⊦⊧⋂⋃⌀⌐⌕⌠⌡☻☼♀♂♫♭♮♯',
   // Claude Code's: its bullets, the result's corner, the prompt, plan mode's
   // pause, warnings, and the IDE's selection.
   '●⎿❯⏸⚠⧉',
@@ -197,6 +208,9 @@ const THIRD_REPERTOIRE = [
   '╴╵╶╷╸╹╺╻',
   // The superscript digits that Latin-1's ¹ ² ³ and the second set's ⁰ leave.
   '⁴⁵⁶⁷⁸⁹',
+  // The rest of SECS, last: as many as there is room for once the letters
+  // are spaced.
+  '‗₧∁∄∉∋∌∓∘∝∟∡∤∥∦∮≃≅≉≙≟≢≪≫⊄⊅⊆⊇⊈⊉⊊⊋⊕⊗⊤⊥⊦⊧⋂⋃⌀⌐⌕⌠⌡☻☼♀♂♫♭♮♯',
 ].join('');
 
 // Characters drawn as a base that is another's, of either set: the same
@@ -345,7 +359,7 @@ function glyphOf(ch) {
   if (b) return b;
   switch (ch) {
   case 'ď': {   // d a column to the left, and an apostrophe where its stem was
-    const g = x11(0x64).map((r) => (r << 1) & 0xff);
+    const g = spaced('d', x11(0x64)).map((r) => (r << 1) & 0xff);
     g[3] |= 0x01, g[4] |= 0x01, g[5] |= 0x02;
     return g;
   }
@@ -367,20 +381,48 @@ function glyphOf(ch) {
   case '⧉': return drawn(5, ['#####..', '#...#..', '#.#####', '#.#.#.#', '#####.#', '..#...#', '..#####']);
   // Ukrainian's Ґ ґ: 9x15's upturn is a pixel, so Г г at a glance; two.
   case 'Ґ': case 'ґ': {
-    const g = x11(ch.codePointAt(0)), top = g.findIndex((r) => r);
+    const g = spaced(ch, x11(ch.codePointAt(0))), top = g.findIndex((r) => r);
     g[top - 1] = g[top];
     return g;
   }
   // 9x15's Ǯ is squashed for its caron: Ʒ and the caron as Č has it.
   case 'Ǯ': return accented(x11(0x1b7), 0x30c);
   case 'ǯ': return accented(x11(0x292), 0x30c);
-  // Zero with a dot in its middle, to tell it from O.
+  // Eight as two of O's bowls, its waist where 9x15 has it.
+  case '8': return drawn(3, ['..####..', '.#....#.', '.#....#.', '.#....#.', '..####..',
+                             '.#....#.', '.#....#.', '.#....#.', '.#....#.', '..####..']);
+  // Six an O bowl on a stem, its top where 8's waist is, and nine six turned.
+  case '6': return drawn(3, ['..####..', '.#......', '.#......', '.#......', '.#####..',
+                             '.#....#.', '.#....#.', '.#....#.', '.#....#.', '..####..']);
+  case '9': return drawn(3, ['..####..', '.#....#.', '.#....#.', '.#....#.', '.#....#.',
+                             '..#####.', '......#.', '......#.', '......#.', '..####..']);
+  // The other digits to the capitals' 6 columns: 7 a column left, its bar a
+  // pixel shorter; 3 without column 3; 5 cut as the letters are; and 2 cut,
+  // its right side a line longer to meet the diagonal that lost a pixel.
+  case '7': return x11(0x37).map((r) => (r << 1) & 0x7f);
+  case '3': return x11(0x33).map((r) => (r & 0xe0) | ((r & 0x0f) << 1));
+  case '5': return cutMiddle(x11(0x35));
+  case '2': return drawn(3, ['..####..', '.#....#.', '.#....#.', '......#.', '.....#..',
+                             '....#...', '...#....', '..#.....', '.#......', '.######.']);
+  // f's crossbar a pixel longer on the right, as t's: columns 2-6.
+  case 'f': {
+    const g = spaced('f', x11(0x66));
+    g[8] |= 0x02;
+    return g;
+  }
+  // ŧ's bars both as long as t's crossbar.
+  case 'ŧ': {
+    const g = spaced('t', x11(0x74)), bar = g.findIndex((r) => r & 0x80 >> 1);
+    g[bar + 2] = g[bar];
+    return g;
+  }
+  // j's dot as i's: ˙ over its stem, column 6.
+  case 'j': return x11(0x6a).map((r, l) => (l < 6 ? 0 : r) | (l === 3 || l === 4 ? 0x02 : 0));
+  // Zero is O with a dot in its middle, 2 by 2 as O is an even 6 wide.
   case '0': {
-    const g = x11(0x30), ink = g.map((r, l) => (r ? l : -1)).filter((l) => l >= 0);
-    const cols = g.reduce((a, r) => a | r, 0);
-    const x = (Math.clz32(cols) - 24 + 7 - (31 - Math.clz32(cols & -cols))) >> 1;   // leftmost and rightmost ink
+    const g = spaced('O', x11(0x4f)), ink = g.map((r, l) => (r ? l : -1)).filter((l) => l >= 0);
     const mid = (ink[0] + ink.at(-1)) >> 1;
-    g[mid] |= 0x80 >> x, g[mid + 1] |= 0x80 >> x;
+    g[mid] |= 0x18, g[mid + 1] |= 0x18;
     return g;
   }
   // The integral's halves stack, so their stems reach the cell's edge.
@@ -404,7 +446,23 @@ function glyphOf(ch) {
   case '►': return pattern((x, y) => x >= 1 && Math.abs(y - CY) <= (7 - x) >> 1);
   case '◄': return pattern((x, y) => x >= 1 && Math.abs(y - CY) <= (x - 1) >> 1);
   }
-  return x11(ch.codePointAt(0));
+  return spaced(ch, x11(ch.codePointAt(0)));
+}
+
+// A letter with a gap each side, as LETTERS above says.  Column x is bit 7 - x.
+const UNSPACED = 'æÆmMwWkKXĸкК';
+const STEM_RIGHT = 'f';        // its stem in column 3, moved to 4 once cut
+const TAILED = 'uцЦ';          // strokes in 1 and 6, as a's once cut; the tail in 7
+const column = (g, x) => g.map((r) => (r >> (7 - x)) & 1).join('');
+const cutMiddle = (g) => g.map((r) => (r & 0xf0) | ((r & 0x07) << 1));
+function spaced(ch, g) {
+  if (!/[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u.test(ch) || UNSPACED.includes(ch) || TAILED.includes(ch)) return g;
+  const ink = g.reduce((a, r) => a | r, 0);
+  if (!ink) return g;
+  const left = Math.clz32(ink) - 24, right = 7 - (31 - Math.clz32(ink & -ink));
+  if (right !== 7 || (column(g, 4) !== column(g, 3) && column(g, 4) !== column(g, 5))) return g;
+  g = cutMiddle(g);
+  return STEM_RIGHT.includes(ch) ? g.map((r) => r >> 1) : g;
 }
 
 // --- bases --------------------------------------------------------------------
@@ -430,6 +488,8 @@ const SPACING = {
 };
 const accents = new Map();
 for (const [m, s] of Object.entries(SPACING)) accents.set(+m, { above: +m < 0x320, rows: inked(s) });
+// ¨'s dots in columns 2 and 5, Braille's.
+accents.get(0x308).rows = cutMiddle(accents.get(0x308).rows);
 accents.set(0x326, { above: false, rows: [0x0c, 0x04, 0x08] });   // comma below
 // The dot and the macron below a line under the baseline, as ˙ and ¯ are drawn.
 accents.set(0x323, { above: false, rows: [0, ...inked(0x2d9)] });
