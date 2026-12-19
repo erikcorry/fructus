@@ -156,7 +156,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
       reply[1] ^= 0x01;                         // a byte of the data, or of the CRC
     }
     if (!reply) {
-      tmoAt = end + 20 * BIT;
+      tmoAt = end + 17 * BIT;
       doneAt = tmoAt;
       return;
     }

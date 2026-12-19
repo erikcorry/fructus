@@ -21,7 +21,7 @@
 //     ACK, the port's own, inside the 7.5-bit turnaround;
 //   - GO again sends the same token: a NAK, a byte, and no ACK;
 //   - a spoilt CRC: no ACK, and the transaction over;
-//   - a timeout after 20 silent bits and not before 15;
+//   - a timeout after 17 silent bits and not before 15;
 //   - SETUP and DATA0 by one GO, two packets at least the two bits apart
 //     that a host must leave, and the device's ACK received;
 //   - a packet run dry before a last byte ends with `error';

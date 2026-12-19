@@ -40,7 +40,7 @@
 // token and its DATA0 must go.  An entry run out before a last one ends the
 // packet there, with `error' - a packet the device will drop for its CRC.
 // Then an answer is awaited.  It goes into the received buffer, and its EOP
-// - `eop' - or 20 bits with nothing - `timeout' - ends the transaction:
+// - `eop' - or 17 bits with nothing - `timeout' - ends the transaction:
 // the interrupt.  GO again sends the same entries, for a retry or the next
 // poll of an endpoint; CLEAR empties them for a new transaction.  Stores and
 // loads of the buffers while the engine is busy are the program's mistake.
@@ -68,7 +68,9 @@
 // in the status word, as `error' is; GO clears `eop' and `timeout' itself.
 //
 // HALF DUPLEX, so the transmitter and receiver share the shift register, its
-// bit count, the count of 1s and the line's last level.
+// bit count, the count of 1s and the line's last level; and the wait for an
+// answer, when neither is busy, counts its 17 bits in the bit count and the
+// count of 1s.
 // =============================================================================
 
 module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61) (
@@ -150,23 +152,23 @@ module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61) (
     logic [1:0]  nbyte;
     logic [15:0] crc;
     logic [1:0]  gap = 2'd0;
-    logic [4:0]  tmo = 5'd0;
+    logic        wt = 1'b0;          // an answer is awaited: {ones, bc} time it
 
     wire rbit = dp == lvl;
     assign sh_next = {rbit, sh[7:1]};
     wire more = tx_r != tx_w;
     wire quiet = !txing && rs == R_IDLE && gap == 2'd0 && !ka_pend;
     // On a bit's tick, as frame_tick comes at any clock: two whole bits of SE0.
-    wire ka_go  = ka_pend && tick && !txing && rs == R_IDLE && !ack_pend && tmo == 5'd0;
+    wire ka_go  = ka_pend && tick && !txing && rs == R_IDLE && !ack_pend && !wt;
     wire ack_go = ack_pend && quiet;
-    wire tx_go  = go && quiet && !ack_pend && tmo == 5'd0 && !force_se0[port];
+    wire tx_go  = go && quiet && !ack_pend && !wt && !force_se0[port];
 
     always_ff @(posedge clk) begin
         rx_we <= 1'b0;
         if (rst) begin
             ts <= T_IDLE; rs <= R_IDLE; go <= 1'b0; ack_want <= 1'b0; ack_pend <= 1'b0;
             eop <= 1'b0; timeout <= 1'b0; frame <= 1'b0; error <= 1'b0; ka_pend <= 1'b0;
-            gap <= 2'd0; tmo <= 5'd0; lvl <= 1'b0; acking <= 1'b0;
+            gap <= 2'd0; wt <= 1'b0; lvl <= 1'b0; acking <= 1'b0;
             tx_w <= 4'd0; tx_r <= 4'd0; rx_w <= 4'd0; rx_r <= 4'd0;
             ie_eop <= 1'b0; ie_tmo <= 1'b0; ie_frame <= 1'b0; ka_en <= 1'b0;
             force_se0 <= 2'b00; port <= 1'b0;
@@ -193,9 +195,11 @@ module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61) (
             if (frame_tick) begin frame <= 1'b1; ka_pend <= ka_en; end
             if (tick) begin
                 if (gap != 2'd0) gap <= gap - 2'd1;
-                if (tmo != 5'd0) begin
-                    tmo <= tmo == 5'd20 ? 5'd0 : tmo + 5'd1;
-                    if (tmo == 5'd20) timeout <= 1'b1;
+                // The wait for an answer, in the bit counters, idle until
+                // one starts: from 0, the 17th tick finds 16.
+                if (wt) begin
+                    if (ones == 3'd2) begin wt <= 1'b0; timeout <= 1'b1; end
+                    else {ones, bc} <= {ones, bc} + 6'd1;
                 end
             end
 
@@ -230,7 +234,7 @@ module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61) (
                     ts <= T_IDLE; acking <= 1'b0;
                     if (!kaq && !acking) begin
                         if (more) begin go <= 1'b1; gap <= 2'd1; end    // the next packet
-                        else tmo <= 5'd1;                               // an answer may follow
+                        else begin wt <= 1'b1; {ones, bc} <= 6'd0; end   // an answer may follow
                     end
                 end
                 default: ts <= T_IDLE;
@@ -241,7 +245,7 @@ module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61) (
                 R_IDLE:
                     if (dp && !dm && !force_se0[port]) begin
                         rs <= R_DATA; lvl <= 1'b0; bc <= 3'd0; ones <= 3'd0;
-                        nbyte <= 2'd0; crc <= 16'hffff; tmo <= 5'd0;
+                        nbyte <= 2'd0; crc <= 16'hffff; wt <= 1'b0;
                         rx_w <= 4'd0; rx_r <= 4'd0;
                     end
                 R_DATA:
@@ -288,7 +292,7 @@ module usb #(parameter int ACC = 10, parameter logic [ACC-1:0] INC = 10'd61) (
         dm_out[1] <= !(force_se0[1] || se0_state) && !lvl;
     end
 
-    wire busy = go || txing || tmo != 5'd0 || rs != R_IDLE || ack_pend;
+    wire busy = go || txing || wt || rs != R_IDLE || ack_pend;
     assign status = {2'b0, rx_w, dms1[1], dps1[1], dms0[1], dps0[1],
                      error, frame, timeout, crc_ok, eop, busy};
     assign irq = ie_eop & eop | ie_tmo & timeout | ie_frame & frame;
