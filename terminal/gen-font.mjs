@@ -39,13 +39,14 @@
 // columns 1-6 with a gap each side.  Where it is not - a diagonal or a third
 // stroke - the letter stays, and so do UNSPACED's, whose column 4 is the same
 // by chance.  A letter that is one stroke, I l 1, has it in column 4, under
-// W's and M's middle, 4 blank columns left and 3 right; f has its in 3, so
-// once cut it moves a column right (STEM_RIGHT).  t keeps its in 3.  u's
-// strokes are in 1 and 6 already, a's once cut, and its tail in 7 stays;
-// r is 2-7 but for its tail in 1 (TAILED).  The round digits 6 8 9 are drawn with O's curves, and 0 is O
-// with a dot; 2 3 5 7 are cut or moved to the same 6 columns.  j's dot is
-// i's.  ¨'s dots come in to columns 2 and 5, Braille's, and the accents 9x15
-// draws 3 lines tall, ` ´ ^ ˇ ˝, are 2, so they do not touch their letters.
+// W's and M's middle, 4 blank columns left and 3 right; f and t, cut, have
+// theirs in 3.  u's strokes are in 1 and 6 already, a's once cut, and its
+// tail in 7 stays (TAILED).  r is 2-7 but for its tail in 1: it moves a
+// column left, its stem in n's column and its tail in 0.  The round digits
+// 6 8 9 are drawn with O's curves, and 0 is O with a dot; 2 3 5 7 are cut
+// or moved to the same 6 columns.  j's dot is i's.  ¨'s dots come in to
+// columns 2 and 5, Braille's, and the accents 9x15 draws 3 lines tall,
+// ` ´ ^ ˇ ˝, are 2, so they do not touch their letters.
 //
 // FIVE ZONES.  The display reads each line's character codes from its line
 // table's pointer, so each zone has an array of 80 codes a text row and its
@@ -406,10 +407,10 @@ function glyphOf(ch) {
   case '5': return cutMiddle(x11(0x35));
   case '2': return drawn(3, ['..####..', '.#....#.', '.#....#.', '......#.', '.....#..',
                              '....#...', '...#....', '..#.....', '.#......', '.######.']);
-  // f's crossbar a pixel longer on the right, as t's: columns 2-6.
+  // f's crossbar a pixel longer on the right, as t's: columns 1-5.
   case 'f': {
     const g = spaced('f', x11(0x66));
-    g[8] |= 0x02;
+    g[8] |= 0x04;
     return g;
   }
   // A 6 wide as H is: a flat top 2 wide, its diagonals at the sides a line
@@ -418,6 +419,13 @@ function glyphOf(ch) {
                              '.#....#.', '.######.', '.#....#.', '.#....#.', '.#....#.']);
   // R without the column right of its stem, 6 wide.
   case 'R': return x11(0x52).map((r) => (r & 0xc0) | ((r & 0x1f) << 1));
+  // r uncut, a column left: its stem in 1, as n's, its tail in 0.
+  case 'r': return x11(0x72).map((r) => (r << 1) & 0xff);
+  // J in columns 1-6, its bar even about its stem: 9x15's reaches both edges.
+  case 'J': return drawn(3, ['....###.', '.....#..', '.....#..', '.....#..', '.....#..',
+                             '.....#..', '.....#..', '.....#..', '.#...#..', '..###...']);
+  // { a column left, off the right edge, as } is off the left.
+  case '{': return x11(0x7b).map((r) => (r << 1) & 0xff);
   // ŧ's bars both as long as t's crossbar.
   case 'ŧ': {
     const g = spaced('t', x11(0x74)), bar = g.findIndex((r) => r & 0x80 >> 1);
@@ -459,8 +467,7 @@ function glyphOf(ch) {
 
 // A letter with a gap each side, as LETTERS above says.  Column x is bit 7 - x.
 const UNSPACED = 'æÆmMwWkKXĸкК';
-const STEM_RIGHT = 'f';        // its stem in column 3, moved to 4 once cut
-const TAILED = 'uцЦr';         // 6 wide but for a tail: u's in 7, r's in 1
+const TAILED = 'uцЦ';          // strokes in 1 and 6, as a's once cut; the tail in 7
 const column = (g, x) => g.map((r) => (r >> (7 - x)) & 1).join('');
 const cutMiddle = (g) => g.map((r) => (r & 0xf0) | ((r & 0x07) << 1));
 function spaced(ch, g) {
@@ -469,8 +476,7 @@ function spaced(ch, g) {
   if (!ink) return g;
   const left = Math.clz32(ink) - 24, right = 7 - (31 - Math.clz32(ink & -ink));
   if (right !== 7 || (column(g, 4) !== column(g, 3) && column(g, 4) !== column(g, 5))) return g;
-  g = cutMiddle(g);
-  return STEM_RIGHT.includes(ch) ? g.map((r) => r >> 1) : g;
+  return cutMiddle(g);
 }
 
 // --- bases --------------------------------------------------------------------
