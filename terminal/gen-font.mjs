@@ -213,7 +213,7 @@ const THIRD_REPERTOIRE = [
   '⁴⁵⁶⁷⁸⁹',
   // The rest of SECS, last: as many as there is room for once the letters
   // are spaced.
-  '‗₧∁∄∉∋∌∓∘∝∟∡∤∥∦∮≃≅≉≙≟≢≪≫⊄⊅⊆⊇⊈⊉⊊⊋⊕⊗⊤⊥⊦⊧⋂⋃⌀⌐⌕⌠⌡☻☼♀♂♫♭♮♯',
+  '‗₧∁∄∉∋∌∓∘∝∟∡∤∥∦∮≃≅≉≙≟≢≪≫⊄⊅⊆⊇⊈⊉⊊⊋⊕⊗⊤⊥⊦⊧⋂⋃⌀⌐⌕⌠⌡☻☼♀♂♫♭♮',
 ].join('');
 
 // Characters drawn as a base that is another's, of either set: the same
@@ -234,6 +234,8 @@ const ALIASES = {
   '✢': '*', '✳': '*', '✶': '*', '✻': '*', '✽': '*',
   // And what it writes before an insight and a recap.
   '★': '*', '※': '*',
+  // Music's sharp as #, near enough, and taking no codes.
+  '♯': '#',
   '\u2002': ' ', '\u2003': ' ', '\u2004': ' ', '\u2005': ' ', '\u2006': ' ', '\u2007': ' ',
   '\u2008': ' ', '\u2009': ' ', '\u200a': ' ',
 };
@@ -433,6 +435,17 @@ function glyphOf(ch) {
   case '1': return x11(0x31).map((r, l) => (r & 0x08 ? r & 0x3e : r) & ~(l === 6 ? 0x40 : 0));
   // . , : ; PUNCT_LEFT columns left, nearer the middle of the 6 columns.
   case '.': case ',': case ':': case ';': return x11(ch.codePointAt(0)).map((r) => (r << PUNCT_LEFT) & 0xff);
+  // ♭ is ь with b's stem over it, lines 3-5: every slice one there is.
+  case '♭': {
+    const g = glyphOf('ь'), b = glyphOf('b');
+    for (let l = 3; l <= 5; l++) g[l] = b[l];
+    return g;
+  }
+  // ♮ with flat bars on lines 5 and 8, so that its lines 6-7 are H's sides:
+  // X_TOP has no code to spare.  Its stems are in H's columns, its legs
+  // 2 lines each, every slice one there is.
+  case '♮': return drawn(3, ['.#......', '.#......', '.######.', '.#....#.', '.#....#.',
+                             '.######.', '......#.', '......#.']);
   // ✓ ✗ a column left, columns 1-6, off the right edge.
   case '✓': case '✗': return x11(ch.codePointAt(0)).map((r) => (r << 1) & 0xff);
   // ŧ's bars both as long as t's crossbar.
