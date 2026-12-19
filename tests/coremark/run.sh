@@ -3,17 +3,19 @@
 # run.sh - CoreMark on the simulator
 # =============================================================================
 #
-#   tests/coremark/run.sh [-v] [iterations]
+#   tests/coremark/run.sh [-v] [--static-bp] [iterations]
 #
 # Builds CoreMark at -Os and -O2, each with and without -mmul, runs each on
 # tools/fcc-run.mjs and prints its size, cycles per iteration, CoreMark/MHz
-# and CoreMark at 30 MHz.  -v prints each run's EEMBC report as well.  The
+# and CoreMark at 30 MHz.  -v prints each run's EEMBC report as well.
+# --static-bp times it as the core built with FRUCTUS_STATIC_BP does,
+# b-game's: branches guessed backward taken, no table.  The
 # cycles are the I/O page's counter, which tests/cpu-check.mjs holds to
 # rtl/cpu.sv's, so the figure is the hardware's, not an estimate.
 #
 # THE CLOCK IS 30 MHz, CLOCK_HZ in core_portme.h: the processor's on the
-# iCE40 without the VGA frame buffers.  With them it runs at the 25.175 MHz
-# pixel clock, 16% fewer CoreMarks.
+# iCE40 without a display.  With one it runs at the 25.2 MHz pixel clock,
+# 16% fewer CoreMarks: README.md's "Builds" has each build's.
 #
 # THE ITERATIONS ARE EEMBC'S CALIBRATION by default, which runs for ten
 # seconds at CLOCK_HZ - what EEMBC asks of a reportable run - and so takes a
@@ -39,9 +41,11 @@
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 verbose=
+bp=
 [ "$1" = -v ] && { verbose=1; shift; }
+[ "$1" = --static-bp ] && { bp=--static-bp; shift; }
 iter=${1:-0}
-out=$root/build/coremark
+out=$root/build/coremark${bp:+-static}
 mkdir -p "$out"
 src=$root/tests/coremark
 (cd "$src" && md5sum --quiet -c coremark.md5) ||
@@ -54,7 +58,7 @@ for opt in -Os -O2; do
     "$root/tools/fcc" $opt $mul -DITERATIONS="$iter" \
       -DCOMPILER_FLAGS="\"$opt $mul\"" -Wno-format \
       "$src"/core_*.c -o "$out/$name"
-    node "$root/tools/fcc-run.mjs" "$out/$name.bin" --max 2e9 > "$out/$name.txt"
+    node "$root/tools/fcc-run.mjs" "$out/$name.bin" --max 2e9 $bp > "$out/$name.txt"
     [ -n "$verbose" ] && cat "$out/$name.txt"
     size=0
     for hex in $("$root/build/binutils/binutils/readelf" -SW "$out/$name" | awk '
@@ -66,7 +70,7 @@ for opt in -Os -O2; do
     grep -q 'Correct operation validated' "$out/$name.txt" && ok=
     "$root/tools/fcc" $opt $mul -DITERATIONS=3 -DVALIDATION_RUN=1 -Wno-format \
       "$src"/core_*.c -o "$out/$name-val"
-    node "$root/tools/fcc-run.mjs" "$out/$name-val.bin" --max 1e9 > "$out/$name-val.txt"
+    node "$root/tools/fcc-run.mjs" "$out/$name-val.bin" --max 1e9 $bp > "$out/$name-val.txt"
     grep -q -e 'ERROR! [a-z]* crc' -e 'Cannot validate' "$out/$name-val.txt" &&
       ok="$ok BADVAL"
     awk -v cfg="fructus $opt $mul" -v size="$size" -v ok="$ok" '

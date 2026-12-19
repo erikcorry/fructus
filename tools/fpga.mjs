@@ -45,29 +45,38 @@ export function defines(o) {
     + (o.pll ? `-DFRUCTUS_PLL_DIVF=${o.pll.divf} -DFRUCTUS_PLL_DIVQ=${o.pll.divq} ` : '');
 }
 
-// THE PLL'S SETTINGS FOR A CLOCK OF mhz, made exactly from the board's 12 MHz,
-// or null.  SB_PLL40_CORE in SIMPLE feedback: 12 / (DIVR + 1) x (DIVF + 1) /
-// 2^DIVQ, with the phase detector's input at least 10 MHz, so DIVR is 0, and
-// the oscillator inside, 12 (DIVF + 1), from 533 to 1066 MHz.  Of the whole
-// MHz from 30 that is every third: 30, 33, 36, 39 ...; 31 would be 31.125.
-export function pll(mhz) {
-  for (let divq = 1; divq <= 6; divq++) {
-    const vco = mhz * 2 ** divq;
-    if (vco < 533 || vco > 1066 || vco % 12) continue;
-    const divf = vco / 12 - 1;
-    if (divf <= 127) return { divf, divq };
-  }
-  return null;
-}
+// THE CLOCKS THE PLL MAKES from the board's 12 MHz, in MHz, ascending, each
+// with its settings.  SB_PLL40_CORE in SIMPLE feedback: 12 / (DIVR + 1) x
+// (DIVF + 1) / 2^DIVQ, with the phase detector's input at least 10 MHz, so
+// DIVR is 0, and the oscillator inside, 12 (DIVF + 1), from 533 to 1066 MHz.
+// So from 30 to 33 MHz a step is 12 / 32 = 0.375 MHz, and above 33, where
+// the oscillator must run at 16 times the clock and not 32, 0.75.
+export const PLL_STEPS = (() => {
+  const steps = new Map();
+  for (let divq = 1; divq <= 6; divq++)
+    for (let divf = 0; divf <= 127; divf++) {
+      const vco = 12 * (divf + 1);
+      if (vco < 533 || vco > 1066) continue;
+      const mhz = vco / 2 ** divq;
+      if (!steps.has(mhz)) steps.set(mhz, { divf, divq });
+    }
+  return [...steps].map(([mhz, s]) => ({ mhz, ...s })).sort((x, y) => x.mhz - y.mhz);
+})();
 
-// A BUILD'S CLOCK FROM ITS BEST SEED'S fmax: the fastest whole MHz the PLL
-// makes exactly that the seed clears by HEADROOM, or the floor, which it
-// need only reach.  Below the floor, null: no bitstream.
+// The settings for exactly mhz, or null.
+export const pll = (mhz) => {
+  const s = PLL_STEPS.find((p) => p.mhz === mhz);
+  return s ? { divf: s.divf, divq: s.divq } : null;
+};
+
+// A BUILD'S CLOCK FROM ITS BEST SEED'S fmax: the fastest of the PLL's steps
+// that the seed clears by HEADROOM, or the floor, which it need only reach.
+// Below the floor, null: no bitstream.
 export const HEADROOM = 0.03;
 export function clockFor(fmax, floor) {
   if (fmax < floor) return null;
   let best = floor;
-  for (let f = floor + 1; f * (1 + HEADROOM) <= fmax; f++) if (pll(f)) best = f;
+  for (const { mhz } of PLL_STEPS) if (mhz > floor && mhz * (1 + HEADROOM) <= fmax) best = mhz;
   return best;
 }
 

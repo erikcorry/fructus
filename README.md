@@ -923,9 +923,11 @@ the board it is for:
 - **`a-embedded`** has no display.
   - **Clock:** the PLL is free for 30 MHz (12 × 80 / 32), the processor's own
     speed, or more. 30 MHz is a floor: `tools/bitstream.mjs` clocks it at the
-    fastest whole MHz the PLL makes exactly from 12 MHz (30, 33, 36 …) that
-    the best seed clears by 3%. It stays at 30 if the seed only clears 30,
-    and there is no bitstream if no seed clears 30.
+    fastest of the PLL's steps that the best seed clears by 3%. From 12 MHz
+    the steps are 0.375 MHz apart up to 33 MHz (30, 30.375, 30.75 …) and
+    0.75 MHz above it (33.75, 34.5 …). It stays at 30 if the seed only clears
+    30, and there is no bitstream if no seed clears 30. Software then has to
+    know its clock, for the UART's divisor and anything timed in cycles.
   - **What it adds:** the cells, block RAMs and SPRAMs the frame buffers would
     take go to the UART, USB, SPI and sound through Model A's amplifier. They
     also go to the `jmp ra` target table that was removed to make room for USB
@@ -986,6 +988,26 @@ layout:
 The image is 1.06 MB. `--full` pads it to the flash's 4 MB, for programmers
 that want the whole chip, as flashrom does through Model B's SOIC clip.
 
+**CoreMark for each build**, at its clock and with its branch predictor. A
+build's cycles per iteration depend on the predictor, not on the clock:
+
+| Build | Clock | Predictor | `-O2 -mmul` | CoreMark/MHz | `-Os -mmul` | CoreMark/MHz |
+|---|---|---|---:|---:|---:|---:|
+| `b-game` | 25.2 MHz | backward taken | **35.96** | 1.427 | 30.83 | 1.223 |
+| `a-embedded` | 30 MHz or more | the table | **44.69** | 1.490 | 37.94 | 1.265 |
+| `a-terminal` | 25.2 MHz | the table | **37.54** | 1.490 | 31.87 | 1.265 |
+| `a-chooser` | 25.2 MHz | the table | **37.54** | 1.490 | 31.87 | 1.265 |
+
+- **`b-game`'s guess costs about 4%:** 700,697 cycles per iteration at
+  `-O2 -mmul`, against 671,301 with the table (`tests/coremark/run.sh
+  --static-bp`).
+- **`a-embedded`'s figures are at its 30 MHz floor,** and grow with any
+  faster clock its seed allows. The `jmp ra` table it is to have is not in
+  the simulator yet, so they don't count it. When it was last in, it was
+  worth 0.8% of FructusMark.
+- **All runs pass EEMBC's validation.** These are from 2026-12-19, commit
+  231eb0e.
+
 **The release's bitstreams are built locally, then uploaded.** `just
 bitstreams` builds every ready build, using the yosys that the figures in this
 README were measured with. Then `build/bitstreams/*.bin` and their `.txt` files
@@ -1000,15 +1022,16 @@ The cycles are the I/O page's counter, which `tests/cpu-check.mjs` holds to
 an estimate. Every build passes EEMBC's validation: ten seconds of run
 time, and the known CRCs for both the performance and validation seeds.
 
-| Build | Bytes | Cycles/iteration | CoreMark/MHz | CoreMark at 30 MHz | at 25.175 MHz |
+| Build | Bytes | Cycles/iteration | CoreMark/MHz | CoreMark at 30 MHz | at 25.2 MHz |
 |---|---:|---:|---:|---:|---:|
-| `-Os` | 8778 | 1,670,003 | 0.599 | 17.96 | 15.07 |
-| `-Os -mmul` | 8365 | 776,754 | 1.287 | 38.62 | 32.41 |
-| `-O2` | 12143 | 1,585,566 | 0.631 | 18.92 | 15.88 |
-| `-O2 -mmul` | 11852 | 673,896 | 1.484 | 44.52 | 37.36 |
+| `-Os` | 8749 | 1,720,263 | 0.581 | 17.44 | 14.65 |
+| `-Os -mmul` | 8504 | 790,650 | 1.265 | 37.94 | 31.87 |
+| `-O2` | 12132 | 1,563,370 | 0.640 | 19.19 | 16.12 |
+| `-O2 -mmul` | 12009 | 671,301 | 1.490 | 44.69 | 37.54 |
 
-30 MHz is the processor alone on the iCE40; with the VGA frame buffers it
-runs at the 25.175 MHz pixel clock. Bytes are the whole image — `.text`,
+These are with the table predictor. 30 MHz is the processor without a
+display; with one it runs at the 25.2 MHz pixel clock. [Builds](#builds) has
+each ready-made build's figure, at its clock and with its predictor. Bytes are the whole image — `.text`,
 `.rodata` and `.data`, printf and the libgcc helpers included. `-mmul` uses
 the 16×16 multiply in the DSPs; without it a multiply is a shift-and-add
 call. GCC 16.2.1, `MEM_METHOD` `MEM_STACK`. `just coremark` regenerates the

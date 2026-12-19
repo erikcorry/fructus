@@ -19,9 +19,9 @@
 // and the cells used.  No seed meets every clock, and there is no bitstream.
 //
 // A BUILD WITH NO DISPLAY, `raise` in tools/builds.mjs, has a floor and not
-// a fixed clock: it runs at the fastest whole MHz the PLL makes exactly - 30,
-// 33, 36 ... from 12 MHz - that the best seed clears by 3%, and at the floor
-// when it clears only that.  No seed clears the floor, and there is no
+// a fixed clock: it runs at the fastest of the PLL's steps from 12 MHz -
+// 30, 30.375, 30.75 ... 33, then 33.75, 34.5 ... - that the best seed clears
+// by 3%, and at the floor when it clears only that.  No seed clears the floor, and there is no
 // bitstream.
 //
 // nextpnr places the same netlist at the same seed the same way, so the same

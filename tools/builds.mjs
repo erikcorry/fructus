@@ -13,8 +13,8 @@
 // synthesises.  `mhz` is the processor's clock, which is also the pixel
 // clock in a build with a display, and `serial` HDMI's, five times it.  With
 // `raise`, a build with no display, mhz is a floor: tools/bitstream.mjs
-// clocks it at the fastest whole MHz the PLL makes exactly that its best
-// seed clears by 3%.
+// clocks it at the fastest of the PLL's steps, tools/fpga.mjs's PLL_STEPS,
+// that its best seed clears by 3%.
 // =============================================================================
 
 export const BUILDS = {
@@ -44,7 +44,7 @@ export const BUILDS = {
     ready: false,
     missing: [
       'a top level without the display: tools/fpga-system.sv always has it, and tools/fpga-top.sv is a measuring harness with no pins',
-      'its PLL from FRUCTUS_PLL_DIVF and FRUCTUS_PLL_DIVQ, which tools/bitstream.mjs sets: 30 MHz is DIVF 79, DIVQ 5; 33 is 87, 5; 36 is 47, 4',
+      'its PLL from FRUCTUS_PLL_DIVF and FRUCTUS_PLL_DIVQ, which tools/bitstream.mjs sets from tools/fpga.mjs\'s PLL_STEPS: 30 MHz is DIVF 79, DIVQ 5',
       'software that knows its clock: the UART\'s divisor and anything timed in cycles',
       'the jmp ra table back as an option, FRUCTUS_BTB (af28add, removed in 51c29ac), with tools/sim.js to match',
       'Model A\'s pins for it: board/fructus.pcf, which nothing places with yet',
