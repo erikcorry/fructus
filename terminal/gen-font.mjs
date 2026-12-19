@@ -446,6 +446,8 @@ function glyphOf(ch) {
   // 2 lines each, every slice one there is.
   case '♮': return drawn(3, ['.#......', '.#......', '.######.', '.#....#.', '.#....#.',
                              '.######.', '......#.', '......#.']);
+  // - = ≡ 6 wide, the letters' columns 1-6; - a pixel shorter than –.
+  case '-': case '=': case '≡': return x11(ch.codePointAt(0)).map((r) => r & 0x7e);
   // ✓ ✗ a column left, columns 1-6, off the right edge.
   case '✓': case '✗': return x11(ch.codePointAt(0)).map((r) => (r << 1) & 0xff);
   // ŧ's bars both as long as t's crossbar.
