@@ -11,7 +11,10 @@
 // A build is `ready` when tools/bitstream.mjs can make it; until then
 // `missing` says what it waits for.  `fpga` is the option set tools/fpga.mjs
 // synthesises.  `mhz` is the processor's clock, which is also the pixel
-// clock in a build with a display, and `serial` HDMI's, five times it.
+// clock in a build with a display, and `serial` HDMI's, five times it.  With
+// `raise`, a build with no display, mhz is a floor: tools/bitstream.mjs
+// clocks it at the fastest whole MHz the PLL makes exactly that its best
+// seed clears by 3%.
 // =============================================================================
 
 export const BUILDS = {
@@ -35,13 +38,14 @@ export const BUILDS = {
   // and USB room (51c29ac: 354 cells, five block RAMs, 0.8% of FructusMark).
   'a-embedded': {
     board: 'Model A',
-    summary: 'no display; UART, USB, SPI, sound on the jack; table predictor and the jmp ra table; 30 MHz',
+    summary: 'no display; UART, USB, SPI, sound on the jack; table predictor and the jmp ra table; 30 MHz or more',
     fpga: { uart: true, usb: true, spi: true, audio: true, btb: true },
-    mhz: 30,
+    mhz: 30, raise: true,
     ready: false,
     missing: [
       'a top level without the display: tools/fpga-system.sv always has it, and tools/fpga-top.sv is a measuring harness with no pins',
-      'its PLL: 12 MHz x 80 / 32 = 30.000 MHz (DIVR 0, DIVF 79, DIVQ 5)',
+      'its PLL from FRUCTUS_PLL_DIVF and FRUCTUS_PLL_DIVQ, which tools/bitstream.mjs sets: 30 MHz is DIVF 79, DIVQ 5; 33 is 87, 5; 36 is 47, 4',
+      'software that knows its clock: the UART\'s divisor and anything timed in cycles',
       'the jmp ra table back as an option, FRUCTUS_BTB (af28add, removed in 51c29ac), with tools/sim.js to match',
       'Model A\'s pins for it: board/fructus.pcf, which nothing places with yet',
     ],
@@ -50,30 +54,28 @@ export const BUILDS = {
   // USB-C, with a USB keyboard and mouse, and the screen on both connectors
   // at once.  No sound - a buzzer for BEL perhaps, later.  The table
   // predictor, and no jmp ra table: the terminal has no dynamic dispatch.
+  // Both screens are FRUCTUS_VGA beside FRUCTUS_HDMI, from the PLL's 25.2 MHz:
+  // 5243 cells of 5280, 20 block RAMs.
   'a-terminal': {
+    board: 'Model A',
+    summary: 'UART, USB, SPI; VGA and HDMI at once; table predictor',
+    fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true },
+    mhz: 25.2, serial: 126,
+    ready: true,
+  },
+  // THE CHOOSER: the power-on image, bitstream 0 - crt/include/fructus/chooser.h.
+  // It shows what is in the flash on both screens, starts one, and writes
+  // new ones into the flash from the host on the USB-C, through the UART,
+  // which is its debugging line as well.  No sound.  The table predictor,
+  // which fits: the hardware is a-terminal's, and only the program differs.
+  // SB_WARMBOOT, to start another bitstream, will take a few cells more.
+  'a-chooser': {
     board: 'Model A',
     summary: 'UART, USB, SPI; VGA and HDMI at once; table predictor',
     fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true },
     mhz: 25.2, serial: 126,
     ready: false,
     missing: [
-      'VGA and HDMI at once: tools/fpga-system.sv drives one or the other, and VGA takes its clock from the pin, not the PLL',
-      'board/fructus.pcf\'s VGA pins beside tools/fpga-hdmi.pcf\'s',
-    ],
-  },
-  // THE CHOOSER: the power-on image, bitstream 0 - crt/include/fructus/chooser.h.
-  // It shows what is in the flash on both screens, starts one, and writes
-  // new ones into the flash from the host on the USB-C, through the UART,
-  // which is its debugging line as well.  No sound.  The table predictor if
-  // it fits.
-  'a-chooser': {
-    board: 'Model A',
-    summary: 'UART, USB, SPI; VGA and HDMI at once; table predictor if it fits',
-    fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true },
-    mhz: 25.2, serial: 126,
-    ready: false,
-    missing: [
-      'VGA and HDMI at once, as a-terminal',
       'the chooser program, and starting another bitstream: SB_WARMBOOT',
       'writing the flash from the host through the UART',
     ],

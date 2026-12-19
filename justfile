@@ -226,7 +226,7 @@ speed-hdmi seeds='16':
     @node tools/speed.mjs {{seeds}} --system --hdmi
 
 # A ready-made build - tools/builds.mjs, README.md's "Builds" - as a bitstream
-# in build/bitstreams/NAME.bin, at the first seed that meets its clocks.
+# in build/bitstreams/NAME.bin, at the seed of eight with the most margin on its clocks.
 # `just bitstream --list' says which builds are ready and what the rest lack.
 bitstream *args:
     @node tools/bitstream.mjs {{args}}

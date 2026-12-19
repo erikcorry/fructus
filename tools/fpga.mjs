@@ -14,8 +14,11 @@
 //   uart usb spi hdmi audio
 //              FRUCTUS_UART, _USB, _SPI, _HDMI, _AUDIO: tools/fpga-system.sv's
 //              header says what each adds
+//   vga        with hdmi, FRUCTUS_VGA: the DACs' pins as well
 //   staticBp   FRUCTUS_STATIC_BP: branches guessed backward taken, no table
 //   floorplan  tools/fpga-top.py's placement, for the processor alone
+//   pll        { divf, divq }: FRUCTUS_PLL_DIVF and _DIVQ, the PLL's settings
+//              for a top level whose clock is not fixed by a display: pll()
 // =============================================================================
 
 import { execFile } from 'node:child_process';
@@ -38,13 +41,41 @@ export function modules(o) {
 export function defines(o) {
   return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '')
     + (o.spi ? '-DFRUCTUS_SPI ' : '') + (o.hdmi ? '-DFRUCTUS_HDMI ' : '') + (o.audio ? '-DFRUCTUS_AUDIO ' : '')
-    + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '');
+    + (o.hdmi && o.vga ? '-DFRUCTUS_VGA ' : '') + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '')
+    + (o.pll ? `-DFRUCTUS_PLL_DIVF=${o.pll.divf} -DFRUCTUS_PLL_DIVQ=${o.pll.divq} ` : '');
+}
+
+// THE PLL'S SETTINGS FOR A CLOCK OF mhz, made exactly from the board's 12 MHz,
+// or null.  SB_PLL40_CORE in SIMPLE feedback: 12 / (DIVR + 1) x (DIVF + 1) /
+// 2^DIVQ, with the phase detector's input at least 10 MHz, so DIVR is 0, and
+// the oscillator inside, 12 (DIVF + 1), from 533 to 1066 MHz.  Of the whole
+// MHz from 30 that is every third: 30, 33, 36, 39 ...; 31 would be 31.125.
+export function pll(mhz) {
+  for (let divq = 1; divq <= 6; divq++) {
+    const vco = mhz * 2 ** divq;
+    if (vco < 533 || vco > 1066 || vco % 12) continue;
+    const divf = vco / 12 - 1;
+    if (divf <= 127) return { divf, divq };
+  }
+  return null;
+}
+
+// A BUILD'S CLOCK FROM ITS BEST SEED'S fmax: the fastest whole MHz the PLL
+// makes exactly that the seed clears by HEADROOM, or the floor, which it
+// need only reach.  Below the floor, null: no bitstream.
+export const HEADROOM = 0.03;
+export function clockFor(fmax, floor) {
+  if (fmax < floor) return null;
+  let best = floor;
+  for (let f = floor + 1; f * (1 + HEADROOM) <= fmax; f++) if (pll(f)) best = f;
+  return best;
 }
 
 export const floorplan = (o) => o.system ? 'tools/fpga-system.py' : o.floorplan ? 'tools/fpga-top.py' : null;
 
 // THE PINS, for an HDMI build: tools/fpga-hdmi.pcf, and the lines of
-// tools/fpga-hdmi-usb.pcf for the options built.  Without HDMI there is none
+// tools/fpga-hdmi-usb.pcf for the options built, and with vga the DACs' and
+// syncs' lines of board/fructus.pcf.  Without HDMI there is none
 // yet, and nextpnr puts the pins anywhere: a measurement, not a bitstream.
 export function pinFile(o, out) {
   if (!o.hdmi) return null;
@@ -52,7 +83,9 @@ export function pinFile(o, out) {
   writeFileSync(file, readFileSync('tools/fpga-hdmi.pcf', 'utf8')
     + readFileSync('tools/fpga-hdmi-usb.pcf', 'utf8').split('\n')
       .filter((l) => (o.uart && l.includes(' uart_')) || (o.usb && l.includes(' usb_'))
-                  || (o.spi && l.includes(' spi_'))).join('\n') + '\n');
+                  || (o.spi && l.includes(' spi_'))).join('\n') + '\n'
+    + (o.vga ? readFileSync('board/fructus.pcf', 'utf8').split('\n')
+      .filter((l) => /^set_io (red|green|blue|hsync_n|vsync_n)\b/.test(l)).join('\n') + '\n' : ''));
   return file;
 }
 

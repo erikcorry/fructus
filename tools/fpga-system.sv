@@ -141,6 +141,12 @@
 // and its ROM, on ports tmds_p and tmds_n, with a PLL on clk12 making every clock;
 // tools/fpga-hdmi.pcf has the pins.  A palette entry may no longer be 4 - 7.
 //
+// WITH FRUCTUS_HDMI AND FRUCTUS_VGA, ON BOTH: the DACs' pins as well, with
+// board/fructus.pcf's VGA pins, from the same pixel byte in the same cycle
+// as HDMI's, at the PLL's 25.2 MHz - 0.1% over VGA's 25.175, which a monitor
+// takes, as it does over HDMI.  Model A has both connectors; a-terminal and
+// a-chooser, tools/builds.mjs, use them so.
+//
 // WITH FRUCTUS_HDMI AND FRUCTUS_AUDIO, THE SOUND GOES OVER HDMI: the engine
 // paced to 4 x 48 kHz, rtl/decimate.sv to 48 kHz, rtl/video/island.sv into the
 // blanking.  No audio_out, no amplifier: 0x043c bit 0, the amplifier's enable
@@ -152,6 +158,9 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
            (
 `ifdef FRUCTUS_HDMI
             input logic clk12, output wire [3:0] tmds_p, tmds_n,
+`ifdef FRUCTUS_VGA
+            output logic hsync_n, vsync_n, output logic [2:0] red, green, blue,
+`endif
 `else
             input logic clk,
             output logic hsync_n, vsync_n, output logic [2:0] red, green, blue,
@@ -190,7 +199,9 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     wire [7:0] tmds_addr;
     wire [29:0] isl_word;
     tmds hdmi (.ser(clk5), .pclk(clk), .addr(tmds_addr), .isl(isl_word), .tmds_p, .tmds_n);
+`ifndef FRUCTUS_VGA
     wire hsync_n, vsync_n;
+`endif
     wire d_hs, d_vs, d_lead;
 `endif
 
@@ -669,6 +680,9 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                .mem_rd(vrd), .mem_addr(vaddr), .mem_rdata(vdata),
 `ifdef FRUCTUS_HDMI
                .tmds_addr, .d_hs, .d_vs, .d_lead,
+`ifdef FRUCTUS_VGA
+               .red, .green, .blue,
+`endif
 `else
                .red, .green, .blue,
 `endif

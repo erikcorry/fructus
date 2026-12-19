@@ -59,6 +59,16 @@
 // one - is black.
 // =============================================================================
 
+// WITH FRUCTUS_HDMI THE PIXELS GO TO tmds_addr, rtl/video/tmds.sv's, and not
+// to the DACs; with FRUCTUS_VGA as well, to both, the same byte in the same
+// cycle, so the two connectors show one picture.  VIDEO_DACS says the DAC
+// pins are built.
+`ifndef FRUCTUS_HDMI
+`define VIDEO_DACS
+`elsif FRUCTUS_VGA
+`define VIDEO_DACS
+`endif
+
 module video #(
     parameter int LATENCY = 8
 ) (
@@ -90,7 +100,8 @@ module video #(
     output logic        d_hs,        // for rtl/video/island.sv, in step with tmds_addr:
     output logic        d_vs,        // in the sync pulses,
     output logic        d_lead,      // and the 10 clocks before a visible line's pixels
-`else
+`endif
+`ifdef VIDEO_DACS
     output logic [2:0]  red,
     output logic [2:0]  green,
     output logic [2:0]  blue,
@@ -231,7 +242,7 @@ module video #(
 
     wire [7:0] px = use_pal ? pal_q : sel_q;
 
-`ifndef FRUCTUS_HDMI
+`ifdef VIDEO_DACS
     // --- decode ----------------------------------------------------------------
     // Each channel is a 2-2-1 ladder: {x[2], x[1]} the weight-2 pins as a
     // thermometer of q, x[0] the weight-1 pin, the channel's bit of byte[2:0].
@@ -290,7 +301,7 @@ module video #(
     always_ff @(posedge clk) begin
         hsync_n <= !hs;
         vsync_n <= !vs;
-`ifndef FRUCTUS_HDMI
+`ifdef VIDEO_DACS
         {red, green, blue} <= vis && !black ? {r_pins, g_pins, b_pins} : 9'd0;
 `endif
     end

@@ -903,9 +903,9 @@ the board it is for:
 | Build | Board | Display | Sound | I/O | Branch prediction | Clock | State |
 |---|---|---|---|---|---|---|---|
 | `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5228 cells of 5280, 29 block RAMs of 30 |
-| `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz | not yet |
-| `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | not yet |
-| `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table, if it fits | 25.2 MHz | not yet |
+| `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
+| `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5243 cells, 20 block RAMs |
+| `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | not yet: a-terminal's hardware, waiting for its program |
 
 - **`b-game`** is for games.
   - **Hardware:** HDMI with its sound (sound off is plain DVI), two USB
@@ -922,7 +922,10 @@ the board it is for:
     table, at the same clock.
 - **`a-embedded`** has no display.
   - **Clock:** the PLL is free for 30 MHz (12 × 80 / 32), the processor's own
-    speed.
+    speed, or more. 30 MHz is a floor: `tools/bitstream.mjs` clocks it at the
+    fastest whole MHz the PLL makes exactly from 12 MHz (30, 33, 36 …) that
+    the best seed clears by 3%. It stays at 30 if the seed only clears 30,
+    and there is no bitstream if no seed clears 30.
   - **What it adds:** the cells, block RAMs and SPRAMs the frame buffers would
     take go to the UART, USB, SPI and sound through Model A's amplifier. They
     also go to the `jmp ra` target table that was removed to make room for USB
@@ -937,15 +940,17 @@ the board it is for:
     keyboard and mouse. The screen goes to both connectors at once.
   - **No sound** (a buzzer for BEL later, perhaps).
   - **No `jmp ra` table:** the terminal has no dynamic dispatch.
-  - **Still needed:** VGA and HDMI at once.
-    `tools/fpga-system.sv` drives one or the other, and VGA takes its clock
-    from the pin, not the PLL.
+  - **Both screens:** `FRUCTUS_VGA` beside `FRUCTUS_HDMI` puts the same pixel
+    byte on the DACs and into HDMI's ROM in the same cycle, at the PLL's
+    25.2 MHz, 0.1% over VGA's 25.175. `tests/hdmi-check.mjs` holds both
+    outputs to the single-output builds, cycle for cycle.
 - **`a-chooser`** is the power-on image, bitstream 0 (see
   `crt/include/fructus/chooser.h`).
   - **What it does:** it shows what is in the flash on both screens and starts
     one.
   - **The UART:** it writes new images into the flash from the host over the
     UART, which is also its debugging line.
+  - **Hardware:** `a-terminal`'s, which fits with the table predictor.
   - **Still needed:**
     - the chooser program;
     - starting another bitstream (`SB_WARMBOOT`);
@@ -962,10 +967,13 @@ iceprog build/flash.bin        # Model A, through its FT2232H
 ```
 
 `tools/bitstream.mjs` synthesises a build the same way `tools/speed.mjs`
-measures it (through `tools/fpga.mjs`). It then places it at seeds 1, 2, 3 …
-and keeps the first seed that meets every clock: the processor's, and HDMI's
-126 MHz serial clock. `b-game.txt` records the commit, the seed, the clocks
-reached and the cells used.
+measures it (through `tools/fpga.mjs`). It then places it at seeds 1 to 8
+and keeps the seed with the most margin. Each build has one or two clocks to
+meet: the processor's, and for HDMI the 126 MHz serial clock. A seed's margin
+is how far its tightest clock is over its target, as a percentage. nextpnr
+places the same netlist at the same seed the same way, so the same commit and
+tools give the same bitstream. `b-game.txt` records the commit, the seed and
+its margin, the clocks reached and the cells used.
 
 `tools/flash-image.mjs` lays out the power-on part of the chooser's flash
 layout:

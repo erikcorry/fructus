@@ -16,6 +16,8 @@
 // with VGA's timing.  Every cycle of a frame must agree: the HDMI address is the
 // blanking code for the syncs outside the visible area, and inside it a byte
 // whose decode through the docs' levels is what the DAC build puts on its pins.
+// And built with FRUCTUS_VGA too, both at once: its pins as the DAC build's
+// and its address as the HDMI build's, every cycle.
 //
 // THE ROM.  Every byte's symbols decode, by the TMDS decoder, to its levels.
 //
@@ -152,13 +154,14 @@ const htot = H.reduce((a, b) => a + b), vtot = V.reduce((a, b) => a + b);
 writeFileSync(`${dir}/mem.hex`, Array.from({ length: 16384 }, () => rand(0x10000).toString(16)).join('\n') + '\n');
 // A palette entry may not be 4 - 7; others are as random as can be.
 const pal = Array.from({ length: 64 }, () => { let v; do v = rand(256); while (v >= 4 && v < 8); return v; });
-const frame = (hdmi) => `
+// n is vga, hdmi, or both: FRUCTUS_HDMI and FRUCTUS_VGA, the DACs and HDMI at once.
+const frame = (n) => { const hdmi = n !== 'vga', dacs = n !== 'hdmi'; return `
 module tb;
   reg clk = 0; always #1 clk = !clk;
   reg [15:0] mem [0:16383]; reg [15:0] q = 0;
   wire rd; wire [13:0] addr; wire hsync_n, vsync_n; wire [9:0] line; wire vblank;
-  ${hdmi ? 'wire [7:0] tmds_addr; reg [7:0] rom_q = 0; always @(posedge clk) rom_q <= tmds_addr;  // the ROM\'s register'
-    : 'wire [2:0] red, green, blue;'}
+  ${hdmi ? 'wire [7:0] tmds_addr; reg [7:0] rom_q = 0; always @(posedge clk) rom_q <= tmds_addr;  // the ROM\'s register' : ''}
+  ${dacs ? 'wire [2:0] red, green, blue;' : ''}
   logic [3:0][9:0] h = {10'd${H[3]}, 10'd${H[2]}, 10'd${H[1]}, 10'd${H[0]}};
   logic [3:0][9:0] v = {10'd${V[3]}, 10'd${V[2]}, 10'd${V[1]}, 10'd${V[0]}};
   reg pal_we = 0; reg [5:0] pal_a = 0; reg [7:0] pal_d = 0;
@@ -168,14 +171,14 @@ module tb;
     .spr_pat_we(pat_we), .spr_pat_addr(pat_a), .spr_pat_data(16'd0),
     .spr_attr_we(attr_we), .spr_attr_addr(attr_a), .spr_attr_data(16'd0),
     .mem_rd(rd), .mem_addr(addr), .mem_rdata(q),
-    .hsync_n, .vsync_n, ${hdmi ? '.tmds_addr,' : '.red, .green, .blue,'} .line, .vblank);
+    .hsync_n, .vsync_n, ${hdmi ? '.tmds_addr,' : ''} ${dacs ? '.red, .green, .blue,' : ''} .line, .vblank);
   always @(posedge clk) if (rd) q <= mem[addr];
   integer f, i, falls = 0; reg vq = 1;
   reg [7:0] pv [0:63];
   initial begin
     $readmemh("${dir}/mem.hex", mem);
     ${pal.map((p, i) => `pv[${i}] = 8'h${p.toString(16)};`).join(' ')}
-    f = $fopen("${dir}/frame-${hdmi ? 'hdmi' : 'vga'}.txt", "w");
+    f = $fopen("${dir}/frame-${n}.txt", "w");
     @(negedge clk);
     for (i = 0; i < 64; i++) begin pal_we = 1; pal_a = i; pal_d = pv[i]; @(negedge clk); end
     pal_we = 0;
@@ -188,15 +191,16 @@ module tb;
     vq <= vsync_n;
     if (vq && !vsync_n) falls <= falls + 1;
     if (falls == 3 && vq && !vsync_n) begin $fclose(f); $finish; end
-    if (falls == 2) ${hdmi ? `$fwrite(f, "%b %b %h\\n", hsync_n, vsync_n, rom_q);`
+    if (falls == 2) ${n === 'both' ? `$fwrite(f, "%b %b %h %b%b%b\\n", hsync_n, vsync_n, rom_q, red, green, blue);`
+      : hdmi ? `$fwrite(f, "%b %b %h\\n", hsync_n, vsync_n, rom_q);`
       : `$fwrite(f, "%b %b %b%b%b\\n", hsync_n, vsync_n, red, green, blue);`}
   end
-endmodule`;
+endmodule`; };
 const V_FILES = 'rtl/video/video.sv rtl/video/timing.sv rtl/video/background.sv rtl/video/foreground.sv rtl/video/sprites.sv';
-for (const hdmi of [false, true]) {
-  const n = hdmi ? 'hdmi' : 'vga';
-  writeFileSync(`${dir}/${n}.sv`, frame(hdmi));
-  execFileSync('sh', ['-c', `iverilog -g2012 ${hdmi ? '-DFRUCTUS_HDMI' : ''} -o ${dir}/${n} ${dir}/${n}.sv ${V_FILES} 2>&1 | grep -v 'sorry\\|warning'; vvp -n ${dir}/${n}`],
+for (const n of ['vga', 'hdmi', 'both']) {
+  writeFileSync(`${dir}/${n}.sv`, frame(n));
+  const defs = { vga: '', hdmi: '-DFRUCTUS_HDMI', both: '-DFRUCTUS_HDMI -DFRUCTUS_VGA' }[n];
+  execFileSync('sh', ['-c', `iverilog -g2012 ${defs} -o ${dir}/${n} ${dir}/${n}.sv ${V_FILES} 2>&1 | grep -v 'sorry\\|warning'; vvp -n ${dir}/${n}`],
     { stdio: 'inherit' });
 }
 const lines = (n) => readFileSync(`${dir}/frame-${n}.txt`, 'utf8').trim().split('\n').map((l) => l.split(' '));
@@ -224,6 +228,19 @@ if (blanks !== htot * vtot - H[3] * V[3]) fail(`${blanks} cycles of blanking`);
 if (pixels !== H[3] * V[3]) fail(`${pixels} visible cycles`);
 if (shown.size < 100) fail(`only ${shown.size} different bytes shown: a weak test`);
 if (!wrong) console.log(`ok    a whole frame agrees with the DAC build: ${pixels} pixels, ${shown.size} different bytes, ${blanks} blanking cycles`);
+
+// BOTH AT ONCE, FRUCTUS_HDMI and FRUCTUS_VGA: every cycle, the DACs' pins
+// as the DAC build's and the HDMI address as the HDMI build's - the two
+// connectors in step, neither a cycle behind the other.
+const C = lines('both');
+let differ = 0;
+if (C.length !== A.length) fail(`both at once: a frame of ${C.length} cycles, wanted ${A.length}`);
+for (let i = 0; i < Math.min(A.length, C.length); i++) {
+  const [hc, vc, ac, pc] = C[i];
+  if (hc !== A[i][0] || vc !== A[i][1] || pc !== A[i][2] || ac !== B[i][2])
+    if (differ++ < 5) fail(`both at once, cycle ${i}: ${C[i].join(' ')} against the DACs' ${A[i].join(' ')} and HDMI's ${B[i].join(' ')}`);
+}
+if (!differ && C.length === A.length) console.log(`ok    VGA and HDMI at once: every cycle of the frame as each build alone`);
 
 if (failed) process.exit(1);
 console.log('ok    hdmi-check');

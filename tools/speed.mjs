@@ -3,7 +3,7 @@
 // speed.mjs - how fast rtl/ runs on an iCE40 UP5K
 // =============================================================================
 //
-//   node tools/speed.mjs [seeds] [--floorplan | --system [--uart] [--usb] [--spi] [--hdmi] [--audio]]
+//   node tools/speed.mjs [seeds] [--floorplan | --system [--uart] [--usb] [--spi] [--hdmi [--vga]] [--audio]]
 //                        [--static-bp] [--jobs N]
 //                                   (or: just speed, just speed-system)
 //
@@ -20,8 +20,9 @@
 // rtl/usb.sv, its low-speed USB host port; --spi with FRUCTUS_SPI, rtl/spi.sv,
 // its SPI port on the flash's pins.  --hdmi with FRUCTUS_HDMI: the
 // display on rtl/video/tmds.sv, the pins in tools/fpga-hdmi.pcf and the serial
-// clock held to 126 MHz.  Then the median is of the pixel clock, the
-// processor's, and the serial clock is reported beside it: it must pass 126.
+// clock held to 126 MHz; --vga with it, FRUCTUS_VGA, the DACs' pins as
+// well.  Then the median is of the pixel clock, the processor's, and the
+// serial clock is reported beside it: it must pass 126.
 //
 // --static-bp builds the processor with FRUCTUS_STATIC_BP: branches guessed
 // backward taken, and no predictor table.
@@ -54,6 +55,7 @@ const o = {
   spi: SYSTEM && args.includes('--spi'),
   hdmi: SYSTEM && args.includes('--hdmi'),
   audio: SYSTEM && args.includes('--audio'),
+  vga: SYSTEM && args.includes('--vga'),
   staticBp: args.includes('--static-bp'),
   floorplan: args.includes('--floorplan'),
 };
@@ -61,7 +63,7 @@ const HDMI = o.hdmi;
 const JOBS = args.includes('--jobs') ? Number(args[args.indexOf('--jobs') + 1]) : Infinity;
 const SEEDS = Number(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--jobs') ?? 16);
 const OUT = (SYSTEM && (o.uart || o.usb || o.spi || o.hdmi || o.audio)
-  ? `build/speed${o.uart ? '-uart' : ''}${o.usb ? '-usb' : ''}${o.spi ? '-spi' : ''}${o.hdmi ? '-hdmi' : ''}${o.audio ? '-audio' : ''}`
+  ? `build/speed${o.uart ? '-uart' : ''}${o.usb ? '-usb' : ''}${o.spi ? '-spi' : ''}${o.hdmi ? '-hdmi' : ''}${o.hdmi && o.vga ? '-vga' : ''}${o.audio ? '-audio' : ''}`
   : SYSTEM ? 'build/speed-system' : 'build/speed') + (o.staticBp ? '-static' : '');
 
 for (const tool of ['yosys', 'nextpnr-ice40'])
