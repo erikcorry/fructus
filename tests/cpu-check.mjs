@@ -38,7 +38,8 @@
 // bench's memory at each halt in build/cpu-mem-N.hex, for looking at one
 // that fails.  FRUCTUS_RTL=dir reads the RTL from dir instead
 // of rtl/, which is how tests/dontcare-check.mjs runs it with its don't-cares
-// filled.
+// filled.  --static-bp builds it with FRUCTUS_STATIC_BP, branches guessed
+// backward taken, and holds it to tools/sim.js's staticBp machine.
 // =============================================================================
 
 import { loadSpec } from '../tools/isa.js';
@@ -47,6 +48,12 @@ import { buildDecoder, decode } from '../tools/decode.js';
 import { execFileSync } from 'node:child_process';
 import { assemble } from './harness.mjs';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+
+// --static-bp: the core built with FRUCTUS_STATIC_BP, against the simulator's
+// staticBp, so the backward-taken guess is held to the same machine.
+const STATIC_BP = process.argv.includes('--static-bp');
+const BP_DEFS = STATIC_BP ? ['-DFRUCTUS_STATIC_BP'] : [];
+const BP_TAG = STATIC_BP ? ' with FRUCTUS_STATIC_BP' : '';
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -802,7 +809,7 @@ for (let p = 0; p < PROGRAMS; p++) {
   // guards, which a random load or store can touch as well as a program
   // written to.
   const io = true;
-  const m = new Machine(spec, { io }).load(bytes, 0);
+  const m = new Machine(spec, { staticBp: STATIC_BP, io }).load(bytes, 0);
   m.mem[VECTOR] = RTI;
   m.mem[GVECTOR] = HALT;
   reg.forEach((v, k) => { m.R[k] = v; });
@@ -811,7 +818,7 @@ for (let p = 0; p < PROGRAMS; p++) {
   // now and then, which instruction a guard trap replaces, since a trap is
   // taken at a cycle, not at an instruction.  So blit mode is held to its
   // twin's pcs and registers, not the plain machine's.
-  const mb = new Machine(spec, { io, blit: true }).load(m.mem, 0);
+  const mb = new Machine(spec, { staticBp: STATIC_BP, io, blit: true }).load(m.mem, 0);
   mb.R.set(m.R);
   // WHETHER A BRANCH IS TAKEN IS NOT WHERE THE pc LANDS: a branch to the
   // very next instruction lands there either way, and the processor still
@@ -820,7 +827,7 @@ for (let p = 0; p < PROGRAMS; p++) {
   // more than the branch's length.
   const run = (m) => {
     const takes = (pc, len) => {
-      const c = new Machine(spec, { io }).load(m.mem, 0);
+      const c = new Machine(spec, { staticBp: STATIC_BP, io }).load(m.mem, 0);
       c.R.set(m.R);
       c.pc = pc;
       c.mem[(pc + 2) & 0xffff] = 1;
@@ -945,19 +952,19 @@ endmodule
 `);
 const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare']
   .map((m) => `${process.env.FRUCTUS_RTL ?? 'rtl'}/${m}.sv`);
-execFileSync('iverilog', ['-g2012', '-o', 'build/cpu-tb.vvp', ...RTL, 'build/cpu-tb.sv'], { stdio: 'inherit' });
+execFileSync('iverilog', ['-g2012', ...BP_DEFS, '-o', 'build/cpu-tb.vvp', ...RTL, 'build/cpu-tb.sv'], { stdio: 'inherit' });
 const out = vvp('build/cpu-tb.vvp');
 
 // AND AGAIN WITH THE SB_MAC16 THAT SYNTHESIS GETS: yosys's own model of the
 // DSP, which checks the instance's parameters.  Every line must be the same, less the $finish, whose time unit
 // the cells' `timescale changes.
 const CELLS = '/usr/share/yosys/ice40/cells_sim.v';
-execFileSync('iverilog', ['-g2012', '-DCPU_CELLS', '-o', 'build/cpu-tb.vvp', CELLS, ...RTL, 'build/cpu-tb.sv'],
+execFileSync('iverilog', ['-g2012', ...BP_DEFS, '-DCPU_CELLS', '-o', 'build/cpu-tb.vvp', CELLS, ...RTL, 'build/cpu-tb.sv'],
              { stdio: ['ignore', 'ignore', 'inherit'] });
 const trace = (text) => text.split('\n').filter((l) => !/\$finish/.test(l)).join('\n');
 const outCells = vvp('build/cpu-tb.vvp');
 if (trace(outCells) !== trace(out)) {
-  console.log('FAIL  rtl/cpu.sv: with yosys\'s SB_MAC16 it runs differently from the plain multiply');
+  console.log(`FAIL  rtl/cpu.sv${BP_TAG}: with yosys's SB_MAC16 it runs differently from the plain multiply`);
   process.exit(1);
 }
 
@@ -1074,7 +1081,7 @@ check(out, false, '');
 // interrupts: a program that never halts runs the interrupt bench's 50000
 // cycles, and when they all do that is minutes saying nothing new.
 if (bad) {
-  console.log(`FAIL  rtl/cpu.sv: ${bad} disagreements with tools/sim.js`);
+  console.log(`FAIL  rtl/cpu.sv${BP_TAG}: ${bad} disagreements with tools/sim.js`);
   process.exit(1);
 }
 
@@ -1082,14 +1089,14 @@ if (bad) {
 // line for line; with it on, the memory hands every word back a second time,
 // a cycle later, on mem_late, as tools/fpga-system.sv does from its own
 // memory - so a late load finds the same bytes, a cycle later.
-execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', '-DBLIT_ON=1\'b0', '-o', 'build/cpu-tb.vvp', ...RTL, 'build/cpu-tb.sv'],
+execFileSync('iverilog', ['-g2012', ...BP_DEFS, '-DFRUCTUS_BLIT', '-DBLIT_ON=1\'b0', '-o', 'build/cpu-tb.vvp', ...RTL, 'build/cpu-tb.sv'],
              { stdio: 'inherit' });
 const outOff = vvp('build/cpu-tb.vvp');
 if (trace(outOff) !== trace(out)) {
-  console.log('FAIL  rtl/cpu.sv: built for blit mode with the mode off, it runs differently');
+  console.log(`FAIL  rtl/cpu.sv${BP_TAG}: built for blit mode with the mode off, it runs differently`);
   process.exit(1);
 }
-execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', '-DBLIT_ON=1\'b1', '-o', 'build/cpu-tb.vvp', ...RTL, 'build/cpu-tb.sv'],
+execFileSync('iverilog', ['-g2012', ...BP_DEFS, '-DFRUCTUS_BLIT', '-DBLIT_ON=1\'b1', '-o', 'build/cpu-tb.vvp', ...RTL, 'build/cpu-tb.sv'],
              { stdio: 'inherit' });
 check(vvp('build/cpu-tb.vvp'), true, 'in blit mode, ');
 for (const f of ['build/cpu-tb.vvp', 'build/cpu-tb.sv']) rmSync(f, { force: true });
@@ -1116,7 +1123,7 @@ for (const f of ['build/cpu-tb.vvp', 'build/cpu-tb.sv']) rmSync(f, { force: true
 // So a program ends as the simulator's run does, or as one whose guard traps
 // are all taken a cycle before the simulator's.
 const finalOf = ({ bytes, reg, io }, exact, blit = false) => {
-  const m = new Machine(spec, { io, blit }).load(bytes, 0);
+  const m = new Machine(spec, { staticBp: STATIC_BP, io, blit }).load(bytes, 0);
   m.mem[VECTOR] = RTI;
   m.mem[GVECTOR] = HALT;
   for (const v of IVECTORS) m.mem[v] = RTI;
@@ -1246,7 +1253,7 @@ endmodule
 let irqTakes = 0;
 for (const blit of [false, true]) {
   const what = blit ? ' in blit mode' : '';
-  execFileSync('iverilog', ['-g2012', ...(blit ? ['-DFRUCTUS_BLIT', '-DBLIT_ON=1\'b1'] : []),
+  execFileSync('iverilog', ['-g2012', ...BP_DEFS, ...(blit ? ['-DFRUCTUS_BLIT', '-DBLIT_ON=1\'b1'] : []),
     '-o', 'build/cpu-irq-tb.vvp', ...RTL, 'build/cpu-irq-tb.sv'], { stdio: 'inherit' });
   const irqOut = vvp('build/cpu-irq-tb.vvp');
   const irqSeen = new Set();
@@ -1289,22 +1296,22 @@ if (bad === 0) {
   // A word instruction took its words whole when it made fewer accesses than
   // it moved bytes: aligned.
   const whole = programs.reduce((n, { trace }) => n + trace.filter((t) => t.mem && t.acc < t.mem).length, 0);
-  console.log(`ok    rtl/cpu.sv: ${PROGRAMS} programs, ${instructions} instructions over `
+  console.log(`ok    rtl/cpu.sv${BP_TAG}: ${PROGRAMS} programs, ${instructions} instructions over `
             + `${all.length + brs.length + jumps.length + loads.length + stores.length} forms, `
             + `${taken} branches taken, ${jumped} jumps, ${moved} memory instructions, ${whole} a word at a time; `
             + `registers, memory, ${accesses} data accesses in order, dispatch cadence and tools/sim.js's cycle counts agree, `
             + `${cycles} cycles to halt, ${squashedMem} loads and stores dispatched and squashed; `
             + `${gtraps} guard traps, ${gtraps - GUARD_PROGRAMS} of them random`);
   for (const k of ['branch behind branch', 'guessed behind branch', 'guessed behind guessed'])
-    if (!nested[k]) { console.log(`FAIL  rtl/cpu.sv: no ${k} squashed - the programs no longer reach it`); process.exit(1); }
-  console.log(`ok    rtl/cpu.sv, two guesses deep, squashed: ` +
+    if (!nested[k]) { console.log(`FAIL  rtl/cpu.sv${BP_TAG}: no ${k} squashed - the programs no longer reach it`); process.exit(1); }
+  console.log(`ok    rtl/cpu.sv${BP_TAG}, two guesses deep, squashed: ` +
               Object.entries(nested).sort().map(([k, n]) => `${n} ${k}`).join(', '));
-  console.log(`ok    rtl/cpu.sv, interrupted: ${PROGRAMS} programs under ${irqTakes} interrupts, `
+  console.log(`ok    rtl/cpu.sv${BP_TAG}, interrupted: ${PROGRAMS} programs under ${irqTakes} interrupts, `
             + `the last at each halt, end as tools/sim.js does without them, their data accesses too`);
   const lateLoads = programs.reduce((n, { trace }) => n + trace.filter((t) => t.late).length, 0);
-  console.log(`ok    rtl/cpu.sv, built for blit mode: the same machine with it off; with it on, `
+  console.log(`ok    rtl/cpu.sv${BP_TAG}, built for blit mode: the same machine with it off; with it on, `
             + `${lateLoads} loads a cycle late, interrupted and not, as predicted`);
 } else {
-  console.log(`FAIL  rtl/cpu.sv: ${bad} disagreements with tools/sim.js`);
+  console.log(`FAIL  rtl/cpu.sv${BP_TAG}: ${bad} disagreements with tools/sim.js`);
   process.exit(1);
 }

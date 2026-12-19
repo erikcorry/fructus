@@ -224,3 +224,18 @@ speed-system seeds='16':
 # The same with the display on HDMI, rtl/video/tmds.sv, and the serial clock too.
 speed-hdmi seeds='16':
     @node tools/speed.mjs {{seeds}} --system --hdmi
+
+# A ready-made build - tools/builds.mjs, README.md's "Builds" - as a bitstream
+# in build/bitstreams/NAME.bin, at the first seed that meets its clocks.
+# `just bitstream --list' says which builds are ready and what the rest lack.
+bitstream *args:
+    @node tools/bitstream.mjs {{args}}
+
+# Every ready build's bitstream, for a release.
+bitstreams:
+    @node tools/bitstream.mjs --all
+
+# A build's bitstream and a program from tools/fcc, as a flash image for
+# iceprog: `just flash-image b-game build/game.bin build/flash.bin'.
+flash-image build prog out *args:
+    @node tools/flash-image.mjs {{build}} {{prog}} -o {{out}} {{args}}

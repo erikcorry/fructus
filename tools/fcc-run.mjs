@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -13,6 +13,9 @@
 // return value falls into exit, exit is a halt, and abort halts with 134.  A
 // program that never halts exits 125 with the pc it was at, and one that
 // touches a guard of the I/O page 124, naming the instruction after it.
+//
+// --static-bp TIMES IT AS THE CORE BUILT WITH FRUCTUS_STATIC_BP, b-game's:
+// every branch guessed taken when it goes backward, with no table.
 //
 // THE MACHINE HAS THE I/O PAGE, [cpu.io] in isa/fructus.toml: its guards
 // trap to [cpu.vectors] io_guard, and the shadows have a word each.  A byte
@@ -114,7 +117,7 @@ import { UsbMouse, MOUSE_KINDS } from './usb-mouse.js';
 const args = process.argv.slice(2);
 let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
-let mouseKind = 'wheel', liveMouse = false;
+let mouseKind = 'wheel', liveMouse = false, staticBp = false;
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
@@ -129,6 +132,7 @@ function number(option, v) {
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--max') max = number(args[i], args[++i]);
   else if (args[i] === '--stats') stats = true;
+  else if (args[i] === '--static-bp') staticBp = true;
   else if (args[i] === '--input') input = readFileSync(args[++i]);
   else if (args[i] === '--paced') paced = true;
   else if (args[i] === '--flash') flashFile = args[++i];
@@ -158,7 +162,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
@@ -174,7 +178,7 @@ if (tty) {
 
 const spec = loadSpec();
 const CONSOLE = spec.cpu.io.console;
-const m = new Machine(spec, { io: true });
+const m = new Machine(spec, { io: true, staticBp });
 m.load(readFileSync(file));
 m.pc = 0;
 m.R[m.named.sp] = 0;      // crt0 sets it from __stack_top

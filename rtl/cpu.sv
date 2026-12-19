@@ -755,7 +755,23 @@ module cpu (
     logic [10:0] blq;                 //   and the word and tag it was
     // Guessed taken: a hit whose counter says so - a miss is guessed not
     // taken - and no branch or guessed ret in the ALU stage.  Flops only.
+    //
+    // WITH FRUCTUS_STATIC_BP THE GUESS IS THE DISPLACEMENT'S SIGN: backward
+    // taken, forward not.  Nothing then reads the table, and synthesis drops
+    // it with gh and everything that learns: in the core alone 2331 LUT4s
+    // against 2459, 661 flops against 790, a block RAM fewer, and 258 cells
+    // in the system with HDMI, its sound and USB, which then fits.
+    // FructusMark -Os -mmul 129.3 against 136.7 at the same clock.  A
+    // branch's cost then depends on its own bytes and its neighbours alone,
+    // never on what ran before, so a program's cycles can be counted from its
+    // code.  Always taken scored 125.2, and always not taken 126.2, for 217
+    // LUT4s more saved: the target's sums and their arms go too.
+`ifdef FRUCTUS_STATIC_BP
+    wire [7:0]  bsd  = pcl[0] ? iw[1][15:8] : iw[1][7:0];   // the displacement
+    wire        btk  = bsd[7] & ~e_cbr & ~e_rp;
+`else
     wire        btk  = bhq & bcq[1] & ~e_cbr & ~e_rp;
+`endif
     wire        pbok = pbr & btk;
     logic       pbq;                  // a predicted branch's target is in tgt_q
     logic       pjq;                  // and a jmp's or call's, read while the bus was busy

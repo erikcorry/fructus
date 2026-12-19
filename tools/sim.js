@@ -335,7 +335,7 @@ export class Machine {
   // shadow words are the shadows.  tools/fcc-run.mjs's machine has it; the
   // tests that use memory anywhere do not.  `blit`: loads but pop take their
   // bytes a cycle late, as rtl/cpu.sv's do in blit mode - only the timing.
-  constructor(spec, { io = false, blit = false } = {}) {
+  constructor(spec, { io = false, blit = false, staticBp = false } = {}) {
     this.spec  = spec;
     this.dec   = buildDecoder(spec);
     this.mem   = new Uint8Array(1 << spec.cpu.addr_bits);
@@ -389,6 +389,9 @@ export class Machine {
     // THE BRANCH PREDICTOR, rtl/cpu.sv's: see predict().  Its table is not
     // reset, as the RAM is not; a reset clears the history.
     this.bpm     = new Uint16Array(256);
+    // With staticBp, the core built with FRUCTUS_STATIC_BP: no table, a
+    // branch guessed taken when it goes backward.
+    this.staticBp = staticBp;
     // writes still to land: see bpPush()
     this.bqAt = new Float64Array(64); this.bqIx = new Uint8Array(64);
     this.bqWay = new Int8Array(64); this.bqV = new Uint8Array(64);
@@ -701,7 +704,7 @@ export class Machine {
     if (k.branch) {
       const t = this.fe.t, prior = this.cbrAt;
       this.cbrAt = t;
-      if (this.predict(t, prior !== t - 2 && this.rpAt !== t - 2)) {
+      if (this.predict(t, prior !== t - 2 && this.rpAt !== t - 2, at)) {
         if (this.wrotePc) return this.cost(1, 0, true);
         return this.cost(1 + this.penalty, this.penalty);
       }
@@ -764,7 +767,9 @@ export class Machine {
   // counter towards the verdict, and a wrong guess without one puts the
   // pattern in way rr, the ways in turn, its counter weak - at the word and
   // tag it looked at, which the branch carries down the pipeline.
-  predict(t, free) {
+  predict(t, free, at) {
+    // FRUCTUS_STATIC_BP: the displacement's sign, the branch's third byte.
+    if (this.staticBp) return free && this.mem[(at + 2) & (this.mem.length - 1)] >= 0x80;
     this.bpDrain(t - 3);
     const gh = this.gh;
     const ix = this.ghRead(t - 2) >> 3, tag = this.ghIn(t - 1) & 7, word = this.bpm[ix];

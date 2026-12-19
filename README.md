@@ -33,7 +33,8 @@ hand!
 
 Most instructions take one cycle, whatever their length, in a three-stage pipeline.
 Full barrel shifter and a 16×16 multiply, either half, in two of the iCE40's DSPs,
-and a dynamic branch predictor in one block RAM, but no cache.  No memory controller
+and a dynamic branch predictor in one block RAM (or, in the game build, a
+static guess), but no cache.  No memory controller
 for off-chip memory.
 
 ![The Fructus opcode map: 169 assigned first bytes in an eight-column grid, coloured by addressing mode, with a key](docs/opcodes.svg)
@@ -231,6 +232,8 @@ tests/                the test suite
 | `npm run map6502` | the same map for the NMOS 6502: `build/6502.html` and `docs/6502.svg` |
 | `npm run rtl` | the generated files in `rtl/`, from the spec |
 | `npm test` | everything, `npm run check` included |
+| `just bitstream <build>` | a ready-made build's bitstream, `build/bitstreams/<build>.bin`: see [Builds](#builds). `--list` has them |
+| `just flash-image <build> <prog.bin> <out>` | that bitstream and a program from `tools/fcc` as a flash image for iceprog. `--full` for the whole 4 MB |
 
 Heading for hardware: [docs/fpga-toolchain.md](docs/fpga-toolchain.md) is the
 open-source iCE40 toolchain, how to install it and the two things that catch
@@ -887,6 +890,98 @@ the instruction after the one that did. `tests/stack-guard.c` recurses into
 the top guard. `rtl/cpu.sv` maps the shadows too and traps on the guards, for
 44 logic cells and no slowest path through any of it, and
 `tools/fpga-system.sv` has the GPU's registers.
+
+## Builds
+
+Each bitstream sets its own clock, using the board's 12 MHz oscillator and the
+UP5K's one PLL, whose settings are part of the bitstream. So one board can run
+a 30 MHz program and a 25.2 MHz game from the same flash. The UP5K has only
+one PLL, so a build with a display runs the processor at the pixel clock.
+[`tools/builds.mjs`](tools/builds.mjs) defines four builds. Each is named for
+the board it is for:
+
+| Build | Board | Display | Sound | I/O | Branch prediction | Clock | State |
+|---|---|---|---|---|---|---|---|
+| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5228 cells of 5280, 29 block RAMs of 30 |
+| `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz | not yet |
+| `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | not yet |
+| `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table, if it fits | 25.2 MHz | not yet |
+
+- **`b-game`** is for games.
+  - **Hardware:** HDMI with its sound (sound off is plain DVI), two USB
+    connectors for keyboards, mice and pads, and the SPI port for data in the
+    flash beyond the 64 KB program.
+  - **No UART:** Model B has no FT2232H.
+  - **Static branch guess:** `FRUCTUS_STATIC_BP` guesses each branch from the
+    sign of its displacement: backward taken, forward not. That drops the
+    predictor's table, which is what makes this build fit. It also makes a
+    program's cycle count depend only on its code, so a frame's budget can be
+    counted ahead of time. `tools/fcc-run.mjs --static-bp` times a program as
+    this core runs it.
+  - **Speed:** FructusMark `-Os -mmul` scores 129.3, against 136.7 with the
+    table, at the same clock.
+- **`a-embedded`** has no display.
+  - **Clock:** the PLL is free for 30 MHz (12 × 80 / 32), the processor's own
+    speed.
+  - **What it adds:** the cells, block RAMs and SPRAMs the frame buffers would
+    take go to the UART, USB, SPI and sound through Model A's amplifier. They
+    also go to the `jmp ra` target table that was removed to make room for USB
+    (51c29ac).
+  - **Still needed:**
+    - a top level without the display;
+    - its PLL;
+    - the table back as an option;
+    - Model A's pins.
+- **`a-terminal`** is the VT100 of `terminal/`.
+  - **Setup:** it talks to a host over the UART, through the USB-C, with a USB
+    keyboard and mouse. The screen goes to both connectors at once.
+  - **No sound** (a buzzer for BEL later, perhaps).
+  - **No `jmp ra` table:** the terminal has no dynamic dispatch.
+  - **Still needed:** VGA and HDMI at once.
+    `tools/fpga-system.sv` drives one or the other, and VGA takes its clock
+    from the pin, not the PLL.
+- **`a-chooser`** is the power-on image, bitstream 0 (see
+  `crt/include/fructus/chooser.h`).
+  - **What it does:** it shows what is in the flash on both screens and starts
+    one.
+  - **The UART:** it writes new images into the flash from the host over the
+    UART, which is also its debugging line.
+  - **Still needed:**
+    - the chooser program;
+    - starting another bitstream (`SB_WARMBOOT`);
+    - writing the flash over the UART.
+
+`just bitstream --list` shows which builds are ready, and what the others still
+need. To build one:
+
+```sh
+just bitstream b-game          # build/bitstreams/b-game.bin, and b-game.txt
+tools/fcc -Os -mmul game.cpp -o build/game
+just flash-image b-game build/game.bin build/flash.bin
+iceprog build/flash.bin        # Model A, through its FT2232H
+```
+
+`tools/bitstream.mjs` synthesises a build the same way `tools/speed.mjs`
+measures it (through `tools/fpga.mjs`). It then places it at seeds 1, 2, 3 …
+and keeps the first seed that meets every clock: the processor's, and HDMI's
+126 MHz serial clock. `b-game.txt` records the commit, the seed, the clocks
+reached and the cells used.
+
+`tools/flash-image.mjs` lays out the power-on part of the chooser's flash
+layout:
+
+| Address | Contents |
+|---|---|
+| 0 | icemulti's header, with every slot pointing at the one bitstream |
+| 0x100000 | the program's 64 KB, which `rtl/spiboot.sv` loads at power-up and whenever the soft boot button is held |
+
+The image is 1.06 MB. `--full` pads it to the flash's 4 MB, for programmers
+that want the whole chip, as flashrom does through Model B's SOIC clip.
+
+**The release's bitstreams are built locally, then uploaded.** `just
+bitstreams` builds every ready build, using the yosys that the figures in this
+README were measured with. Then `build/bitstreams/*.bin` and their `.txt` files
+are attached to the release, beside the toolchain's `.deb`.
 
 ## Performance
 

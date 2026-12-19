@@ -127,6 +127,7 @@ if node tests/rtl-check.mjs; then :; else fail=1; fi
 # them, and to the spec.
 if node tests/depth-check.mjs; then :; else fail=1; fi
 if node tests/cpu-check.mjs; then :; else fail=1; fi
+if node tests/cpu-check.mjs --static-bp; then :; else fail=1; fi
 if node tests/blit-check.mjs; then :; else fail=1; fi
 if node tests/uart-check.mjs; then :; else fail=1; fi
 # The display's line interrupt, in the RTL and in tools/gpu.js alike.
@@ -134,6 +135,7 @@ if node tests/line-irq-check.mjs; then :; else fail=1; fi
 if node tests/usb-check.mjs; then :; else fail=1; fi
 if node tests/spi-check.mjs; then :; else fail=1; fi
 if node tests/boot-check.mjs; then :; else fail=1; fi
+if node tests/flash-image-check.mjs; then :; else fail=1; fi
 # The same three with rtl/'s don't-cares filled - zeros, ones, random bits - as
 # synthesis may fill them: an x that something reads after all passes as x.
 if node tests/dontcare-check.mjs; then :; else fail=1; fi
