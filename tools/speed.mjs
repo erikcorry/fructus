@@ -59,7 +59,7 @@ const OUT = SYSTEM && (UART || USB || SPI || HDMI || AUDIO)
   : SYSTEM ? 'build/speed-system' : 'build/speed';
 const MODULES = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare',
   ...(UART ? ['uart'] : []), ...(USB ? ['usb'] : []), ...(SPI ? ['spi'] : []), ...(AUDIO ? ['audio'] : []),
-  ...(HDMI ? ['video/tmds', 'video/tmds_rom'] : []),
+  ...(HDMI ? ['video/tmds', 'video/tmds_rom'] : []), ...(HDMI && AUDIO ? ['decimate', 'video/island'] : []),
   ...(SYSTEM ? ['spiboot', 'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'] : [])];
 
 const have = async (cmd) => {

@@ -140,6 +140,12 @@
 // WITH FRUCTUS_HDMI, THE DISPLAY LEAVES ON HDMI AND NOT THE DACS: rtl/video/tmds.sv
 // and its ROM, on ports tmds_p and tmds_n, with a PLL on clk12 making every clock;
 // tools/fpga-hdmi.pcf has the pins.  A palette entry may no longer be 4 - 7.
+//
+// WITH FRUCTUS_HDMI AND FRUCTUS_AUDIO, THE SOUND GOES OVER HDMI: the engine
+// paced to 4 x 48 kHz, rtl/decimate.sv to 48 kHz, rtl/video/island.sv into the
+// blanking.  No audio_out, no amplifier: 0x043c bit 0, the amplifier's enable
+// on the DAC board, turns the data islands on at the next vsync, and clear
+// the stream is DVI.  ideas/hdmi-audio.md.
 // =============================================================================
 
 module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests do
@@ -167,7 +173,9 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             , output wire spi_cs0_n, spi_cs1_n
 `endif
 `ifdef FRUCTUS_AUDIO
+`ifndef FRUCTUS_HDMI
             , output logic audio_out, output logic amp_sd_n
+`endif
 `endif
            );
 
@@ -180,8 +188,10 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                     .FILTER_RANGE(3'd1))
         pll (.REFERENCECLK(clk12), .PLLOUTGLOBAL(clk5), .RESETB(1'b1), .BYPASS(1'b0));
     wire [7:0] tmds_addr;
-    tmds hdmi (.ser(clk5), .pclk(clk), .addr(tmds_addr), .tmds_p, .tmds_n);
+    wire [29:0] isl_word;
+    tmds hdmi (.ser(clk5), .pclk(clk), .addr(tmds_addr), .isl(isl_word), .tmds_p, .tmds_n);
     wire hsync_n, vsync_n;
+    wire d_hs, d_vs, d_lead;
 `endif
 
     // THE PROCESSOR'S MEMORY IS FILLED FROM THE FLASH AT POWER-UP, and again
@@ -554,10 +564,27 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // A PROTOTYPE.  Its registers are 0x0440 - 0x047f, write-only: a load
     // reads ram_lo's copy.  0x043c bit 0 is the amplifier's enable.
     wire aw = we_w && mask_w[0];
+    wire [15:0] pcm; wire pcm_we;
+`ifdef FRUCTUS_HDMI
+    // Over HDMI: four samples in 525 clocks, filtered to one, into the islands.
+    wire snd_unused;
+    audio #(.PACE(1'b1), .DAC(1'b0))
+          snd (.clk, .wr(aw && addr_w[15:6] == 10'h011), .wr_addr(addr_w[5:1]),
+               .wr_data(wword_w), .pcm, .pcm_we, .audio_out(snd_unused));
+    wire [15:0] smp; wire smp_ready, smp_ack;
+    decimate fir (.clk, .in_we(pcm_we), .in(pcm), .out(smp), .ready(smp_ready), .ack(smp_ack));
+    logic snd_on = 1'b0;
+    always_ff @(posedge clk) if (aw && addr_w[15:1] == 15'h021e) snd_on <= wword_w[0];
+    island isl (.clk, .on_req(snd_on), .hs(d_hs), .vs(d_vs), .lead(d_lead),
+                .smp, .smp_ready, .smp_ack, .word(isl_word));
+`else
     audio snd (.clk, .wr(aw && addr_w[15:6] == 10'h011), .wr_addr(addr_w[5:1]),
-               .wr_data(wword_w), .audio_out);
+               .wr_data(wword_w), .pcm, .pcm_we, .audio_out);
     initial amp_sd_n = 1'b0;
     always_ff @(posedge clk) if (aw && addr_w[15:1] == 15'h021e) amp_sd_n <= wword_w[0];
+`endif
+`elsif FRUCTUS_HDMI
+    assign isl_word = 30'd0;
 `endif
 
     // --- the registers the hardware changes, read -------------------------------
@@ -638,7 +665,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                .spr_attr_we(attr_we), .spr_attr_addr(attr_i), .spr_attr_data(wword_w),
                .mem_rd(vrd), .mem_addr(vaddr), .mem_rdata(vdata),
 `ifdef FRUCTUS_HDMI
-               .tmds_addr,
+               .tmds_addr, .d_hs, .d_vs, .d_lead,
 `else
                .red, .green, .blue,
 `endif

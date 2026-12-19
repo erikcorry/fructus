@@ -97,7 +97,7 @@ module tb;
   reg [7:0] a [0:${WORDS - 1}];
   integer i = 0, f;
   always #4 ser = !ser;
-  tmds dut (.ser, .pclk, .addr, .tmds_p(p), .tmds_n(n));
+  tmds dut (.ser, .pclk, .addr, .isl(30'd0), .tmds_p(p), .tmds_n(n));
   always @(posedge pclk) begin addr <= a[i]; i <= i + 1; if (i == ${WORDS - 1}) begin $fclose(f); $finish; end end
   initial begin
     $readmemh("${dir}/addrs.hex", a);

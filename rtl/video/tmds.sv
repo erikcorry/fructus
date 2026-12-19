@@ -26,6 +26,12 @@
 // ALL EIGHT PINS MUST BE ON ONE EDGE OF THE DIE, or the placer can't keep every
 // flop near its pad: tools/fpga-hdmi.pcf has pins that are.
 //
+// THE ISLAND'S WORD IS XORED IN AT THE LOAD, in the LUT that already chooses
+// between loading and rotating: load, the ROM's bit, the island's bit and the
+// rotation are its four inputs, so it costs nothing.  `isl' is a flop on the
+// pixel clock, like the ROM's register, so it crosses as safely.  With no
+// sound it is 0.
+//
 // THE RING IS SELF-STARTING, since an iCE40 flop can't start at 1.
 // =============================================================================
 
@@ -50,6 +56,7 @@ module tmds (
     input  logic       ser,       // five times the pixel clock
     output wire        pclk,      // the pixel clock, on a global buffer
     input  logic [7:0] addr,      // tmds_rom's: a pixel byte, or blanking at 4 - 7
+    input  logic [29:0] isl,      // rtl/video/island.sv's, XORed into the ROM's word
     output wire  [3:0] tmds_p,    // [0] blue, [1] green, [2] red, [3] clock
     output wire  [3:0] tmds_n
 );
@@ -70,9 +77,9 @@ module tmds (
     logic ck0 = 1'b0, ck1 = 1'b0;
     always_ff @(posedge ser) begin
         load_b <= ring[1];  load_g <= ring[1];  load_r <= ring[1];
-        sb <= load_b ? word[9:0]   : {sb[1:0], sb[9:2]};
-        sg <= load_g ? word[19:10] : {sg[1:0], sg[9:2]};
-        sr <= load_r ? word[29:20] : {sr[1:0], sr[9:2]};
+        sb <= load_b ? word[9:0]   ^ isl[9:0]   : {sb[1:0], sb[9:2]};
+        sg <= load_g ? word[19:10] ^ isl[19:10] : {sg[1:0], sg[9:2]};
+        sr <= load_r ? word[29:20] ^ isl[29:20] : {sr[1:0], sr[9:2]};
         // 1111100000, in step with the shifters: a word's first pair in state 3.
         ck0 <= ring[2] | ring[3] | ring[4];
         ck1 <= ring[2] | ring[3];

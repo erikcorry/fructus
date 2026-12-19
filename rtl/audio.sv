@@ -28,17 +28,39 @@
 // THE NUMBERS.  A state word is 32 bits, Q1.31, read back by B as its high
 // half, Q1.15.  A is Q0.16: a product adds A/65536 times B, so A's range is
 // -0.5 .. 0.5 and two steps make a gain of one.
+//
+// PACE, FOR HDMI: FOUR SAMPLES IN 525 CLOCKS.  At HDMI's 25.2 MHz one 48 kHz
+// sample is 525 clocks, 4 x 128 + 13, so after every fourth sample the step
+// waits 13 clocks at row 126, which only holds (tools/gen-audio.js checks).
+// The samples come out at exactly 192 kHz in the engine's own time, as a
+// voice's phase steps once a sample, not once a clock: the pause distorts
+// nothing.  A frequency word plays 192 / 196.875 as high as without, 2.5% flat
+// (ideas/hdmi-audio.md).  `pcm' and `pcm_we' give each sample to
+// rtl/decimate.sv.  DAC = 0 leaves out the sigma-delta and its SB_MAC16.
 // =============================================================================
-
-module audio (input  logic clk,
+module audio #(parameter bit PACE = 1'b0, parameter bit DAC = 1'b1)
+             (input  logic clk,
               input  logic wr,              // the processor writes a register
               input  logic [4:0] wr_addr,   // its word, 0x0440 + 2 * wr_addr
               input  logic [15:0] wr_data,
+              output logic [15:0] pcm,      // a sample, signed, while pcm_we
+              output logic pcm_we,
               output logic audio_out);      // the sigma-delta bitstream
 
     // --- the program ---------------------------------------------------------
     logic [6:0] step = 7'd0;
-    always_ff @(posedge clk) step <= step + 7'd1;
+    logic [3:0] pause = 4'd0;
+    logic [1:0] runs = 2'd0;
+    always_ff @(posedge clk)
+        if (PACE && pause != 4'd0)
+            pause <= pause - 4'd1;
+        else begin
+            step <= step + 7'd1;
+            if (PACE && step == 7'd125) begin
+                runs <= runs + 2'd1;
+                if (runs == 2'd3) pause <= 4'd13;
+            end
+        end
     logic [47:0] rom [0:127];
     initial $readmemh("rtl/audio-step.hex", rom);
     logic [47:0] c;
@@ -98,11 +120,14 @@ module audio (input  logic clk,
         if (we_s) st2h[c_waddr] <= o[31:16];
         s2h <= st2h[c_s2];
     end
-    // The sine, a whole cycle of 256 in its upper half and zeros below.
-    logic [15:0] sine [0:511];
+    // The sine, a whole cycle of 256, in one block RAM.  A step that doesn't
+    // want it gets zeros by clearing `sine_q', not by reading a half of zeros,
+    // which took a block RAM of its own: the AND fits the wave former's LUTs.
+    logic [15:0] sine [0:255];
     initial $readmemh("rtl/audio-sine.hex", sine);
     logic [15:0] t;
-    always_ff @(posedge clk) t <= sine[{c_sine, s1h[15:8]}];
+    logic sine_q = 1'b0;
+    always_ff @(posedge clk) begin t <= sine[s1h[15:8]]; sine_q <= c_sine; end
 `ifndef SYNTHESIS
     // A block RAM's output starts at 0; iverilog's would start unknown.
     initial begin c = 48'd0; r = 16'd0; s1h = 16'd0; s1l = 16'd0; s2h = 16'd0; t = 16'd0; end
@@ -130,7 +155,7 @@ module audio (input  logic clk,
     wire [15:0] pt = c_wtri ? tri_w : s1h;
     logic [15:0] w = 16'd0;
     always_ff @(posedge clk)
-        if (c_wl) w <= r | t | pt | {{8{c_wnoise}} & lfsr[16:9], 8'd0};
+        if (c_wl) w <= r | (t & {16{sine_q}}) | pt | {{8{c_wnoise}} & lfsr[16:9], 8'd0};
 
     // --- the operation's condition ---------------------------------------------
     logic cond;
@@ -198,6 +223,10 @@ module audio (input  logic clk,
     // program says; its top adder adds it to its accumulator every clock, and
     // the carry out is the bit.  The sample is offset binary: the program
     // adds 0x8000 0000.
+    // The sample, as the DAC takes it, made signed.
+    assign pcm = s1h ^ 16'h8000;
+    assign pcm_we = c_dac;
+    if (DAC) begin : g_dac
     wire co;
     SB_MAC16 #(
         .A_REG(1'b1), .B_REG(1'b0), .C_REG(1'b0), .D_REG(1'b0),
@@ -216,4 +245,7 @@ module audio (input  logic clk,
         .O(), .CO(co), .ACCUMCO(), .SIGNEXTOUT()
     );
     always_ff @(posedge clk) audio_out <= co;
+    end else begin : g_nodac
+    assign audio_out = 1'b0;
+    end
 endmodule

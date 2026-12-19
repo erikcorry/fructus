@@ -87,6 +87,9 @@ module video #(
     output logic        vsync_n,
 `ifdef FRUCTUS_HDMI
     output logic [7:0]  tmds_addr,   // rtl/video/tmds.sv's: a byte, or blanking at 4 - 7
+    output logic        d_hs,        // for rtl/video/island.sv, in step with tmds_addr:
+    output logic        d_vs,        // in the sync pulses,
+    output logic        d_lead,      // and the 10 clocks before a visible line's pixels
 `else
     output logic [2:0]  red,
     output logic [2:0]  green,
@@ -292,6 +295,13 @@ module video #(
 `ifdef FRUCTUS_HDMI
     // The ROM's register is where the pins' flops were, so it lines up the same.
     assign tmds_addr = vis ? px : {6'b000001, vs, hs};
+    // HDMI's video preamble and guard band: the last 10 clocks of the back
+    // porch before a visible line.  The vertical state has already moved on to
+    // the coming line, at the end of the last one's pixels.
+    logic [LATENCY:0] lead_dl = '0;
+    always_ff @(posedge clk)
+        lead_dl <= {lead_dl[LATENCY - 1:0], h_state == 2'd2 && h_count < 10'd10 && v_vis};
+    assign d_hs = hs, d_vs = vs, d_lead = lead_dl[LATENCY];
 `endif
 
 endmodule

@@ -207,6 +207,13 @@ for (let i = 0; i < N; i++) {
   if (s.eupd) put(i + 1, 46, 1, 1);
 }
 
+// THE PAUSE.  Built with PACE, for HDMI, rtl/audio.sv holds the step at
+// row PAUSE for 13 more clocks after every fourth sample, 4 x 128 + 13 = 525,
+// one 48 kHz sample.  So that row must do nothing but hold: no addresses for
+// the slot after it, no operation, no write for the slot before.
+const PAUSE = 126;
+if (rows[PAUSE] !== 1n << 22n) throw new Error(`row ${PAUSE} is not a plain hold: the pause needs it to be`);
+
 const hex = (xs, digits) => xs.map((x) => x.toString(16).padStart(digits, '0')).join('\n') + '\n';
 writeFileSync('rtl/audio-step.hex', hex(rows, 12));
 const regs = [...Array(64)].fill(0); regs[R.HALF] = 0x7fff; regs[R.NHALF] = 0x8000;
@@ -215,7 +222,41 @@ const hi = [...Array(64)].fill(0), lo = [...Array(64)].fill(0);
 hi[S.ONEB] = 0x7fff; lo[S.ONEB] = 0xffff; hi[S.KF] = 0x1000; hi[S.OFFSET] = 0x8000;
 writeFileSync('rtl/audio-state-hi.hex', hex(hi, 4));
 writeFileSync('rtl/audio-state-lo.hex', hex(lo, 4));
-const sine = [...Array(512)].map((_, i) => i < 256 ? 0
-  : Math.round(32767 * Math.sin(2 * Math.PI * (i - 256) / 256)) & 0xffff);
+const sine = [...Array(256)].map((_, i) => Math.round(32767 * Math.sin(2 * Math.PI * i / 256)) & 0xffff);
 writeFileSync('rtl/audio-sine.hex', hex(sine, 4));
 console.log(`audio: ${used} of ${N} steps used`);
+
+// --- the decimation filter, rtl/decimate.sv ------------------------------------
+// 192 kHz to 48 kHz, ideas/hdmi-audio.md: clean to 16 kHz, the stopband from
+// 32 kHz, since what lies between 24 and 32 folds into 16 - 24 and stays there.
+// A windowed sinc, Kaiser, cut at 24 kHz, the middle of the transition.
+// Q1.15, summing to exactly 32768: a gain of one at DC.
+const TAPS = 45, FS = 192000, FC = 24000, PASS = 16000, STOP = 32000;
+const beta = 0.1102 * (60 - 8.7);
+const i0 = (x) => { let s = 1, t = 1; for (let k = 1; k < 40; k++) { t *= (x / (2 * k)) ** 2; s += t; } return s; };
+const M = TAPS - 1;
+const ideal = [...Array(TAPS)].map((_, n) => {
+  const x = n - M / 2, f = 2 * FC / FS;
+  const sinc = x === 0 ? f : Math.sin(Math.PI * f * x) / (Math.PI * x);
+  return sinc * i0(beta * Math.sqrt(1 - (2 * n / M - 1) ** 2)) / i0(beta);
+});
+const total = ideal.reduce((a, b) => a + b);
+const fir = ideal.map((h) => Math.round(h / total * 32768));
+fir[M / 2] += 32768 - fir.reduce((a, b) => a + b);
+const gain = (f) => {
+  let re = 0, im = 0;
+  fir.forEach((h, n) => { re += h * Math.cos(2 * Math.PI * f / FS * n); im -= h * Math.sin(2 * Math.PI * f / FS * n); });
+  return 20 * Math.log10(Math.hypot(re, im) / 32768);
+};
+let ripple = 0, stop = -Infinity;
+for (let f = 0; f <= PASS; f += 100) ripple = Math.max(ripple, Math.abs(gain(f)));
+for (let f = STOP; f <= FS / 2; f += 100) stop = Math.max(stop, gain(f));
+if (ripple > 0.1 || stop > -55) throw new Error(`filter: ripple ${ripple.toFixed(3)} dB, stopband ${stop.toFixed(1)} dB`);
+// One block RAM: the history's ring at 0 - 63, the coefficients from 64.
+// h[j] at 64 + {j[5:2], ~j[1:0]}, as the ring has sample j back at
+// {newest - j[5:2], ~j[1:0]}: the two addresses share their low bits.
+const firmem = [...Array(256)].fill(0);
+fir.forEach((h, n) => { firmem[64 + (n & ~3) + (3 - (n & 3))] = h & 0xffff; });
+writeFileSync('rtl/audio-fir.hex', hex(firmem, 4));
+console.log(`fir: ${TAPS} taps, passband to ${PASS / 1000} kHz within ${ripple.toFixed(3)} dB, `
+  + `${-stop.toFixed(1)} dB down from ${STOP / 1000} kHz`);
