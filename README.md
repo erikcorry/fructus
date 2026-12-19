@@ -233,7 +233,8 @@ tests/                the test suite
 | `npm run rtl` | the generated files in `rtl/`, from the spec |
 | `npm test` | everything, `npm run check` included |
 | `just bitstream <build>` | a ready-made build's bitstream, `build/bitstreams/<build>.bin`: see [Builds](#builds). `--list` has them |
-| `just flash-image <build> <prog.bin> <out>` | that bitstream and a program from `tools/fcc` as a flash image for iceprog. `--full` for the whole 4 MB |
+| `just flash-image <build> <prog.bin> <out>` | that bitstream and a program from `tools/fcc` as a flash image for iceprog. `--entry entry.json` adds a chooser entry and its program, `--full` pads to the whole 4 MB |
+| `just chooser [<build>]`, `just chooser-show` | [the chooser](chooser/README.md) and its demo entries as a flash image; on the simulator in a window, with `fcc-run --tty`, so that the terminal entry gets a shell: until the chooser's soft boot its UART lines go to stderr and the shell waits |
 
 Heading for hardware: [docs/fpga-toolchain.md](docs/fpga-toolchain.md) is the
 open-source iCE40 toolchain, how to install it and the two things that catch
@@ -310,7 +311,7 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 | `spi.h` | the SPI port and the flash on it | inline |
 | `usb.h` | the low-speed USB host port | inline |
 | `audio.h` | the sound engine: three voices | inline |
-| `chooser.h` | the flash's directory of bootable images | declarations only |
+| `chooser.h` | the flash's directory of bootable images, for [`chooser/`](chooser/README.md) | declarations only |
 
 So most of a driver is the header itself, compiled into the program, and
 only the console and the interrupt-driven event queue, with the vector table
@@ -876,8 +877,10 @@ interrupt does, when the third select is not in use. Mode 0 at the system's cloc
 window, reads it with bit 15 `busy`. The control word at 0x043a has the four
 selects and `stream`, with which a load that finds the port idle sends the
 next byte, so a block is read at a load a byte; writing it ends any byte under
-way. `crt/include/fructus/spi.h` has `fructus_flash_read()`, the JEDEC ID,
-erase and program. `tools/fcc-run.mjs --flash FILE` puts `tools/flash.js`, a
+way. A store to 0x043e, `spi_boot`, boots again from the flash: the 64 KB
+at the stored byte's page, `fructus_spi_boot()`, which is how the
+[chooser](chooser/README.md) starts a program. `crt/include/fructus/spi.h`
+has `fructus_flash_read()`, the JEDEC ID, erase and program. `tools/fcc-run.mjs --flash FILE` puts `tools/flash.js`, a
 model of the board's W25Q32JV, behind the flash's select, and
 `tests/spi-check.mjs` runs `tests/spi.c` on it and on the RTL and holds the
 two alike. With the UART and USB, the system is 4966 logic cells against 4921,
@@ -902,10 +905,10 @@ the board it is for:
 
 | Build | Board | Display | Sound | I/O | Branch prediction | Clock | State |
 |---|---|---|---|---|---|---|---|
-| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5228 cells of 5280, 29 block RAMs of 30 |
+| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5260 cells of 5280, 29 block RAMs of 30 |
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
-| `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5243 cells, 20 block RAMs |
-| `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | not yet: a-terminal's hardware, waiting for its program |
+| `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5271 cells, 20 block RAMs |
+| `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: a-terminal's hardware, with [the chooser](chooser/README.md) |
 
 - **`b-game`** is for games.
   - **Hardware:** HDMI with its sound (sound off is plain DVI), two USB
@@ -946,16 +949,22 @@ the board it is for:
     byte on the DACs and into HDMI's ROM in the same cycle, at the PLL's
     25.2 MHz, 0.1% over VGA's 25.175. `tests/hdmi-check.mjs` holds both
     outputs to the single-output builds, cycle for cycle.
-- **`a-chooser`** is the power-on image, bitstream 0 (see
-  `crt/include/fructus/chooser.h`).
-  - **What it does:** it shows what is in the flash on both screens and starts
-    one.
-  - **The UART:** it writes new images into the flash from the host over the
-    UART, which is also its debugging line.
+- **`a-chooser`** is the power-on image, bitstream 0, and its program is
+  [`chooser/`](chooser/README.md).
+  - **What it does:** it shows the flash's entries
+    (`crt/include/fructus/chooser.h`) on both screens: under the Fructus
+    logo, a strip of icons with a sprite each, and the chosen one's
+    description and QR code. It starts the chosen one with a soft boot: a
+    store to `spi_boot` reloads memory from that entry's 64 KB.
+  - **The logo** is a slanted 3 × 5 font in 8 × 8 glyphs of the colour font,
+    antialiased, made by `chooser/logo.mjs`. Every 5 seconds a yellow band
+    moves down it a line a frame, by flipping between the two frame
+    buffers.
+  - **The UART:** its debugging line, and the keys as a VT100 sends them.
   - **Hardware:** `a-terminal`'s, which fits with the table predictor.
   - **Still needed:**
-    - the chooser program;
-    - starting another bitstream (`SB_WARMBOOT`);
+    - starting an entry for another bitstream (`SB_WARMBOOT`), and a way
+      for that bitstream to find its image;
     - writing the flash over the UART.
 
 `just bitstream --list` shows which builds are ready, and what the others still
@@ -977,16 +986,19 @@ places the same netlist at the same seed the same way, so the same commit and
 tools give the same bitstream. `b-game.txt` records the commit, the seed and
 its margin, the clocks reached and the cells used.
 
-`tools/flash-image.mjs` lays out the power-on part of the chooser's flash
-layout:
+`tools/flash-image.mjs` lays out the chooser's flash layout:
 
 | Address | Contents |
 |---|---|
 | 0 | icemulti's header, with every slot pointing at the one bitstream |
 | 0x100000 | the program's 64 KB, which `rtl/spiboot.sv` loads at power-up and whenever the soft boot button is held |
+| 0x110000 | with `--entry`, the chooser's entries, 8 KB each, from `tools/chooser-entry.mjs` |
+| 0x200000 | and their programs, 64 KB each: entry k's is page 0x20 + k |
 
-The image is 1.06 MB. `--full` pads it to the flash's 4 MB, for programmers
-that want the whole chip, as flashrom does through Model B's SOIC clip.
+With no entries the image is 1.06 MB. `--full` pads it to the flash's 4 MB,
+for programmers that want the whole chip, as flashrom does through Model B's
+SOIC clip. A build of `none` leaves out the bitstream, for
+`tools/fcc-run.mjs --flash`.
 
 **CoreMark for each build**, at its clock and with its branch predictor. A
 build's cycles per iteration depend on the predictor, not on the clock:

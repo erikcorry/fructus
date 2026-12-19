@@ -569,6 +569,11 @@ pin     = 4      # the board's irq pin low, while [cpu.io] irq_pin bit 0 is set
 #                           program using it keeps from interrupting
 #                    A write ends any byte under way.  Reads as the value
 #                    last written
+#     spi_boot       a store boots again from the flash, as at power-up but
+#                    from the 64 KB at its low byte << 16: the processor and
+#                    the devices are reset and the image loaded at 0.  The
+#                    flash must not be selected.  The boot button reads
+#                    0x100000's again, the chooser's
 #
 # A STATUS OF ZERO IS IDLE, so that on a machine without the UART - its words
 # plain memory, zero unless written - a program waiting for `busy' to clear
@@ -596,6 +601,7 @@ usb_status  = 0x0432
 usb_ctrl    = 0x0434
 spi_data    = 0x0438   # the SPI port's, above
 spi_ctrl    = 0x043a
+spi_boot    = 0x043e   # write-only; 0x043c is the sound's, tools/fpga-system.sv
 
 
 # =============================================================================

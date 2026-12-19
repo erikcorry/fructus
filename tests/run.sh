@@ -136,6 +136,8 @@ if node tests/usb-check.mjs; then :; else fail=1; fi
 if node tests/spi-check.mjs; then :; else fail=1; fi
 if node tests/boot-check.mjs; then :; else fail=1; fi
 if node tests/flash-image-check.mjs; then :; else fail=1; fi
+# The chooser: its entries, QR codes, flash layout, and the program on the simulator.
+if node tests/chooser-check.mjs; then :; else fail=1; fi
 # The same three with rtl/'s don't-cares filled - zeros, ones, random bits - as
 # synthesis may fill them: an x that something reads after all passes as x.
 if node tests/dontcare-check.mjs; then :; else fail=1; fi

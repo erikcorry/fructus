@@ -31,6 +31,7 @@ extern "C" {
 
 extern volatile uint16_t __spi_data;
 extern volatile uint16_t __spi_ctrl;
+extern volatile uint16_t __spi_boot;
 
 /* __spi_data, loaded: the byte received, and whether one is on the wire.  */
 #define FRUCTUS_SPI_BUSY    0x8000
@@ -183,6 +184,22 @@ fructus_flash_program (uint32_t addr, const void *buf, uint16_t n)
     fructus_spi_xfer (*p++);
   fructus_spi_select (0);
   fructus_flash_wait ();
+}
+
+/* BOOT AGAIN, from the 64 KB at page << 16 of the flash: the processor and
+   the devices are reset and the image loaded at 0, as rtl/spiboot.sv does at
+   power-up.  0x10 is the power-on image, the chooser's; an entry's is
+   CHOOSER_PAGE (k) in fructus/chooser.h.  The flash is deselected first,
+   since spiboot's read command would otherwise go on from whatever command
+   was under way.  The frame buffers keep what they show until the image
+   draws its own.  Never returns: the store is the last thing the program
+   does.  */
+static inline void __attribute__ ((noreturn))
+fructus_spi_boot (uint8_t page)
+{
+  __spi_ctrl = 0;
+  __spi_boot = page;
+  for (;;) ;
 }
 
 #ifdef __cplusplus

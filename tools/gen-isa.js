@@ -89,6 +89,8 @@ if (spiWords.some((a) => typeof a !== 'number' || a & 1 || shadowWords.includes(
                          || uartWords.includes(a) || usbWords.includes(a))
     || io.spi_data !== (io.usb_data | 8) || io.spi_ctrl !== io.spi_data + 2)
   fail('[cpu.io]: spi_data must be usb_data with bit 3 set, and spi_ctrl the word after it');
+if (io.spi_boot !== io.spi_data + 6)
+  fail('[cpu.io]: spi_boot must be the third word after spi_data, past the sound\'s 0x043c');
 if (typeof io.irq_pin !== 'number' || io.irq_pin & 1 || io.irq_pin < io.page + 0x10 || io.irq_pin >= io.page + 0x80
     || [...shadowWords, ...uartWords, ...usbWords, ...spiWords].includes(io.irq_pin) || (io.irq_pin & ~3) === io.cycles)
   fail('[cpu.io]: irq_pin must be an even word of its own in the processor\'s half');
@@ -186,6 +188,7 @@ ${irqs.map(([k, n]) => `\`define FRUCTUS_IRQ_${k.toUpperCase()} ${n}`).join('\n'
 // [cpu.io]: the SPI port's - tools/fpga-system.sv's, with FRUCTUS_SPI.
 \`define FRUCTUS_IO_SPI_DATA    16'h${hex(io.spi_data, 4)}
 \`define FRUCTUS_IO_SPI_CTRL    16'h${hex(io.spi_ctrl, 4)}
+\`define FRUCTUS_IO_SPI_BOOT    16'h${hex(io.spi_boot, 4)}
 
 // The registers the exception routines and the block moves name.
 \`define FRUCTUS_REG_SP 3'd${sp}

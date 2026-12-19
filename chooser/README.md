@@ -1,0 +1,126 @@
+# The chooser
+
+The power-on program of Model A's `a-chooser` build. It shows what is in the
+flash, a strip of icons with a sprite each, and starts the one chosen. The
+boot button always comes back to it.
+
+```sh
+just chooser-show            # the demo entries, in a window, on the simulator
+just chooser a-chooser       # the same, with the bitstream: build/chooser-flash.bin for iceprog
+```
+
+Left and right choose, Home and End go to the ends, and Enter starts. The keys
+come from a USB keyboard, or from the UART as a VT100 sends them.
+
+## An entry
+
+Each entry is 8 KB in the flash, `struct chooser_entry` in
+[`crt/include/fructus/chooser.h`](../crt/include/fructus/chooser.h). It goes
+with the 64 KB program it starts. `tools/chooser-entry.mjs` makes one from a
+JSON file and two pictures, and `tools/flash-image.mjs --entry` puts each one
+in its slot:
+
+```json
+{
+  "name":        ["Teletext", "viewer"],
+  "version":     "0.1",
+  "author":      ["Erik", "Corry"],
+  "description": "Wrapped at 40 characters, ten lines at most.",
+  "url":         "https://github.com/erikcorry/fructus",
+  "icon":        "teletext.ppm",
+  "looks":       "teletext-looks.ppm",
+  "timeline":    [[0, 24, -16, 10], [1, 24, -16, 10], [2, 24, -16, 0]],
+  "bitstream":   0,
+  "program":     "../../build/teletext.bin"
+}
+```
+
+`entries/` has four demo entries.
+
+### The text
+
+- **Under the icon:**
+  - the name, two lines of 9 characters;
+  - the version, 9 characters;
+  - the author, three lines of 9 characters.
+
+  They're centred.
+- **For the chosen entry:** the description, ten lines of 40 characters.
+
+All text is ASCII.
+
+### The QR code
+
+The QR code comes from `url`, up to 53 bytes. It's encoded on the host by
+`tools/qr.mjs`, so the chooser stores and shows only the modules.
+
+### The pictures
+
+Pictures are **PPM**, P6 or P3, which most paint programs can save.
+Each pixel becomes the nearest of the display's 216 colours.
+
+- **The icon** is 52 × 39.
+- **The looks** are the sprite's appearances: up to 16 of 24 × 21, side by
+  side in one picture.
+  - Magenta (255 0 255) is transparent.
+  - White is the colour every sprite shares.
+  - A look may have **two other colours**, since seven sprites share the
+    palette's fifteen sprite entries.
+
+### The timeline
+
+The timeline is up to 127 steps of `[look, x, y, frames]`:
+- **`x` and `y`** are relative to the icon's top left, and may go past its
+  edges.
+- **`frames`** is how long the step lasts, in 60ths of a second. 0 holds the
+  step for ever.
+
+The timeline loops.
+
+### The bitstream
+
+Only bitstream 0, the chooser's own hardware, can start an entry yet. An
+entry for another bitstream says so when chosen.
+
+## How it starts a program
+
+A store to `spi_boot` (0x043e, `fructus_spi_boot` in
+`crt/include/fructus/spi.h`) reloads memory from the flash and resets
+everything, as at power-up:
+- **Which image:** it reads the 64 KB at the stored byte's page,
+  `CHOOSER_PAGE(k)` = 0x20 + k for entry k.
+- **The display first:** a reset leaves the display's registers alone. So
+  the chooser first puts back what it changed: B is shown, the palette and
+  sprites are zeroed, and the font is at 0x6000.
+
+## On the simulator
+
+`just chooser-show` runs it in a window, the keys as a USB keyboard, with
+`fcc-run --tty`: a shell on the UART for the terminal entry. Until the
+soft boot the chooser's own UART lines go to stderr and the shell's output
+waits, so they aren't typed into the shell and echoed back as Enter.
+`--keyboard` in place of `--tty` is the same without the shell.
+
+## The screen
+
+The screen is drawn whole into one 32 KB frame buffer:
+- **The icon strip** is 39 lines of 640 bytes, about 25 KB.
+- **The text** uses the 5-pixel font, so the 9-character fields fit under
+  the icons.
+- **The QR code** is 1 bpp background pixels 4 wide, one 20-byte row a
+  module row, in grey (palette entry 31) at the bottom right.
+- **The title** is the Fructus logo in the colour font: 2 bits a pixel, so
+  its slanted edges are antialiased, in orange from palette entries 36–38.
+  Its 10 glyphs sit in the 5-pixel font's control codes, which nothing
+  shows: a colour-font glyph row is `font + 128·y + 2c`, the 5-pixel font's
+  `font + 128·y + c`, the same 128 bytes. `logo.mjs` makes `logo.h` from the
+  letters, a 3 × 5 font of half-cell steps, slanted half a cell a row
+  (`node chooser/logo.mjs --header chooser/logo.h --png logo.png` to change
+  them and see the result). "Model A" is a 5-pixel text line below it.
+- **The highlight:** every 5 seconds a yellow band, palette entries 32–34,
+  moves down the logo a line a frame. A line's colours are a pointer in its
+  line table, and the buffer shown can't be written; so `redraw()` draws A
+  and COPYs it to B, and during a pass `shine()` writes the hidden buffer's
+  40 pointers, each to the orange colour line or the yellow one, and flips.
+
+`chooser.cc`'s header has the buffer's map, byte by byte.

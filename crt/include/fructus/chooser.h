@@ -43,6 +43,9 @@ extern "C" {
 #define CHOOSER_ENTRY_SIZE   0x2000
 #define CHOOSER_ENTRY(k)     (0x110000ul + (uint32_t)(k) * CHOOSER_ENTRY_SIZE)
 #define CHOOSER_MEMORY(k)    (0x200000ul + (uint32_t)(k) * 0x10000ul)
+/* The same as fructus_spi_boot's page: the flash's address >> 16.  */
+#define CHOOSER_HOME         0x10       /* the chooser's own image, 0x100000 */
+#define CHOOSER_PAGE(k)      (0x20 + (k))
 
 #define CHOOSER_MAGIC        "FRCH"     /* 4 bytes, no terminator */
 #define CHOOSER_VERSION      1

@@ -210,9 +210,15 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // processor's stores - its boot loop, rtl/cpu.sv - write the flash's byte
     // and not their own, and the register block and the frame buffers take no
     // write, so an image's bytes in the I/O page set no mode.
+    // A SOFT BOOT, with FRUCTUS_SPI: a store to [cpu.io] spi_boot reads the
+    // image at its low byte's 64 KB page instead - the chooser's way to
+    // start an entry, crt/include/fructus/spi.h's fructus_spi_boot.  A flop
+    // here, `go', which spiboot keeps the page of.
     logic rst_q = 1'b0, start = 1'b0;
     logic rst = 1'b0, boot = 1'b0;
-    always_ff @(posedge clk) begin rst_q <= din; start <= rst_q; end
+    logic go = 1'b0; logic [7:0] go_page = 8'h00;
+    wire go_d; wire [7:0] go_page_d;
+    always_ff @(posedge clk) begin rst_q <= din; start <= rst_q; go <= go_d; go_page <= go_page_d; end
     wire [7:0] boot_byte; wire spi_on;
 `ifdef FRUCTUS_SPI
     wire sb_mosi;                        // spiboot's, which the pin has while it reads
@@ -231,10 +237,10 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
         // medians of sixteen, and no seed's critical path starts at the reset.
         wire sb_rst, sb_boot;
 `ifdef FRUCTUS_SPI
-        spiboot sb (.clk, .start, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(sb_mosi),
+        spiboot sb (.clk, .start, .go, .go_page, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(sb_mosi),
                     .miso(flash_miso), .byte_q(boot_byte));
 `else
-        spiboot sb (.clk, .start, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(flash_mosi),
+        spiboot sb (.clk, .start, .go, .go_page, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(flash_mosi),
                     .miso(flash_miso), .byte_q(boot_byte));
 `endif
         always_ff @(posedge clk) begin rst <= sb_rst; boot <= sb_boot; end
@@ -247,6 +253,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `endif
     end
 `ifndef FRUCTUS_SPI
+    assign go_d = 1'b0, go_page_d = 8'h00;
     // The flash's clock, high in the low half of each cycle the read is on.
     // With FRUCTUS_SPI it is the SPI port's too, below.
     SB_IO #(.PIN_TYPE(6'b0100_01)) sck_pad (.PACKAGE_PIN(flash_sck), .OUTPUT_CLK(clk),
@@ -550,6 +557,8 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     wire sw = we_w && mask_w[0];
     wire [7:0] s_byte; wire s_busy, s_on, s_mosi; wire [3:0] s_sel;
     wire s_rd = rld && late_m && ra[15:1] == S_DATA[15:1];   // only in the window
+    localparam [15:0] S_BOOT = `FRUCTUS_IO_SPI_BOOT;
+    assign go_d = sw && addr_w[15:1] == S_BOOT[15:1], go_page_d = wword_w[7:0];
     spi sport (.clk, .rst, .wr_data(sw && addr_w[15:1] == S_DATA[15:1]),
                .wr_ctrl(sw && addr_w[15:1] == S_CTRL[15:1]), .wword(wword_w),
                .rd_data(s_rd), .rx_byte(s_byte), .busy(s_busy), .sel(s_sel),

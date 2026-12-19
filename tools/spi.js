@@ -14,6 +14,10 @@
 // sends 0xff.  A write to spi_ctrl ends the byte under way.  Outside the
 // window a load is the memory beneath, and every store writes it as well.
 //
+// A STORE TO spi_boot calls onBoot(page), if given: rtl/spiboot.sv's soft
+// boot, which tools/fcc-run.mjs makes a reset and a load of the 64 KB at
+// page << 16 of the flash.
+//
 // BUSY IS TIMED BY THE CYCLE COUNTER as each access would capture it - what
 // tools/sim.js's I/O page answers at [cpu.io] cycles, mid-instruction: a
 // load whose count is BUSY_FROM to BUSY_TO after the store's finds the byte
@@ -28,8 +32,8 @@ import { loadSpec } from './isa.js';
 
 export const BUSY_FROM = 1, BUSY_TO = 9;
 
-export function attachSpi(m, { late, flash = null, io = loadSpec().cpu.io } = {}) {
-  const DATA = io.spi_data, CTRL = io.spi_ctrl, CYC = io.cycles;
+export function attachSpi(m, { late, flash = null, io = loadSpec().cpu.io, onBoot = null } = {}) {
+  const DATA = io.spi_data, CTRL = io.spi_ctrl, CYC = io.cycles, BOOT = io.spi_boot;
   const peek = m.peek.bind(m), poke = m.poke.bind(m);
   const now = () => peek(CYC) | peek(CYC + 1) << 8;
   let sel = 0, stream = false, rx = 0xff, before = 0xff, start = -1, hi = null;
@@ -50,6 +54,11 @@ export function attachSpi(m, { late, flash = null, io = loadSpec().cpu.io } = {}
     if (a === DATA) {
       const t = now();
       if (!busy(t)) { send(v & 0xff, t); port.bytes++; }
+    } else if (a === BOOT && onBoot) {
+      // A SOFT BOOT, rtl/spiboot.sv's `go': the 64 KB at the byte's page.
+      // The caller does it between instructions, as reset comes after the
+      // store; a store of a word writes its low byte first, which is this.
+      onBoot(v & 0xff);
     } else if (a === CTRL) {
       const was = sel;
       sel = v & 7 | (v & 16) >> 1;

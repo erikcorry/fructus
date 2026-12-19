@@ -63,20 +63,20 @@ export const BUILDS = {
     mhz: 25.2, serial: 126,
     ready: true,
   },
-  // THE CHOOSER: the power-on image, bitstream 0 - crt/include/fructus/chooser.h.
-  // It shows what is in the flash on both screens, starts one, and writes
-  // new ones into the flash from the host on the USB-C, through the UART,
-  // which is its debugging line as well.  No sound.  The table predictor,
-  // which fits: the hardware is a-terminal's, and only the program differs.
-  // SB_WARMBOOT, to start another bitstream, will take a few cells more.
+  // THE CHOOSER: the power-on image, bitstream 0 - crt/include/fructus/chooser.h,
+  // chooser/chooser.cc.  It shows what is in the flash on both screens and
+  // starts one, by the soft boot of [cpu.io] spi_boot; and it is to write new
+  // ones into the flash from the host on the USB-C, through the UART, which
+  // is its debugging line as well.  No sound.  The table predictor, which
+  // fits: the hardware is a-terminal's, and only the program differs.
   'a-chooser': {
     board: 'Model A',
     summary: 'UART, USB, SPI; VGA and HDMI at once; table predictor',
     fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true },
     mhz: 25.2, serial: 126,
-    ready: false,
+    ready: true,
     missing: [
-      'the chooser program, and starting another bitstream: SB_WARMBOOT',
+      'starting an entry for another bitstream: SB_WARMBOOT, and a way for that bitstream to find its image',
       'writing the flash from the host through the UART',
     ],
   },

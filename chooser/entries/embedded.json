@@ -1,0 +1,11 @@
+{
+  "name": ["Hello", "embedded"],
+  "version": "1.0",
+  "author": ["Erik", "Corry"],
+  "description": "examples/hello.c on a-embedded's bitstream, 1: no display, the CPU at 30 MHz or more.  The chooser cannot start another bitstream yet, so it says so.",
+  "icon": "embedded.ppm",
+  "looks": "embedded-looks.ppm",
+  "timeline": [[0, 36, -2, 20], [1, 36, -2, 20]],
+  "bitstream": 1,
+  "program": "../../build/examples/hello.bin"
+}

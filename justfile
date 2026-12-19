@@ -239,3 +239,24 @@ bitstreams:
 # iceprog: `just flash-image b-game build/game.bin build/flash.bin'.
 flash-image build prog out *args:
     @node tools/flash-image.mjs {{build}} {{prog}} -o {{out}} {{args}}
+
+# The chooser, chooser/chooser.cc, and a flash image with the demo entries in
+# chooser/entries/ and their programs: build/chooser-flash.bin, for the
+# simulator, or with `just chooser a-chooser' the bitstream too, for iceprog.
+chooser build="none":
+    tools/fcc -Os -mmul -T ld/fructus-writethru.ld chooser/chooser.cc terminal/font5.cc -o build/chooser
+    tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc terminal/terminal.cc \
+      terminal/keys.cc terminal/mouse.cc terminal/label.cc terminal/decompose.cc terminal/font.cc \
+      terminal/row.cc terminal/bidi.cc -o build/terminal
+    tools/fcc -Os -T ld/fructus-writethru.ld -Iteletext teletext/main.cc teletext/rx.cc \
+      teletext/screen.cc teletext/font.cc -o build/teletext
+    make -s -C examples display hello
+    node tools/flash-image.mjs {{build}} build/chooser.bin -o build/chooser-flash.bin \
+      --entry chooser/entries/terminal.json --entry chooser/entries/teletext.json \
+      --entry chooser/entries/display.json --entry chooser/entries/embedded.json
+
+# The chooser on the simulator, in a window: left, right and Enter, from a
+# USB keyboard the window types for, as on the board; and a shell on the
+# UART, for the terminal entry.
+chooser-show: chooser
+    node tools/fcc-run.mjs build/chooser.bin --flash build/chooser-flash.bin --tty --scale 2

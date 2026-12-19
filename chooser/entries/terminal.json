@@ -1,0 +1,30 @@
+{
+  "name": [
+    "Terminal",
+    "xterm-ish"
+  ],
+  "version": "0.1",
+  "author": [
+    "Erik",
+    "Corry"
+  ],
+  "description": "An ANSI terminal for a host on the UART, through the USB-C: 80 x 28 cells of 8 x 17 at 230400 baud, a USB keyboard and mouse.  Close enough to xterm for vim and less.",
+  "url": "https://github.com/erikcorry/fructus",
+  "icon": "terminal.ppm",
+  "looks": "terminal-looks.ppm",
+  "timeline": [
+    [
+      0,
+      22,
+      20,
+      30
+    ],
+    [
+      1,
+      22,
+      20,
+      30
+    ]
+  ],
+  "program": "../../build/terminal.bin"
+}

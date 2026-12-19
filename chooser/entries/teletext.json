@@ -1,0 +1,42 @@
+{
+  "name": [
+    "Teletext",
+    "viewer"
+  ],
+  "version": "0.1",
+  "author": [
+    "Erik",
+    "Corry"
+  ],
+  "description": "Teletext pages from the serial line, each drawn whole into the buffer not shown and shown at the next sync, flashing in time.",
+  "url": "https://github.com/erikcorry/fructus",
+  "icon": "teletext.ppm",
+  "looks": "teletext-looks.ppm",
+  "timeline": [
+    [
+      0,
+      24,
+      -16,
+      10
+    ],
+    [
+      1,
+      24,
+      -16,
+      10
+    ],
+    [
+      2,
+      24,
+      -16,
+      10
+    ],
+    [
+      2,
+      24,
+      -16,
+      0
+    ]
+  ],
+  "program": "../../build/teletext.bin"
+}

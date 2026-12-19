@@ -31,6 +31,15 @@
 // reset; leaving reset in cycle T0 = 40 puts that write in cycle 45 + 8m, the
 // middle of the eight.  64 KB takes 8 x 65536 cycles, 17 ms at 30 MHz.
 //
+// A SOFT BOOT, `go', reads another image: the 64 KB at {page, 16'h0000}
+// of the flash, the page `go' comes with.  The system strobes it for a
+// cycle on a store to [cpu.io] spi_boot, which is how the chooser,
+// crt/include/fructus/chooser.h, starts an entry.  From there it is `start'
+// for that one cycle, and everything below is as at power-up.  `start' -
+// the boot button - and power-up read OFFSET's image, the chooser's: the
+// button always comes back to it.  The page is kept, not passed in, so that
+// whatever drives `go' need hold nothing for the 32 cycles of the command.
+//
 // THE END IS A RESET.  The processor's last byte is written in cycle
 // T0 + 8 BYTES - 3, and it is reset in cycle T0 + 8 BYTES, before mar - which
 // wraps at 64 KB - writes another; `boot` drops a cycle later, under the
@@ -42,7 +51,9 @@ module spiboot #(
     parameter int          BYTES  = 65536        // how much of it: from address 0
 ) (
     input  logic       clk,
-    input  logic       start,      // held: boot again from the top
+    input  logic       start,      // held: boot again from the top, OFFSET's image
+    input  logic       go,         // a cycle: boot again, the image at {go_page, 16'h0}
+    input  logic [7:0] go_page,
     output logic       rst,        // -> the processor
     output logic       boot,       // -> the processor, and the memory's data pins
     output logic       on,         // -> the flash: chip select, active high, and
@@ -55,25 +66,37 @@ module spiboot #(
     localparam int END = T0 + 8 * BYTES;   // and the first it is reset again
     localparam int SPI = 32 + 8 * BYTES;   // the last cycle the flash is clocked
     localparam int W   = $clog2(END + 4);
-    localparam logic [31:0] CMD = {8'h03, OFFSET};
+    localparam logic [7:0] HOME = OFFSET[23:16];
+    initial if (OFFSET[15:0] != 16'h0) $error("spiboot: OFFSET must be a 64 KB page");
 
     // Everything comes out of a flop, and so is visible the cycle after the
     // count that set it: each comparison is against the cycle wanted, less one.
     logic [W-1:0] n = '0;
     logic         done = 1'b0;
-    logic [31:0]  sh = CMD;
+    logic [7:0]   page = HOME;
+    // `go' only once a boot is done: no store reaches it before, and so in
+    // simulation an unknown `go' in the first cycle, before the system's
+    // write path has settled, starts nothing.
+    wire          go_ok = go & done;
+    wire          again = start | go_ok;
+    // The page as it will be: the command is loaded on `again''s own edge,
+    // which is the one that sets the page, and a `go' lasts only that cycle.
+    wire  [7:0]   next_page = start ? HOME : go_ok ? go_page : page;
+    wire  [31:0]  cmd = {8'h03, next_page, 16'h0000};
+    logic [31:0]  sh = {8'h03, HOME, 16'h0000};
     logic [7:0]   sr;
     initial begin rst = 1'b1; boot = 1'b1; on = 1'b0; mosi = 1'b0; end
 
     always_ff @(posedge clk) begin
-        if (start)     begin n <= '0; done <= 1'b0; end
+        page <= next_page;
+        if (again)     begin n <= '0; done <= 1'b0; end
         else if (!done) begin n <= n + 1'b1; if (n == W'(END + 3)) done <= 1'b1; end
-        on   <= ~start & ~done & (n < W'(SPI));
-        sh   <= (start | done) ? CMD : {sh[30:0], 1'b0};
+        on   <= ~again & ~done & (n < W'(SPI));
+        sh   <= (again | done) ? cmd : {sh[30:0], 1'b0};
         mosi <= sh[31];
         sr   <= {sr[6:0], miso};
         if (n[2:0] == 3'd1) byte_q <= sr;  // cycles 41 + 8m
-        rst  <= start | (~done & (n < W'(T0 - 1) | n >= W'(END - 1)));
-        boot <= start | (~done & (n < W'(END)));
+        rst  <= again | (~done & (n < W'(T0 - 1) | n >= W'(END - 1)));
+        boot <= again | (~done & (n < W'(END)));
     end
 endmodule

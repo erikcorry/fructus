@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -50,6 +50,8 @@
 // icemulti and iceprog would lay it out.  An erase or a program changes the
 // model only; --flash-save FILE writes it out at the end if one did.  Without
 // --flash, or behind the header's selects, every byte reads 0xff.
+// A store to spi_boot is a soft boot, as rtl/spiboot.sv's: the 64 KB at its
+// page of the flash become memory and the program starts again at 0.
 //
 // THE USB PORT, tools/usb.js as rtl/usb.sv has it, at 0x0430, a transaction
 // at a time: with --usb-keyboard FILE a low-speed keyboard,
@@ -78,6 +80,11 @@
 // after the program stops keeps it open until it is closed or a key is
 // pressed in it.  Without either, the frames are drawn and dropped.
 //
+// --keyboard is the window, as --x11, whose keys are a USB keyboard on
+// connector 0, as --tty below has it, but without the shell: for a program
+// driven by the keys alone, as the chooser is.  The run keeps to the
+// board's clock, and ends when the window is closed.
+//
 // --tty MAKES IT A MACHINE TO USE: the window, as --x11, whose keys are a
 // USB keyboard on connector 0, by tools/x11-keys.js, and whose pointer is a
 // USB mouse on connector 1, by tools/x11-mouse.js, if --usb-keyboard1 or
@@ -94,7 +101,11 @@
 // board's, and ends when the shell does or the window is closed.  --trace
 // says on stderr when each thing happens, the wall's time and the
 // machine's: each X key event, each report the driver takes, the bytes
-// sent and received, and each frame drawn.  --tty-log FILE keeps every
+// sent and received, and each frame drawn.  With --flash the program is
+// taken to be the chooser until its first soft boot: what it sends goes to
+// stderr, not the shell, and the shell's output waits for the program
+// booted, so the chooser's messages are neither typed into the shell nor
+// echoed back as Enter.  --tty-log FILE keeps every
 // byte the shell wrote, and a byte lost to overrun is told on stderr with
 // its offset in FILE, so that a stream that drew wrongly can be replayed.
 // =============================================================================
@@ -119,6 +130,7 @@ let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
 let mouseKind = 'wheel', liveMouse = false, staticBp = false;
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
+let liveKeys = false;
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
 function number(option, v) {
@@ -152,6 +164,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--x11') x11 = true;
   else if (args[i] === '--scale') scale = Math.max(1, Math.round(number(args[i], args[++i])));
   else if (args[i] === '--tty') tty = true;
+  else if (args[i] === '--keyboard') liveKeys = true;
   else if (args[i] === '--trace') trace = true;
   else if (args[i] === '--tty-log') ttyLog = args[++i];
   else if (args[i] === '--tty-command') ttyCommand = args[++i];
@@ -162,10 +175,15 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
+if (liveKeys && !tty) {
+  x11 = true;
+  max = Infinity;
+  texts[0] ??= '';
+}
 if (tty) {
   if (ttyLog) writeFileSync(ttyLog, "");
   x11 = true;
@@ -184,11 +202,16 @@ m.pc = 0;
 m.R[m.named.sp] = 0;      // crt0 sets it from __stack_top
 
 const sent = [];                        // for the shell, at the slice's end
+// With --tty and --flash the program is the chooser, until its first soft
+// boot: what it sends is its own messages, not keys for the shell, so they
+// go to stderr, and the shell's output waits for the program it was meant for.
+let beforeBoot = tty && flashFile !== null;
 const wr8 = m.wr8.bind(m);
 m.wr8 = (a, v) => {
   if ((a & 0xffff) === CONSOLE) {
     m.bus += 1;
-    if (tty) sent.push(v & 0xff);
+    if (beforeBoot) process.stderr.write(String.fromCharCode(v & 0xff));
+    else if (tty) sent.push(v & 0xff);
     else process.stdout.write(String.fromCharCode(v & 0xff));
   }
   else wr8(a, v);
@@ -210,7 +233,7 @@ let next = 0, held = -1, overrun = false, lost = 0, due = -1;
 const CTS_LAG = 3;
 let lag = -1;
 function arrive() {
-  if (!input) return;
+  if (!input || beforeBoot) return;
   if (!paced) {
     if (held < 0 && next < input.length) held = input[next++];
     return;
@@ -265,7 +288,34 @@ m.irq = () => {
 };
 
 const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined);
-attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io });
+// A SOFT BOOT, a store to spi_boot: between this instruction and the next,
+// the 64 KB at page << 16 of the flash becomes memory and the processor
+// starts at 0 as from reset - registers, shadows, interrupts off, the
+// fetcher and predictor's state (set from outside, so dispatch() resets
+// them) - and the SPI port's selects clear.  The display goes on showing
+// what it was, as the hardware's frame buffers keep it; its registers and
+// the other devices' are left as they were, where a reset would clear them.
+let bootPage = -1, boots = 0;
+const spiPort = attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io, onBoot: (page) => { bootPage = page; } });
+const step = m.step.bind(m);
+m.step = (t) => {
+  if (bootPage >= 0) {
+    const at = bootPage << 16;
+    note?.(`soft boot from 0x${at.toString(16)}`);
+    beforeBoot = false;
+    m.mem.set(flash.mem.subarray(at, at + 0x10000));
+    m.R.fill(0);
+    m.pc = 0;
+    m.fe = null;
+    m.halted = m.ie = m.guardHit = m.guardPending = false;
+    m.shadow_sp = m.shadow_isp = m.shadow_lr = 0;
+    m.vector = spec.cpu.vectors.brk;
+    m.poke(spec.cpu.io.spi_ctrl, 0);
+    bootPage = -1;
+    boots++;
+  }
+  return step(t);
+};
 for (let k = 0; k < 2; k++) {
   if (mice[k] !== null) keyboards[k] = new UsbMouse({ text: mice[k], kind: liveMouse ? 'wide' : mouseKind, unplug });
   if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug, ...(hold ? { hold, every: hold + 30 } : {}) });
@@ -275,7 +325,8 @@ const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.
 const T0 = Date.now();
 const note = trace ? (what) => console.error(`fcc-run: ${String(Date.now() - T0).padStart(7)} ms, machine `
                                             + `${(m.cyc / 25175).toFixed(0).padStart(7)} ms: ${what}`) : null;
-const keys = tty ? new X11Keys(keyboards[0]) : null;
+const live = tty || liveKeys;           // keys from the window, at the board's clock
+const keys = live ? new X11Keys(keyboards[0]) : null;
 const onKey = keys && ((down, code, time) => {
   note?.(down === null ? 'X: focus lost' : `X: key ${code} ${down ? 'down' : 'up'}, X time ${time}`);
   keys.key(down, code, time);
@@ -320,7 +371,7 @@ if (tty) {
   shell.stdin.on('error', () => {});
 }
 if (frames) mkdirSync(frames, { recursive: true });
-// With --tty the window has the latest frame, every 30 ms of the wall's at
+// With --tty or --keyboard the window has the latest frame, every 30 ms of the wall's at
 // most, and none that looks as the last did - the terminal's A and B, after
 // a COPY, are the same picture - since drawing one takes as long as a
 // frame of the machine's.
@@ -328,8 +379,8 @@ let latest = null, onScreen = null;
 const gpu = new Gpu(m, {
   onFrame: (pic) => {
     if (frames) writeFileSync(`${frames}/frame-${String(gpu.frames).padStart(4, '0')}.png`, png(pic));
-    if (win && !tty) win.show(pic);
-    if (tty) latest = pic;
+    if (win && !live) win.show(pic);
+    if (live) latest = pic;
     note?.(`frame ${gpu.frames}, buffer ${pic.buffer}`);
   },
 });
@@ -347,9 +398,10 @@ for (;;) {
   if (sent.length) { shell?.stdin.write(Buffer.from(sent)); sent.length = 0; }
   if (why !== 'ran out' || m.count >= max || !win) break;
   if (tty && (win.isClosed || shellStatus !== null)) break;
+  if (live && win.isClosed) break;
   // The program has a mouse, and so an arrow of its own.
   if (liveMouse && !cursorHidden && keyboards[1].configuration) { win.hideCursor(); cursorHidden = true; }
-  if (tty) {
+  if (live) {
     gpu.sync();                         // the display's syncs, which an idle program does not make
     if (Date.now() - refreshed >= 1000) { gpu.refresh(); refreshed = Date.now(); }
     if (latest && latest !== onScreen && Date.now() - drawn >= 30) {
@@ -366,7 +418,7 @@ for (;;) {
                 + (lostAt.length ? `, at ${lostAt.splice(0).join(', ')} in ${ttyLog}` : ''));
     told = lost;
   }
-  const ahead = tty ? (m.cyc - cyc0) / HZ * 1000 - (Date.now() - began) : 0;
+  const ahead = live ? (m.cyc - cyc0) / HZ * 1000 - (Date.now() - began) : 0;
   await new Promise((r) => (ahead > 2 ? setTimeout(r, ahead) : setImmediate(r)));
 }
 if (tty) {
