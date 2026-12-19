@@ -4,6 +4,8 @@ The power-on program of Model A's `a-chooser` build. It shows what is in the
 flash, a strip of icons with a sprite each, and starts the one chosen. The
 boot button always comes back to it.
 
+![The chooser on the simulator, with the four demo entries](screenshot.png)
+
 ```sh
 just chooser-show            # the demo entries, in a window, on the simulator
 just chooser a-chooser       # the same, with the bitstream: build/chooser-flash.bin for iceprog
