@@ -900,21 +900,27 @@ Each bitstream sets its own clock, using the board's 12 MHz oscillator and the
 UP5K's one PLL, whose settings are part of the bitstream. So one board can run
 a 30 MHz program and a 25.2 MHz game from the same flash. The UP5K has only
 one PLL, so a build with a display runs the processor at the pixel clock.
-[`tools/builds.mjs`](tools/builds.mjs) defines four builds. Each is named for
-the board it is for:
+[`tools/builds.mjs`](tools/builds.mjs) defines five builds. Each is named for
+the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
+`b-chooser`. The builds for the other slots are started from it by
+`SB_WARMBOOT` ([`ideas/warmboot.md`](ideas/warmboot.md)):
 
 | Build | Board | Display | Sound | I/O | Branch prediction | Clock | State |
 |---|---|---|---|---|---|---|---|
-| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5260 cells of 5280, 29 block RAMs of 30 |
+| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5274 cells of 5280, 29 block RAMs of 30 |
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
 | `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5271 cells, 20 block RAMs |
 | `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: a-terminal's hardware, with [the chooser](chooser/README.md) |
+| `b-chooser` | Model B | HDMI | none | USB ×2, SPI | the table | 25.2 MHz | **ready**: 5074 cells, 20 block RAMs |
 
 - **`b-game`** is for games.
   - **Hardware:** HDMI with its sound (sound off is plain DVI), two USB
     connectors for keyboards, mice and pads, and the SPI port for data in the
     flash beyond the 64 KB program.
   - **No UART:** Model B has no FT2232H.
+  - **Started from the chooser:** a warm-boot build. `rtl/spiboot.sv` reads
+    the page of the program to load from the word the chooser leaves at
+    address 0, and the boot button goes back to bitstream 0.
   - **Static branch guess:** `FRUCTUS_STATIC_BP` guesses each branch from the
     sign of its displacement: backward taken, forward not. That drops the
     predictor's table, which is what makes this build fit. It also makes a
@@ -963,9 +969,16 @@ the board it is for:
   - **The UART:** its debugging line, and the keys as a VT100 sends them.
   - **Hardware:** `a-terminal`'s, which fits with the table predictor.
   - **Still needed:**
-    - starting an entry for another bitstream (`SB_WARMBOOT`), and a way
-      for that bitstream to find its image;
+    - starting an entry for another bitstream: the `SB_WARMBOOT` register,
+      and the record at address 0 that the warm-boot builds already read;
     - writing the flash over the UART.
+- **`b-chooser`** is Model B's bitstream 0, with the same chooser program.
+  - **Hardware:** HDMI without sound, both USB connectors and the SPI port.
+    Model B has no DACs or FT2232H, so there is no VGA and no UART, and the
+    chooser has no use for sound.
+  - **The same program:** without a UART its registers are plain memory, so
+    the chooser's UART lines go nowhere and nothing arrives.
+  - **Room:** 206 cells and 10 block RAMs spare.
 
 `just bitstream --list` shows which builds are ready, and what the others still
 need. To build one:

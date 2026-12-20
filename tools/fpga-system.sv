@@ -220,6 +220,12 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     wire go_d; wire [7:0] go_page_d;
     always_ff @(posedge clk) begin rst_q <= din; start <= rst_q; go <= go_d; go_page <= go_page_d; end
     wire [7:0] boot_byte; wire spi_on;
+    wire [15:0] word0;                   // ram_lo's word, which is word 0 under reset
+`ifdef FRUCTUS_WARMBOOT
+    localparam bit WARM = 1;
+`else
+    localparam bit WARM = 0;
+`endif
 `ifdef FRUCTUS_SPI
     wire sb_mosi;                        // spiboot's, which the pin has while it reads
 `endif
@@ -235,13 +241,19 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
         // flop at 0, in which it does nothing.  The system measures the same,
         // 29.63 MHz (28.0 .. 30.6) against 29.70, and 4464 cells against 4489,
         // medians of sixteen, and no seed's critical path starts at the reset.
-        wire sb_rst, sb_boot;
+        wire sb_rst, sb_boot, sb_home;
+        // WARMBOOT (a bitstream other than the chooser's): the button goes
+        // back to bitstream 0, as does a boot with no record at word 0.
+        wire sb_start = WARM ? 1'b0 : start;
+        if (WARM) begin : g_warm
+            SB_WARMBOOT wb (.BOOT(start | sb_home), .S1(1'b0), .S0(1'b0));
+        end
 `ifdef FRUCTUS_SPI
-        spiboot sb (.clk, .start, .go, .go_page, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(sb_mosi),
-                    .miso(flash_miso), .byte_q(boot_byte));
+        spiboot #(.WARM(WARM)) sb (.clk, .start(sb_start), .go, .go_page, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(sb_mosi),
+                    .miso(flash_miso), .byte_q(boot_byte), .word0, .home(sb_home));
 `else
-        spiboot sb (.clk, .start, .go, .go_page, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(flash_mosi),
-                    .miso(flash_miso), .byte_q(boot_byte));
+        spiboot #(.WARM(WARM)) sb (.clk, .start(sb_start), .go, .go_page, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(flash_mosi),
+                    .miso(flash_miso), .byte_q(boot_byte), .word0, .home(sb_home));
 `endif
         always_ff @(posedge clk) begin rst <= sb_rst; boot <= sb_boot; end
     end else begin : g_noboot
@@ -318,6 +330,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 
     // --- the processor's own 64 KB ----------------------------------------------
     wire [15:0] lo_word, hi_word;
+    assign word0 = lo_word;
     wire [15:0] mdata = boot ? {boot_byte, boot_byte} : wdata;
     SB_SPRAM256KA ram_lo (.ADDRESS(addr[14:1]), .DATAIN(mdata),
                           .MASKWREN(we && !whi ? mask : 4'h0), .WREN(we && !whi),

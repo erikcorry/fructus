@@ -16,6 +16,9 @@
 //              header says what each adds
 //   vga        with hdmi, FRUCTUS_VGA: the DACs' pins as well
 //   staticBp   FRUCTUS_STATIC_BP: branches guessed backward taken, no table
+//   warmboot   FRUCTUS_WARMBOOT: started by SB_WARMBOOT from bitstream 0, the
+//              chooser, with the program's page at address 0; the button
+//              goes back to it (rtl/spiboot.sv)
 //   floorplan  tools/fpga-top.py's placement, for the processor alone
 //   pll        { divf, divq }: FRUCTUS_PLL_DIVF and _DIVQ, the PLL's settings
 //              for a top level whose clock is not fixed by a display: pll()
@@ -42,6 +45,7 @@ export function defines(o) {
   return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '')
     + (o.spi ? '-DFRUCTUS_SPI ' : '') + (o.hdmi ? '-DFRUCTUS_HDMI ' : '') + (o.audio ? '-DFRUCTUS_AUDIO ' : '')
     + (o.hdmi && o.vga ? '-DFRUCTUS_VGA ' : '') + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '')
+    + (o.warmboot ? '-DFRUCTUS_WARMBOOT ' : '')
     + (o.pll ? `-DFRUCTUS_PLL_DIVF=${o.pll.divf} -DFRUCTUS_PLL_DIVQ=${o.pll.divq} ` : '');
 }
 

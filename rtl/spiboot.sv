@@ -40,6 +40,14 @@
 // button always comes back to it.  The page is kept, not passed in, so that
 // whatever drives `go' need hold nothing for the 32 cycles of the command.
 //
+// WARM, A BITSTREAM STARTED BY SB_WARMBOOT from the chooser's, bitstream 0
+// (tools/builds.mjs's `warmboot').  Its first boot after configuration
+// starts with the flash deselected, and in cycle 7 takes the memory's word 0,
+// which is there under reset since the processor's address is 0.  The
+// chooser left {~page, page} there: a good one boots again at its page, and
+// any other word sets `home', which goes back to bitstream 0.  Only the first
+// boot looks, as by the next address 0 is the program's.  ideas/warmboot.md.
+//
 // THE END IS A RESET.  The processor's last byte is written in cycle
 // T0 + 8 BYTES - 3, and it is reset in cycle T0 + 8 BYTES, before mar - which
 // wraps at 64 KB - writes another; `boot` drops a cycle later, under the
@@ -48,7 +56,8 @@
 
 module spiboot #(
     parameter logic [23:0] OFFSET = 24'h100000,  // where in the flash the image is
-    parameter int          BYTES  = 65536        // how much of it: from address 0
+    parameter int          BYTES  = 65536,       // how much of it: from address 0
+    parameter bit          WARM   = 0            // entered by SB_WARMBOOT: the page from word 0
 ) (
     input  logic       clk,
     input  logic       start,      // held: boot again from the top, OFFSET's image
@@ -60,7 +69,9 @@ module spiboot #(
                                    //    the clock's falling-edge half
     output logic       mosi,
     input  logic       miso,
-    output logic [7:0] byte_q      // -> the memory's data pins, while `boot`
+    output logic [7:0] byte_q,     // -> the memory's data pins, while `boot`
+    input  logic [15:0] word0,     // <- the memory's word at 0, under reset: WARM's record
+    output logic       home        // -> SB_WARMBOOT: no record, back to bitstream 0
 );
     localparam int T0  = 40;               // the processor's first cycle out of reset
     localparam int END = T0 + 8 * BYTES;   // and the first it is reset again
@@ -78,10 +89,22 @@ module spiboot #(
     // simulation an unknown `go' in the first cycle, before the system's
     // write path has settled, starts nothing.
     wire          go_ok = go & done;
-    wire          again = start | go_ok;
+    // WARM: the first boot after configuration starts with the flash
+    // deselected, and in its cycle 7 the memory's word 0, there under reset,
+    // is read as {~page, page}.  A good one boots again at its page; any
+    // other goes home, to bitstream 0.
+    logic         first = WARM;
+    wire          rec = WARM & first & (n[2:0] == 3'd7);
+    wire          rec_ok = rec & (word0[15:8] == ~word0[7:0]);
+    initial home = 1'b0;
+    always_ff @(posedge clk) if (WARM) begin
+        if (rec) first <= 1'b0;
+        home <= home | (rec & ~rec_ok);
+    end
+    wire          again = start | go_ok | rec_ok;
     // The page as it will be: the command is loaded on `again''s own edge,
     // which is the one that sets the page, and a `go' lasts only that cycle.
-    wire  [7:0]   next_page = start ? HOME : go_ok ? go_page : page;
+    wire  [7:0]   next_page = start ? HOME : go_ok ? go_page : rec_ok ? word0[7:0] : page;
     wire  [31:0]  cmd = {8'h03, next_page, 16'h0000};
     logic [31:0]  sh = {8'h03, HOME, 16'h0000};
     logic [7:0]   sr;
@@ -91,7 +114,7 @@ module spiboot #(
         page <= next_page;
         if (again)     begin n <= '0; done <= 1'b0; end
         else if (!done) begin n <= n + 1'b1; if (n == W'(END + 3)) done <= 1'b1; end
-        on   <= ~again & ~done & (n < W'(SPI));
+        on   <= ~again & ~(WARM & first) & ~done & (n < W'(SPI));
         sh   <= (again | done) ? cmd : {sh[30:0], 1'b0};
         mosi <= sh[31];
         sr   <= {sr[6:0], miso};

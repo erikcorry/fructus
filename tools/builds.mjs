@@ -2,7 +2,7 @@
 // builds.mjs - the ready-made bitstreams: what each one has
 // =============================================================================
 //
-// Four builds, each named for the board it is for.  A bitstream has a clock
+// Five builds, each named for the board it is for.  A bitstream has a clock
 // of its own - the board's 12 MHz oscillator through the UP5K's one PLL,
 // whose settings are in the bitstream - and the board only has to have the
 // pins.  tools/bitstream.mjs builds one, tools/flash-image.mjs puts it and a
@@ -15,6 +15,13 @@
 // `raise`, a build with no display, mhz is a floor: tools/bitstream.mjs
 // clocks it at the fastest of the PLL's steps, tools/fpga.mjs's PLL_STEPS,
 // that its best seed clears by 3%.
+//
+// BITSTREAM 0 IS A CHOOSER on both boards, a-chooser or b-chooser.  A build
+// for another slot is `warmboot': SB_WARMBOOT starts it, and rtl/spiboot.sv
+// takes the page of the program to load from the word the chooser left at
+// address 0.  Its boot button goes back to bitstream 0.  a-terminal is not:
+// it is a-chooser's hardware, whose entries the chooser soft-boots.
+// ideas/warmboot.md.
 // =============================================================================
 
 export const BUILDS = {
@@ -24,10 +31,11 @@ export const BUILDS = {
   // backward taken, with no table, which is what makes it fit (5228 cells of
   // 5280 against 5486) and makes a program's cycles a property of its code:
   // a frame's budget can be counted.  On Model A too, which has the same pins.
+  // Warm-booted from the chooser: 5274 cells.
   'b-game': {
     board: 'Model B, and Model A',
     summary: 'HDMI with sound, two USB connectors, SPI; static branch prediction',
-    fpga: { system: true, hdmi: true, audio: true, usb: true, spi: true, staticBp: true },
+    fpga: { system: true, hdmi: true, audio: true, usb: true, spi: true, staticBp: true, warmboot: true },
     mhz: 25.2, serial: 126,
     ready: true,
   },
@@ -39,7 +47,7 @@ export const BUILDS = {
   'a-embedded': {
     board: 'Model A',
     summary: 'no display; UART, USB, SPI, sound on the jack; table predictor and the jmp ra table; 30 MHz or more',
-    fpga: { uart: true, usb: true, spi: true, audio: true, btb: true },
+    fpga: { uart: true, usb: true, spi: true, audio: true, btb: true, warmboot: true },
     mhz: 30, raise: true,
     ready: false,
     missing: [
@@ -49,6 +57,17 @@ export const BUILDS = {
       'the jmp ra table back as an option, FRUCTUS_BTB (af28add, removed in 51c29ac), with tools/sim.js to match',
       'Model A\'s pins for it: board/fructus.pcf, which nothing places with yet',
     ],
+  },
+  // MODEL B'S CHOOSER, its bitstream 0: chooser/chooser.cc as on Model A, on
+  // HDMI only and with no UART - Model B has neither the DACs nor the
+  // FT2232H - and no sound, which the chooser has no use for.  USB for the
+  // keyboard, SPI to read the flash.  The table predictor.
+  'b-chooser': {
+    board: 'Model B',
+    summary: 'HDMI without sound, two USB connectors, SPI; table predictor',
+    fpga: { system: true, hdmi: true, usb: true, spi: true },
+    mhz: 25.2, serial: 126,
+    ready: true,
   },
   // THE TERMINAL: crt and terminal/, a VT100 on the UART for a host on the
   // USB-C, with a USB keyboard and mouse, and the screen on both connectors
@@ -76,7 +95,7 @@ export const BUILDS = {
     mhz: 25.2, serial: 126,
     ready: true,
     missing: [
-      'starting an entry for another bitstream: SB_WARMBOOT, and a way for that bitstream to find its image',
+      'starting an entry for another bitstream: the SB_WARMBOOT register and the record at address 0, which the warmboot builds read',
       'writing the flash from the host through the UART',
     ],
   },
