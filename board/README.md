@@ -42,7 +42,11 @@ its pads.  The purple dot there is pin 1 of JLC's footprint, the one to go by;
 the white dot, where there is one, is only the model's.  A part with a
 shape (a regulator's tab, a socket's mouth, a connector's leads) has to be
 checked by the shape too: a half turn of an AMS1117 keeps its pin 1 in place.
-A part not yet in those tables needs the same look after the upload.
+A part not yet in those tables needs the same look after the upload, and so
+does a part that shows in the 3D preview as bare pads, without a body: JLC
+found no model of it to fit there (the flash, U3, and the audio jack, J4, in
+the first order).  Rotations go in the CPL as 0 to 360 degrees: JLC's
+engineer changed every -90 of the first order to 270.
 
 The scripts need (`just install-board-deps` installs the first two):
 

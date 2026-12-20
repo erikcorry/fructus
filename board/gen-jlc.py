@@ -31,14 +31,17 @@ TURN = {
     'C6186': 180,      # AMS1117-3.3, U6 and U8: tab and legs swapped
     'C3197848': -90,   # the USB-A socket, J2: its mouth to the board's edge
     'C2936003': -90,   # the Pmod socket, J7: its body over the edge
-    'C2691448': 90,    # the 1x4 headers, J9 and J10: along the row
+    'C2691448': -90,   # the 1x4 headers, J9 and J10: along the row, pin 1
+                       # as JLC's engineer put J9's (the pins are alike)
     'C160352': 180,    # the speaker's JST PH, J5: leads to the long pads' ends
 }
 # JLC's model of a part has its origin in the middle of its pads, where a
-# through-hole footprint's origin is its pin 1, and the USB-C and HDMI
+# through-hole footprint's origin is its pin 1 (the audio jack's 1.25 mm off
+# the middle), and the USB-C and HDMI
 # sockets' the middle of their bodies, 1.5 and 2.1 mm nearer the board's edge:
 # these are placed there.
 MIDDLE = {'C3197848', 'C75754', 'C2936003', 'C2691448',
+          'C20182915',  # the audio jack, J4
           'C165948',   # the USB-C socket, J1
           'C428493'}   # the HDMI socket, J6
 
@@ -92,8 +95,9 @@ def main():
             ref = row['Ref']
             if ref in fitted:
                 x, y = middle.get(ref, (float(row['PosX']), float(row['PosY'])))
+                # 0 to 360: JLC's engineer re-entered every -90 of the first
+                # order, 31 parts, as 270
                 rot = (float(row['Rot']) + TURN.get(lcsc[ref], 0)) % 360
-                rot -= 360 if rot > 180 else 0
                 rows.append([ref, f'{x:.6f}mm', f'{y:.6f}mm',
                              'Top' if row['Side'] == 'top' else 'Bottom', f'{rot:.6f}'])
     missing = fitted - {r[0] for r in rows}
