@@ -1,6 +1,7 @@
 # Warm boot: starting an entry for another bitstream
 
-Where things stand (2026-12-20): **the receiving side is built.**
+Where things stand (2026-12-20): **both sides are built**, and tested in
+simulation only: the board tests below are still to do.  The receiving side:
 rtl/spiboot.sv's WARM reads the record at address 0 and goes home when there
 is none; tools/fpga-system.sv's FRUCTUS_WARMBOOT puts the boot button on
 SB_WARMBOOT to bitstream 0.  It is tools/builds.mjs's `warmboot', on for
@@ -8,9 +9,19 @@ b-game (5274 cells against 5260, median 28.28 MHz against 28.64 over seeds
 1-8, best 29.37 against 29.48) and a-embedded.  Bitstream 0 is a chooser on
 both boards: a-chooser, and b-chooser on Model B (5074 cells).
 
-Still to do: the chooser's side (the SB_WARMBOOT register, the record, and
-start() for `bitstream' 1-3), tools/flash-image.mjs with a bitstream a
-slot, the simulator, and the board tests below.
+The chooser's side put a-chooser at 5285 cells, 5 over; the palette RAM
+doing the direct colours too (ideas/lut-savings.md 2) brought it to 5263.
+With both: a-chooser 5263 (median 29.22 MHz, best 30.15, 8 of 8 seeds
+pass), b-chooser 5076 (29.65, 30.46, 8 of 8), b-game 5264 (27.77, 28.51,
+5 of 8).
+
+The chooser's side: a word stored to spi_boot with bits 9:8 not 0 raises
+SB_WARMBOOT for that bitstream in bitstream 0's builds (tools/fpga-system.sv),
+fructus_warm_boot in crt/include/fructus/spi.h writes the record and makes
+the store, and chooser.cc's start() uses it for `bitstream' 1-3.
+tools/flash-image.mjs --slot N BUILD puts a build in slot N; tools/fcc-run.mjs
+models the warm boot; tests/boot-check.mjs --spi, --warm and --warm --bad
+check the RTL, tests/chooser-check.mjs the chooser on the simulator.
 
 ## The problem
 
@@ -89,10 +100,11 @@ In bitstream 0 the button stays as it is: a restart of the chooser.
 
 ## In the chooser's bitstream (0)
 
-- A new [cpu.io] register, for example `warm_boot`: a store puts its low 2 bits
-  on S1:S0 and pulses BOOT, like spi_boot does with its page.  The address in
-  isa/fructus.toml is still to pick.  It shares bitstream 0's hardware with
-  a-terminal, which then has it too.
+- Not a new register: spi_boot's bits 9:8.  0 is the soft boot as before,
+  so old stores are unchanged; 1-3 set S1:S0 and, a cycle later, BOOT.  A
+  byte store has no high lane, so it is always a soft boot.  WARM builds
+  leave it out and keep the soft boot, since b-game has 6 cells spare.
+  a-terminal shares bitstream 0's hardware, so it has it too.
 - chooser.cc's `start()`, for `h.bitstream != 0`: `hand_over()`, the record
   `{~page, page}` to address 0, then the store.  A helper beside
   `fructus_spi_boot` in crt/include/fructus/spi.h, for example
@@ -101,14 +113,14 @@ In bitstream 0 the button stays as it is: a restart of the chooser.
 
 ## Tools
 
-- tools/flash-image.mjs: put a different bitstream in each slot, from the
-  entries' `bitstream` fields or a list on the command line.
-- tools/fcc-run.mjs and tools/sim.js: model the warm boot (keep the memory,
-  start the new image from the record) so the chooser path can be tested
-  without a board.  Which bitstream an image needs only affects its devices,
-  so the sim can just keep going with the new page.
-- tests/chooser-check.mjs: an entry for bitstream 1 starts its program, and
-  the button comes back to the chooser.
+Done as planned, but for these:
+- tools/flash-image.mjs takes the slots on the command line, `--slot N
+  BUILD`, and refuses a non-warmboot build in a slot or a warmboot one as
+  bitstream 0.  A slot with no build is bitstream 0's, so an entry for it
+  comes back to the chooser: a warning, not an error.
+- The boot button's way home is not checked: fcc-run has no button, and
+  boot-check drives none.  --warm --bad checks the same SB_WARMBOOT input
+  from a bad record.
 
 ## To test on a board first
 

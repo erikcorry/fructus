@@ -51,7 +51,12 @@
 // model only; --flash-save FILE writes it out at the end if one did.  Without
 // --flash, or behind the header's selects, every byte reads 0xff.
 // A store to spi_boot is a soft boot, as rtl/spiboot.sv's: the 64 KB at its
-// page of the flash become memory and the program starts again at 0.
+// page of the flash become memory and the program starts again at 0.  A
+// word with bits 9:8 set is a warm boot, as bitstream 0's builds have it:
+// the machine is taken to be in that bitstream from then on, the memory
+// kept, and the page is the record's at word 0, {~page, page}; without a
+// good one, back to bitstream 0 and the chooser's 0x10.  The devices are
+// the ones there were, whatever the bitstream would have.
 //
 // THE USB PORT, tools/usb.js as rtl/usb.sv has it, at 0x0430, a transaction
 // at a time: with --usb-keyboard FILE a low-speed keyboard,
@@ -295,11 +300,26 @@ const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined);
 // them) - and the SPI port's selects clear.  The display goes on showing
 // what it was, as the hardware's frame buffers keep it; its registers and
 // the other devices' are left as they were, where a reset would clear them.
-let bootPage = -1, boots = 0;
-const spiPort = attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io, onBoot: (page) => { bootPage = page; } });
+let bootPage = -1, bootSlot = 0, bitstream = 0, boots = 0;
+const spiPort = attachSpi(m, { late: () => gpu.late(), flash, io: spec.cpu.io,
+  onBoot: (page) => { bootPage = page; bootSlot = 0; },
+  onBootHigh: (byte) => { if (bootPage >= 0) bootSlot = byte & 3; } });
 const step = m.step.bind(m);
 m.step = (t) => {
   if (bootPage >= 0) {
+    if (bootSlot !== 0 && bitstream === 0) {
+      // A WARM BOOT: the new bitstream's spiboot reads the record.
+      const rec = m.mem[0] | m.mem[1] << 8;
+      bitstream = bootSlot;
+      if (rec >> 8 === (~rec & 0xff)) {
+        bootPage = rec & 0xff;
+        note?.(`warm boot into bitstream ${bitstream}, its record page 0x${bootPage.toString(16)}`);
+      } else {
+        note?.(`warm boot into bitstream ${bitstream}: no record, back to bitstream 0`);
+        bitstream = 0;
+        bootPage = 0x10;
+      }
+    }
     const at = bootPage << 16;
     note?.(`soft boot from 0x${at.toString(16)}`);
     beforeBoot = false;

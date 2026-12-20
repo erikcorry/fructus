@@ -3,7 +3,8 @@
 // flash-image.mjs - a bitstream and a program, as an image of the board's flash
 // =============================================================================
 //
-//   node tools/flash-image.mjs BUILD prog.bin -o flash.bin [--entry entry.json ...] [--full]
+//   node tools/flash-image.mjs BUILD prog.bin -o flash.bin [--entry entry.json ...]
+//                              [--slot N BUILD ...] [--full]
 //
 // BUILD is one of tools/builds.mjs's, whose bitstream tools/bitstream.mjs
 // has put in build/bitstreams/BUILD.bin, or the path of a bitstream, or
@@ -13,7 +14,10 @@
 //
 // THE IMAGE IS crt/include/fructus/chooser.h's layout:
 //
-//     0x000000  icemulti's header, every slot the one bitstream, which follows it
+//     0x000000  icemulti's header and the bitstreams, 128 KB apart: BUILD's,
+//               bitstream 0, which the FPGA loads at power-up, and with
+//               --slot N the one SB_WARMBOOT loads for an entry's
+//               `bitstream' N, 1 - 3.  A slot with none is bitstream 0's
 //     0x100000  the program's 64 KB, which rtl/spiboot.sv reads into memory at
 //               power-up and whenever the soft boot button is held
 //     0x110000  with --entry, the chooser's entries, 8 KB each, in the order
@@ -27,8 +31,10 @@
 // flash's 4 MB, for a programmer that wants the whole chip, as flashrom
 // does through Model B's SOIC clip.
 //
-// With entries, prog.bin is the chooser, and the BUILD a-chooser.  An entry
-// for another bitstream is written, but only bitstream 0's start yet.
+// With entries, prog.bin is the chooser, and the BUILD a-chooser or
+// b-chooser.  An entry for bitstream N wants --slot N: without it, starting
+// it comes back to the chooser, which is said.  A slot's build is one of tools/builds.mjs's `warmboot' ones,
+// which take their page from the chooser's record; bitstream 0's is not.
 // =============================================================================
 
 import { execFileSync } from 'node:child_process';
@@ -46,20 +52,37 @@ const full = args.includes('--full');
 const o = args.indexOf('-o');
 const out = o >= 0 ? args[o + 1] : null;
 const entries = args.flatMap((a, i) => (a === '--entry' ? [args[i + 1]] : []));
-const taken = new Set([o + 1, ...args.flatMap((a, i) => (a === '--entry' ? [i + 1] : []))]);
+const slotArgs = args.flatMap((a, i) => (a === '--slot' ? [[args[i + 1], args[i + 2]]] : []));
+const taken = new Set([o + 1, ...args.flatMap((a, i) => (a === '--entry' ? [i + 1] : a === '--slot' ? [i + 1, i + 2] : []))]);
 const [build, prog] = args.filter((a, i) => !a.startsWith('-') && !taken.has(i));
 const fail = (msg) => { console.error(`flash-image.mjs: ${msg}`); process.exit(1); };
 if (!build || !prog || !out) {
-  console.error('usage: node tools/flash-image.mjs BUILD prog.bin -o flash.bin [--entry entry.json ...] [--full]');
+  console.error('usage: node tools/flash-image.mjs BUILD prog.bin -o flash.bin [--entry entry.json ...] '
+              + '[--slot N BUILD ...] [--full]');
   console.error(`  BUILD: ${Object.keys(BUILDS).join(', ')}, a bitstream's path, or none`);
   process.exit(2);
 }
 
 const none = build === 'none';
-const bitstream = none ? null : BUILDS[build] ? `build/bitstreams/${build}.bin` : build;
-if (BUILDS[build] && !BUILDS[build].ready) fail(`${build} is not ready yet: tools/bitstream.mjs --list`);
-if (!none && !existsSync(bitstream))
-  fail(BUILDS[build] ? `no ${bitstream}: \`just bitstream ${build}\` makes it` : `no bitstream ${bitstream}`);
+// A build's bitstream, or a path's; `warm' says which kind a slot wants.
+const bitstreamOf = (name, warm) => {
+  const b = BUILDS[name];
+  const file = b ? `build/bitstreams/${name}.bin` : name;
+  if (b && !b.ready) fail(`${name} is not ready yet: tools/bitstream.mjs --list`);
+  if (b && !!b.fpga.warmboot !== warm)
+    fail(warm ? `${name} is not a warmboot build: started from the chooser it would load the chooser's page`
+              : `${name} is a warmboot build: as bitstream 0 it finds no record and reconfigures itself for ever`);
+  if (!existsSync(file)) fail(b ? `no ${file}: \`just bitstream ${name}\` makes it` : `no bitstream ${file}`);
+  return file;
+};
+const bitstream = none ? null : bitstreamOf(build, false);
+const slots = [bitstream, bitstream, bitstream, bitstream];
+for (const [n, name] of slotArgs) {
+  if (!['1', '2', '3'].includes(n) || !name) fail(`--slot ${n} ${name ?? ''}: N is 1, 2 or 3, then a build`);
+  if (none) fail('--slot with BUILD none: there is no bitstream 0 for icemulti\'s header');
+  slots[+n] = bitstreamOf(name, true);
+}
+const used = slots.findLastIndex((f, k) => k === 0 || f !== bitstream);
 if (entries.length > SLOTS) fail(`${entries.length} entries, more than the ${SLOTS} slots`);
 
 const program = (file) => {
@@ -78,14 +101,20 @@ const made = entries.map((json) => {
     return { json, ...m, code: program(m.program) };
   } catch (err) { return fail(`${json}: ${err.message}`); }
 });
+// An entry whose slot has no build of its own warm-boots into bitstream 0,
+// which finds no record of its own kind and boots the chooser again.
+if (!none) for (const m of made)
+  if (m.bitstream && slots[m.bitstream] === bitstream)
+    console.error(`flash-image.mjs: warning: ${m.json} is for bitstream ${m.bitstream}, and there is no `
+                + `--slot ${m.bitstream}: starting it comes back to the chooser`);
 
-// icemulti's header, with the one image in every slot, from a scratch
-// directory of its own.
+// icemulti's header and images 0 to `used', from a scratch directory of its
+// own.  Slots past those point at image 0.
 let multi = Buffer.alloc(0);
 if (!none) {
   const dir = mkdtempSync(join(tmpdir(), 'flash-image-'));
   try {
-    execFileSync('icemulti', ['-p0', '-a17', '-o', join(dir, 'multi.bin'), bitstream]);
+    execFileSync('icemulti', ['-p0', '-a17', '-o', join(dir, 'multi.bin'), ...slots.slice(0, used + 1)]);
     multi = readFileSync(join(dir, 'multi.bin'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -104,7 +133,9 @@ made.forEach((m, k) => {
   m.code.copy(flash, PROGRAMS + k * IMAGE);
 });
 writeFileSync(out, flash);
-console.log(`${out}: ${none ? 'no bitstream' : `${bitstream} at 0`}, ${prog} (${code.length} bytes) at 0x${MEMORY.toString(16)}, `
+console.log(`${out}: ${none ? 'no bitstream' : `${bitstream} at 0`}`
+          + slots.map((f, k) => (k && f !== bitstream ? `, ${f} in slot ${k}` : '')).join('')
+          + `, ${prog} (${code.length} bytes) at 0x${MEMORY.toString(16)}, `
           + (made.length ? `${made.length} entr${made.length === 1 ? 'y' : 'ies'}, ` : '')
           + `${flash.length} bytes`);
 for (const [k, m] of made.entries())

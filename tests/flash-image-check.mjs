@@ -5,9 +5,11 @@
 //
 // The image's program must be where rtl/spiboot.sv reads it - its OFFSET,
 // which crt/include/fructus/chooser.h's layout also says - and icemulti's
-// header must send every slot to the bitstream that follows it.  A made-up
-// bitstream and program are enough: what is checked is where their bytes
-// land.  tests/boot-check.mjs boots the system from such a flash.
+// header must send every slot to the bitstream that follows it; with
+// --slot 2, slot 2 to that one's, slot 1 to bitstream 0's and slot 3 to
+// image 0.  A made-up bitstream and program are enough: what is checked is
+// where their bytes land.  tests/boot-check.mjs boots the system from such
+// a flash.
 //
 // Needs icemulti; skips without it.
 // =============================================================================
@@ -44,5 +46,20 @@ for (const full of [false, true]) {
   if (!f.subarray(at[0], at[0] + bit.length).equals(bit)) fail(`the bitstream is not at 0x${at[0].toString(16)}`);
   if (f.subarray(at[0] + bit.length, offset).some((b) => b !== 0xff)) fail('the gap to the program is not erased flash');
 }
+// --slot 2: a second bitstream, and slot 1 between them bitstream 0's.
+const bit2 = Buffer.from(bit).fill(0xa5, 8);
+writeFileSync('build/fi-bit2.bin', bit2);
+execFileSync('node', ['tools/flash-image.mjs', 'build/fi-bit.bin', 'build/fi-prog.bin', '-o', 'build/fi-flash.bin',
+                      '--slot', '2', 'build/fi-bit2.bin'], { stdio: 'ignore' });
+{
+  const f = readFileSync('build/fi-flash.bin');
+  const at = [...Array(5).keys()].map((k) => f.readUIntBE(32 * k + 9, 3));
+  const holds = (a, b) => f.subarray(a, a + b.length).equals(b);
+  if (!holds(at[0], bit) || at[1] !== at[0] || at[4] !== at[0])
+    fail(`with --slot 2, power-on, slot 0 and slot 3 point at ${[at[0], at[1], at[4]].map((a) => a.toString(16))}, not bitstream 0`);
+  if (!holds(at[2], bit)) fail(`with --slot 2, slot 1 at 0x${at[2].toString(16)} is not bitstream 0`);
+  if (!holds(at[3], bit2) || at[3] % 0x20000) fail(`with --slot 2, slot 2 at 0x${at[3].toString(16)} is not the second bitstream`);
+  if (!f.subarray(offset, offset + prog.length).equals(prog)) fail('with --slot 2, the program moved');
+}
 console.log(`ok    tools/flash-image.mjs: the bitstream behind icemulti's header at 0x${0xa0.toString(16)}, `
-          + `the program at 0x${offset.toString(16)}, spiboot's offset, padded to 64 KB`);
+          + `the program at 0x${offset.toString(16)}, spiboot's offset, padded to 64 KB; --slot 2's bitstream in slot 2`);

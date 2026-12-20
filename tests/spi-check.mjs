@@ -27,7 +27,8 @@
 //     pulled low from outside reaches the interrupt's flop, inverted;
 //   - the flash's chip select was never low while spiboot had the pins: this
 //     system is preloaded, so tests/boot-check.mjs --spi boots one with the
-//     port built in, which this runs too.
+//     port built in, which this runs too, and --warm and --warm --bad, the
+//     warm boot's other side.
 //
 // The test bench's flash changes its output a few time units after its clock
 // falls, as a real part's does.
@@ -246,10 +247,14 @@ check('the erased sector alike in both flashes', rtlSector.length === 4096 && di
 check('nothing else in the hardware\'s flash changed', changed === 0, `${changed} bytes`);
 
 // --- and booting, with the port built in --------------------------------------------
-let boot = '';
-try { boot = execFileSync('node', ['tests/boot-check.mjs', '--spi'], { encoding: 'utf8' }); }
-catch (e) { boot = (e.stdout ?? '') + (e.stderr ?? ''); }
-check('tests/boot-check.mjs --spi', /^ok/m.test(boot), boot.trim().split('\n').pop());
+// --spi: a soft boot, and a warm boot's store; --warm: a bitstream started by
+// SB_WARMBOOT, with the chooser's record and without one.
+for (const flags of [['--spi'], ['--warm'], ['--warm', '--bad']]) {
+  let boot = '';
+  try { boot = execFileSync('node', ['tests/boot-check.mjs', ...flags], { encoding: 'utf8' }); }
+  catch (e) { boot = (e.stdout ?? '') + (e.stderr ?? ''); }
+  check(`tests/boot-check.mjs ${flags.join(' ')}`, /^ok/m.test(boot), boot.trim().split('\n').pop());
+}
 
 if (fails) {
   console.log(`spi-check: ${fails} of ${checks} checks failed`);

@@ -16,7 +16,9 @@
 //
 // A STORE TO spi_boot calls onBoot(page), if given: rtl/spiboot.sv's soft
 // boot, which tools/fcc-run.mjs makes a reset and a load of the 64 KB at
-// page << 16 of the flash.
+// page << 16 of the flash.  A word's high byte follows, at spi_boot + 1,
+// and calls onBootHigh(byte): its bits 1:0, the word's 9:8, are a warm
+// boot's bitstream.  A byte store has none, as in tools/fpga-system.sv.
 //
 // BUSY IS TIMED BY THE CYCLE COUNTER as each access would capture it - what
 // tools/sim.js's I/O page answers at [cpu.io] cycles, mid-instruction: a
@@ -32,7 +34,7 @@ import { loadSpec } from './isa.js';
 
 export const BUSY_FROM = 1, BUSY_TO = 9;
 
-export function attachSpi(m, { late, flash = null, io = loadSpec().cpu.io, onBoot = null } = {}) {
+export function attachSpi(m, { late, flash = null, io = loadSpec().cpu.io, onBoot = null, onBootHigh = null } = {}) {
   const DATA = io.spi_data, CTRL = io.spi_ctrl, CYC = io.cycles, BOOT = io.spi_boot;
   const peek = m.peek.bind(m), poke = m.poke.bind(m);
   const now = () => peek(CYC) | peek(CYC + 1) << 8;
@@ -59,6 +61,8 @@ export function attachSpi(m, { late, flash = null, io = loadSpec().cpu.io, onBoo
       // The caller does it between instructions, as reset comes after the
       // store; a store of a word writes its low byte first, which is this.
       onBoot(v & 0xff);
+    } else if (a === BOOT + 1 && onBootHigh) {
+      onBootHigh(v & 0xff);
     } else if (a === CTRL) {
       const was = sel;
       sel = v & 7 | (v & 16) >> 1;

@@ -28,7 +28,18 @@
 // stores page 0x20 to [cpu.io] spi_boot, the chooser's way to start an
 // entry.  The flash then sees a second read command, at 0x200000; the
 // second image, different bytes, is all in place, with the first's I/O-page
-// bytes again setting no mode; and its program sums and halts.
+// bytes again setting no mode; and its program sums, stores 0x0121 to
+// spi_boot - a warm boot into bitstream 1 at page 0x21 - and halts.
+// SB_WARMBOOT's BOOT is then high with S1:S0 = 01, and the flash saw no
+// third command: the warm boot leaves spiboot alone.
+//
+//   node tests/boot-check.mjs --warm [--bad]
+//
+// A BITSTREAM STARTED BY SB_WARMBOOT, built with FRUCTUS_WARMBOOT: the
+// processor's SPRAM comes up holding the chooser's record at word 0,
+// {~0x20, 0x20}, and spiboot's one command reads page 0x20's image, which
+// is all in place and runs.  With --bad the word is no record, and BOOT
+// rises with S1:S0 = 00: back to bitstream 0.
 //
 // The flash's output changes a few time units after its clock falls, as a
 // real part's does.
@@ -57,7 +68,8 @@ if (!have('iverilog') || !existsSync(CELLS)) {
 }
 mkdirSync('build', { recursive: true });
 
-const SPI = process.argv.includes('--spi');
+const WARM = process.argv.includes('--warm'), BADREC = process.argv.includes('--bad');
+const SPI = process.argv.includes('--spi') || WARM;
 const OFFSET = 0x100000;          // rtl/spiboot.sv's default
 const PAGE2 = 0x20;               // the soft boot's: the chooser's first entry
 const SPI_BOOT = 0x043e;          // [cpu.io] spi_boot
@@ -94,9 +106,11 @@ const makeImage = (code) => {
   return image;
 };
 const sumOf = (image) => image.slice(TABLE, TABLE + 256).reduce((a, b) => a + b, 0) & 0xffff;
-// Without --spi one image that halts; with it, the first boots the second.
-const image = makeImage(prog(SPI ? `mov r4, #${SPI_BOOT}\nmov r0, #${PAGE2}\nst r0, [r4, #0]\nspin:\njmp spin` : 'halt'));
-const image2 = SPI ? makeImage(prog('halt')) : [];
+// Without --spi one image that halts; with it, the first boots the second,
+// which warm-boots; with --warm the record picks the second, which halts.
+const store = (v) => `mov r4, #${SPI_BOOT}\nmov r0, #${v}\nst r0, [r4, #0]`;
+const image = makeImage(prog(SPI && !WARM ? `${store(PAGE2)}\nspin:\njmp spin` : 'halt'));
+const image2 = SPI ? makeImage(prog(WARM ? 'halt' : `${store(0x0121)}\nhalt`)) : [];
 const sum = sumOf(image), sum2 = SPI ? sumOf(image2) : 0;
 writeFileSync('build/boot-flash.hex', [...image, ...image2].map((b) => b.toString(16).padStart(2, '0')).join('\n') + '\n');
 
@@ -147,6 +161,13 @@ writeFileSync('build/boot-tb.sv', `module tb;
         $readmemh("build/boot-flash.hex", flash);
         // The SPRAMs come up with nothing in them.
         for (k = 0; k < 16384; k = k + 1) begin dut.ram_lo.mem[k] = 16'hxxxx; dut.ram_hi.mem[k] = 16'hxxxx; end
+\`ifdef WARM_BOOT
+        // What the chooser left, or with +bad a word that is no record.
+        dut.ram_lo.mem[0] = $test$plusargs("bad") ? 16'h1234 : {~8'h${PAGE2.toString(16)}, 8'h${PAGE2.toString(16)}};
+        repeat (40) @(posedge clk);
+        $display("HOME %b %b %b", dut.g_boot.wb.BOOT, dut.g_boot.wb.S1, dut.g_boot.wb.S0);
+        if ($test$plusargs("bad")) $finish;
+\`endif
         // THE MICROCODE ROM'S OUTPUT holds some word, which the simulator
         // leaves unknown, and with it the ROM's address, all through reset:
         // the flops that would settle it come out of reset unknown first.
@@ -159,7 +180,7 @@ writeFileSync('build/boot-tb.sv', `module tb;
         while (dut.boot !== 1'b0 && cyc < 600000) begin @(posedge clk); cyc = cyc + 1; end
         repeat (2) @(posedge clk);
         $display("BOOTED %0d %0d %h", cyc, cmds, cmd);
-        check(0);
+        check(\`FIRST_BASE);
         $display("BAD %0d", bad);
         $display("MODE %b %b %b %b", dut.want_a, dut.copy, dut.blit, dut.fb_st);
 \`ifdef SOFT_BOOT
@@ -179,6 +200,9 @@ writeFileSync('build/boot-tb.sv', `module tb;
         while (!dut.halted && !dut.trapped && cyc < 20000) begin @(posedge clk); cyc = cyc + 1; end
         repeat (2) @(posedge clk);
         $display("END %0d %0d %0d %h", dut.halted, dut.trapped, cyc, dut.ram_lo.mem[${RESULT >> 1}]);
+\`ifdef SOFT_BOOT
+        $display("WARM %b %b %b %0d %b", dut.g_boot.wb.BOOT, dut.g_boot.wb.S1, dut.g_boot.wb.S0, cmds, dut.boot);
+\`endif
         $finish;
     end
 endmodule
@@ -188,20 +212,34 @@ const DIR = process.env.FRUCTUS_RTL ?? 'rtl';
 const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare', 'spiboot',
   ...(SPI ? ['spi'] : [])].map((m) => `${DIR}/${m}.sv`);
 const VIDEO = ['video', 'timing', 'background', 'foreground', 'sprites'].map((m) => `${DIR}/video/${m}.sv`);
-execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...(SPI ? ['-DFRUCTUS_SPI', '-DSOFT_BOOT'] : []),
+execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...(SPI ? ['-DFRUCTUS_SPI'] : []),
+  ...(WARM ? ['-DFRUCTUS_WARMBOOT', '-DWARM_BOOT', '-DFIRST_BASE=65536'] : SPI ? ['-DSOFT_BOOT', '-DFIRST_BASE=0'] : ['-DFIRST_BASE=0']),
   '-DNO_ICE40_DEFAULT_ASSIGNMENTS', '-o', 'build/boot-tb.vvp',
   ...RTL, ...VIDEO, CELLS, 'tools/fpga-system.sv', 'build/boot-tb.sv'], { stdio: ['ignore', 'ignore', 'inherit'] });
-const out = execFileSync('vvp', ['-n', 'build/boot-tb.vvp'], { encoding: 'utf8' });
+const out = execFileSync('vvp', ['-n', 'build/boot-tb.vvp', ...(BADREC ? ['+bad'] : [])], { encoding: 'utf8' });
 for (const f of ['build/boot-tb.vvp', 'build/boot-tb.sv', 'build/boot-flash.hex']) rmSync(f, { force: true });
 
 const fails = [];
 const line = (tag) => out.split('\n').find((l) => l.startsWith(`${tag} `))?.split(' ').slice(1);
+const name = `tests/boot-check.mjs${WARM ? ` --warm${BADREC ? ' --bad' : ''}` : SPI ? ' --spi' : ''}`;
+if (WARM) {
+  const home = line('HOME');
+  const want = BADREC ? '100' : '000';
+  if (!home || home.join('') !== want)
+    fails.push(`40 cycles in, SB_WARMBOOT's BOOT S1 S0 were ${home?.join(' ')}, not ${want.split('').join(' ')}`);
+  if (BADREC) {
+    for (const f of fails) console.log(`FAIL  ${name}: ${f}`);
+    if (fails.length) process.exit(1);
+    console.log(`ok    ${name}: no record at word 0, and SB_WARMBOOT's BOOT rose for bitstream 0`);
+    process.exit(0);
+  }
+}
 const booted = line('BOOTED'), bad = line('BAD'), mode = line('MODE'), end = line('END');
 if (!booted || !bad || !mode || !end) {
   console.log(`FAIL  tests/boot-check.mjs: the testbench did not finish\n${out}`);
   process.exit(1);
 }
-const want = (0x03000000 | OFFSET).toString(16).padStart(8, '0');
+const want = (0x03000000 | (WARM ? PAGE2 << 16 : OFFSET)).toString(16).padStart(8, '0');
 if (booted[1] !== '1') fails.push(`the flash was selected ${booted[1]} times, not once`);
 if (booted[2] !== want) fails.push(`the flash's command was ${booted[2]}, not ${want}`);
 if (bad[0] !== '0') fails.push(`${bad[0]} words of the 32768 differ from the image:\n` +
@@ -210,7 +248,8 @@ if (mode.join('') !== '0000') fails.push(`the image's bytes in the I/O page set 
 if (end[0] !== '1' || end[1] !== '0') fails.push(`the program did not halt: halted ${end[0]}, trapped ${end[1]}`);
 const hex4 = (v) => v.toString(16).padStart(4, '0');
 if (!SPI && parseInt(end[3], 16) !== sum) fails.push(`the program's sum was ${end[3]}, not ${hex4(sum)}`);
-if (SPI) {
+if (WARM && parseInt(end[3], 16) !== sum2) fails.push(`the program's sum was ${end[3]}, not page 0x20's ${hex4(sum2)}`);
+if (SPI && !WARM) {
   const first = line('FIRST'), again = line('REBOOTED'), bad2 = line('BAD2'), mode2 = line('MODE2');
   const want2 = (0x03000000 | PAGE2 << 16).toString(16).padStart(8, '0');
   if (!first || !again || !bad2 || !mode2) fails.push(`the soft boot's lines are missing\n${out}`);
@@ -223,13 +262,19 @@ if (SPI) {
     if (mode2.join('') !== '0000') fails.push(`the second image's bytes set a mode: ${mode2.join(' ')}`);
     if (parseInt(end[3], 16) !== sum2) fails.push(`the second program's sum was ${end[3]}, not ${hex4(sum2)}`);
   }
+  const warm = line('WARM');
+  if (!warm || warm.slice(0, 3).join('') !== '101' || warm[3] !== '2' || warm[4] !== '0')
+    fails.push(`after the store of 0x0121, SB_WARMBOOT's BOOT S1 S0, the flash's commands and boot were `
+             + `${warm?.join(' ')}, not 1 0 1 2 0`);
 }
 
 if (fails.length) {
-  for (const f of fails) console.log(`FAIL  tests/boot-check.mjs: ${f}`);
+  for (const f of fails) console.log(`FAIL  ${name}: ${f}`);
   process.exit(1);
 }
-console.log(`ok    tests/boot-check.mjs${SPI ? ' --spi' : ''}: 64 KB from the flash in ${booted[0]} cycles, every byte in place, `
+console.log(`ok    ${name}: 64 KB from the flash in ${booted[0]} cycles, every byte in place, `
           + `no mode set from the I/O page, and the program at 0 ran`
-          + (SPI ? `; then a store to spi_boot read page 0x${PAGE2.toString(16)}'s 64 KB, all in place, and its program ran` : '')
+          + (WARM ? `, from page 0x${PAGE2.toString(16)}, the record's` : '')
+          + (SPI && !WARM ? `; then a store to spi_boot read page 0x${PAGE2.toString(16)}'s 64 KB, all in place, and its program ran`
+                          + ', and its store of 0x0121 raised SB_WARMBOOT for bitstream 1' : '')
           + `: ${end[2]} cycles to halt`);

@@ -8,9 +8,9 @@
 // in the flash, which tools/flash-image.mjs --entry writes from
 // tools/chooser-entry.mjs's JSON.  The chooser reads them through the SPI
 // port and starts one with fructus_spi_boot, which loads its 64 KB at
-// CHOOSER_PAGE (k) and resets.  Only entries for bitstream 0, the chooser's
-// own hardware, start yet; another says so.  The boot button always comes
-// back here.
+// CHOOSER_PAGE (k) and resets, or, for another bitstream, fructus_warm_boot,
+// which reconfigures the FPGA and leaves the page at word 0 for it.  The boot
+// button always comes back here, in any bitstream.
 //
 // THE KEYS: left and right choose, Home and End go to the ends, Enter
 // starts - on a USB keyboard, or from the UART as a VT100 sends them, ESC [
@@ -141,7 +141,7 @@ static_assert(QR + CHOOSER_QR_MAX * QR_ROW == QUIET_ROW, "the QR code's rows");
 
 constexpr uint8_t BLACK = DISPLAY_RGB(0, 0, 0), WHITE = DISPLAY_RGB(5, 5, 5),
                   YELLOW = DISPLAY_RGB(5, 5, 0), GREY = DISPLAY_RGB(3, 3, 3),
-                  DIM = DISPLAY_RGB(2, 2, 3), RED = DISPLAY_RGB(5, 1, 1);
+                  DIM = DISPLAY_RGB(2, 2, 3);
 
 uint8_t *at(uint16_t a) { return (uint8_t *) (uintptr_t) a; }
 
@@ -400,9 +400,6 @@ void draw_tables(int qr_size) {
   }
 }
 
-// What the keys' line says instead, or 0.
-const char *message;
-
 // --- the title's highlight ----------------------------------------------------
 
 // Every SHINE_PERIOD frames a yellow band SHINE_LINES high moves down the
@@ -450,7 +447,7 @@ void redraw() {
   }
   int chosen_place = chosen - first;
   int slot = count ? used[chosen] : -1;
-  const char *keys = message ? message : count ? "Left/right choose, Enter starts" : "Nothing in the flash";
+  const char *keys = count ? "Left/right choose, Enter starts" : "Nothing in the flash";
 
   set_mode(DISPLAY_WRITETHRU);
   draw_font();
@@ -478,7 +475,7 @@ void redraw() {
   char line[ROW - TEXT_CELL];
   memset(line, ' ', sizeof line);
   memcpy(line, keys, strlen(keys));
-  if (count && !message) {
+  if (count) {
     char *t = line + 33;
     t = decimal(t, chosen + 1);
     *t++ = '/';
@@ -500,7 +497,7 @@ void redraw() {
   memset(ink, BLACK, sizeof ink);
   memset(ink + TEXT_CELL, WHITE, CHOOSER_LINE);
   memcpy(at(INK), ink, sizeof ink);
-  memset(ink + TEXT_CELL, message ? RED : DIM, CHOOSER_LINE);
+  memset(ink + TEXT_CELL, DIM, CHOOSER_LINE);
   memset(ink + URL_END - url_len, GREY, url_len);
   memcpy(at(KEY_INK), ink, sizeof ink);
   memset(at(BLANK), 0, 80);
@@ -539,11 +536,6 @@ void start() {
   if (!count) return;
   head h;
   read_entry(used[chosen], 0, &h, 16);
-  if (h.bitstream != 0) {
-    message = "That needs another bitstream: not yet";
-    redraw();
-    return;
-  }
   hand_over();
   const char *s = "chooser: starting entry ";
   while (*s) fructus_uart_putc(*s++);
@@ -551,18 +543,20 @@ void start() {
   for (char *c = num; c < e; c++) fructus_uart_putc(*c);
   fructus_uart_putc('\n');
   while (fructus_io_load(&__uart_status) & FRUCTUS_UART_BUSY) ;
-  fructus_spi_boot(CHOOSER_PAGE(used[chosen]));
+  // Bitstream 0's entries by a soft boot, the others' by a warm boot: the
+  // record at word 0 says which page their bitstream is to load.
+  if (h.bitstream == 0) fructus_spi_boot(CHOOSER_PAGE(used[chosen]));
+  fructus_warm_boot(h.bitstream, CHOOSER_PAGE(used[chosen]));
 }
 
 void move(int to) {
   if (!count) return;
   if (to < 0) to = 0;
   if (to >= count) to = count - 1;
-  if (to == chosen && !message) return;
+  if (to == chosen) return;
   chosen = to;
   if (chosen < first) first = chosen;
   if (chosen >= first + PLACES) first = chosen - PLACES + 1;
-  message = nullptr;
   redraw();
 }
 

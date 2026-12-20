@@ -242,8 +242,9 @@ flash-image build prog out *args:
 
 # The chooser, chooser/chooser.cc, and a flash image with the demo entries in
 # chooser/entries/ and their programs: build/chooser-flash.bin, for the
-# simulator, or with `just chooser a-chooser' the bitstream too, for iceprog.
-chooser build="none":
+# simulator, or with `just chooser a-chooser' the bitstream too, for iceprog,
+# and other bitstreams after it: `just chooser b-chooser --slot 1 b-game'.
+chooser build="none" *slots:
     tools/fcc -Os -mmul -T ld/fructus-writethru.ld chooser/chooser.cc terminal/font5.cc -o build/chooser
     tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc terminal/terminal.cc \
       terminal/keys.cc terminal/mouse.cc terminal/label.cc terminal/decompose.cc terminal/font.cc \
@@ -253,7 +254,7 @@ chooser build="none":
     make -s -C examples display hello
     node tools/flash-image.mjs {{build}} build/chooser.bin -o build/chooser-flash.bin \
       --entry chooser/entries/terminal.json --entry chooser/entries/teletext.json \
-      --entry chooser/entries/display.json --entry chooser/entries/embedded.json
+      --entry chooser/entries/display.json --entry chooser/entries/embedded.json {{slots}}
 
 # The chooser on the simulator, in a window: left, right and Enter, from a
 # USB keyboard the window types for, as on the board; and a shell on the

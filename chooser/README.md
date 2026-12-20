@@ -1,14 +1,16 @@
 # The chooser
 
-The power-on program of Model A's `a-chooser` build. It shows what is in the
-flash, a strip of icons with a sprite each, and starts the one chosen. The
-boot button always comes back to it.
+The power-on program of bitstream 0 on both boards: Model A's `a-chooser`
+build and Model B's `b-chooser`. It shows what is in the flash, a strip of
+icons with a sprite each, and starts the one chosen. The boot button always
+comes back to it, from any bitstream.
 
 ![The chooser on the simulator, with the four demo entries](screenshot.png)
 
 ```sh
 just chooser-show            # the demo entries, in a window, on the simulator
 just chooser a-chooser       # the same, with the bitstream: build/chooser-flash.bin for iceprog
+just chooser b-chooser --slot 1 b-game   # Model B's, with b-game as bitstream 1
 ```
 
 Left and right choose, Home and End go to the ends, and Enter starts. The keys
@@ -83,8 +85,11 @@ The timeline loops.
 
 ### The bitstream
 
-Only bitstream 0, the chooser's own hardware, can start an entry yet. An
-entry for another bitstream says so when chosen.
+`bitstream` is the FPGA image the entry runs on: 0 is the chooser's own
+hardware, and 1–3 are the builds `tools/flash-image.mjs --slot N BUILD`
+puts in the flash. A slot's build must be a `warmboot` one in
+`tools/builds.mjs`, such as `b-game`. An entry whose slot is empty comes
+back to the chooser when started, and `flash-image.mjs` warns about it.
 
 ## How it starts a program
 
@@ -97,6 +102,18 @@ everything, as at power-up:
   the chooser first puts back what it changed: B is shown, the palette and
   sprites are zeroed, and the font is at 0x6000.
 
+For another bitstream it is a **warm boot** instead (`fructus_warm_boot`):
+- **The record:** the chooser writes `{~page, page}` to word 0 of memory.
+  Its own first word, which nothing runs again.
+- **The store:** the word to `spi_boot` has the bitstream in bits 9:8.
+  Bitstream 0's builds then reconfigure the FPGA with `SB_WARMBOOT`, and
+  leave memory alone.
+- **The other side:** the new bitstream's `rtl/spiboot.sv`, built `WARM`,
+  reads the record before loading anything, and loads that page. Without a
+  good record, for instance if the SPRAM lost it, it goes back to bitstream
+  0, the chooser. Whether SPRAM keeps its contents through a warm boot is
+  still to test on a board: [`ideas/warmboot.md`](../ideas/warmboot.md).
+
 ## On the simulator
 
 `just chooser-show` runs it in a window, the keys as a USB keyboard, with
@@ -104,6 +121,10 @@ everything, as at power-up:
 soft boot the chooser's own UART lines go to stderr and the shell's output
 waits, so they aren't typed into the shell and echoed back as Enter.
 `--keyboard` in place of `--tty` is the same without the shell.
+
+`fcc-run` models the warm boot too, taking the memory to survive: an entry
+for another bitstream starts its program as the board would, and
+`--trace` says which page the record named.
 
 ## The screen
 

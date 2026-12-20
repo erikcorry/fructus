@@ -58,6 +58,7 @@ __usb_ctrl     = 0x0434;
 __spi_data     = 0x0438;   /* the SPI port's, crt/include/fructus/spi.h */
 __spi_ctrl     = 0x043a;
 __spi_boot     = 0x043e;   /* a store boots that 64 KB page of the flash */
+__boot_record  = 0x0000;   /* the warm boot's {~page, page}, fructus/spi.h */
 __audio_amp    = 0x043c;   /* the sound engine's, crt/include/fructus/audio.h */
 __audio        = 0x0440;
 __display   = 0x0480;     /* the GPU's registers, crt/include/fructus/display.h */

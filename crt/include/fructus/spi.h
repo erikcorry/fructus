@@ -32,6 +32,7 @@ extern "C" {
 extern volatile uint16_t __spi_data;
 extern volatile uint16_t __spi_ctrl;
 extern volatile uint16_t __spi_boot;
+extern volatile uint16_t __boot_record;   /* word 0: fructus_warm_boot's */
 
 /* __spi_data, loaded: the byte received, and whether one is on the wire.  */
 #define FRUCTUS_SPI_BUSY    0x8000
@@ -199,6 +200,24 @@ fructus_spi_boot (uint8_t page)
 {
   __spi_ctrl = 0;
   __spi_boot = page;
+  for (;;) ;
+}
+
+/* START ANOTHER BITSTREAM, 1 - 3, and in it the 64 KB at page << 16: what
+   the chooser does for an entry whose `bitstream' is not 0.  SB_WARMBOOT
+   reconfigures the FPGA, and the new bitstream's rtl/spiboot.sv, built
+   WARM, reads the page from word 0, which survives in the processor's
+   SPRAM: {~page, page}, the complement a check against what a cold SPRAM
+   holds.  Without a good record it goes back to bitstream 0, the chooser.
+   Only bitstream 0's builds have the warm boot: elsewhere the store is a
+   soft boot of the page, in the bitstream running.  Word 0 is the
+   program's own first word, which nothing runs again.  Never returns.  */
+static inline void __attribute__ ((noreturn))
+fructus_warm_boot (unsigned bitstream, uint8_t page)
+{
+  __spi_ctrl = 0;
+  __boot_record = (uint16_t) ((uint8_t) ~page << 8 | page);
+  __spi_boot = (uint16_t) ((bitstream & 3) << 8 | page);
   for (;;) ;
 }
 

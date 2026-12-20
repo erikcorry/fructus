@@ -15,8 +15,9 @@
 //     sprite; the first one's sprite; its yellow bars; and its QR code,
 //     module for module, with the quiet zone;
 //   - End: the last seven, the bars at the last place, no QR code;
-//   - right and Enter on an entry for bitstream 1: no boot, and the keys'
-//     line in red;
+//   - right and Enter on an entry for bitstream 1: "starting entry 1", a
+//     warm boot whose record at word 0 names page 0x21, and
+//     examples/hello.c's lines from it;
 //   - Enter on the first: "starting entry 0", a soft boot into the 64 KB at
 //     page 0x20, and examples/display.c's red bar at the top left.
 //
@@ -104,13 +105,13 @@ entries.forEach((e, k) => {
 });
 
 // --- the chooser, run -------------------------------------------------------
-const run = (name, keys, max) => {
+const run = (name, keys, max, extra = []) => {
   const frames = `${DIR}/${name}`;
   writeFileSync(`${DIR}/${name}.in`, keys);
   const r = spawnSync('node', ['tools/fcc-run.mjs', `${DIR}/chooser.bin`, '--flash', `${DIR}/flash.bin`,
-    '--input', `${DIR}/${name}.in`, '--frames', frames, '--max', String(max)], { encoding: 'utf8' });
+    '--input', `${DIR}/${name}.in`, '--frames', frames, '--max', String(max), ...extra], { encoding: 'utf8' });
   const last = readdirSync(frames).sort().at(-1);
-  return { out: r.stdout, px: last ? pngPixels(`${frames}/${last}`) : null };
+  return { out: r.stdout, err: r.stderr, px: last ? pngPixels(`${frames}/${last}`) : null };
 };
 const rgbOf = (b) => {
   const k = (b >> 3) - 5, q = [Math.floor(k / 9), Math.floor(k / 3) % 3, k % 3], hb = [b >> 2 & 1, b >> 1 & 1, b & 1];
@@ -208,13 +209,13 @@ const barsAt = (px, place) => {
   } else check('after End: a frame', false);
 }
 
-// An entry for another bitstream.
+// An entry for another bitstream: a warm boot, with the page in the record.
 {
-  const { out, px } = run('other', '\x1b[C\r', 3e6);
-  check('bitstream 1: not started', !out.includes('starting'), out);
-  let red = false;
-  if (px) for (let y = KEYS_Y; y < KEYS_Y + 8 && !red; y++) for (let x = 0; x < 320; x++) if (same(at(px, x, y), [255, 51, 51])) red = true;
-  check('bitstream 1: the keys\' line says so, in red', red);
+  const { out, err } = run('other', '\x1b[C\r', 6e6, ['--trace']);
+  check('bitstream 1: "starting entry 1"', out.includes('chooser: starting entry 1'), out);
+  check('bitstream 1: a warm boot, the record naming page 0x21',
+        /warm boot into bitstream 1, its record page 0x21/.test(err), err.split('\n').filter((l) => /boot/.test(l)).join('\n'));
+  check('bitstream 1: hello.c ran', out.includes('Hello 1\n'), out);
 }
 
 // Enter: a soft boot into examples/display.c.
@@ -231,4 +232,4 @@ if (fails) {
   process.exit(1);
 }
 console.log(`ok    tests/chooser-check.mjs: ${checks} checks - the entry layout, QR codes, the flash's slots, `
-          + 'and the chooser: icons, sprite, bars, QR modules, End, another bitstream refused, a soft boot');
+          + 'and the chooser: icons, sprite, bars, QR modules, End, a warm boot, a soft boot');

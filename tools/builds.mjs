@@ -31,7 +31,8 @@ export const BUILDS = {
   // backward taken, with no table, which is what makes it fit (5228 cells of
   // 5280 against 5486) and makes a program's cycles a property of its code:
   // a frame's budget can be counted.  On Model A too, which has the same pins.
-  // Warm-booted from the chooser: 5274 cells.
+  // Warm-booted from the chooser: 5264 cells, with the palette RAM doing
+  // the direct colours too (ideas/lut-savings.md 2).
   'b-game': {
     board: 'Model B, and Model A',
     summary: 'HDMI with sound, two USB connectors, SPI; static branch prediction',
@@ -95,7 +96,6 @@ export const BUILDS = {
     mhz: 25.2, serial: 126,
     ready: true,
     missing: [
-      'starting an entry for another bitstream: the SB_WARMBOOT register and the record at address 0, which the warmboot builds read',
       'writing the flash from the host through the UART',
     ],
   },

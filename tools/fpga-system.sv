@@ -214,11 +214,24 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // image at its low byte's 64 KB page instead - the chooser's way to
     // start an entry, crt/include/fructus/spi.h's fructus_spi_boot.  A flop
     // here, `go', which spiboot keeps the page of.
+    // A WARM BOOT, in a build that is not WARMBOOT - bitstream 0's, a
+    // chooser's: a word stored there with bits 9:8 not 0 reconfigures the
+    // FPGA, SB_WARMBOOT, from that bitstream, and leaves spiboot alone; the
+    // new bitstream reads its page from the record the program left at word
+    // 0, fructus_warm_boot.  A byte store has no high lane, so it is always a
+    // soft boot.  S1:S0 are set a cycle before BOOT rises, and BOOT stays.
     logic rst_q = 1'b0, start = 1'b0;
     logic rst = 1'b0, boot = 1'b0;
     logic go = 1'b0; logic [7:0] go_page = 8'h00;
     wire go_d; wire [7:0] go_page_d;
+    wire wb_d; wire [1:0] wb_sel_d;
+    logic wb_go = 1'b0, wb_boot = 1'b0; logic [1:0] wb_sel = 2'd0;
     always_ff @(posedge clk) begin rst_q <= din; start <= rst_q; go <= go_d; go_page <= go_page_d; end
+    always_ff @(posedge clk) begin
+        wb_go <= wb_d;
+        if (wb_d) wb_sel <= wb_sel_d;
+        wb_boot <= wb_boot | wb_go;
+    end
     wire [7:0] boot_byte; wire spi_on;
     wire [15:0] word0;                   // ram_lo's word, which is word 0 under reset
 `ifdef FRUCTUS_WARMBOOT
@@ -244,10 +257,10 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
         wire sb_rst, sb_boot, sb_home;
         // WARMBOOT (a bitstream other than the chooser's): the button goes
         // back to bitstream 0, as does a boot with no record at word 0.
+        // Otherwise SB_WARMBOOT is the warm boot's of spi_boot, above.
         wire sb_start = WARM ? 1'b0 : start;
-        if (WARM) begin : g_warm
-            SB_WARMBOOT wb (.BOOT(start | sb_home), .S1(1'b0), .S0(1'b0));
-        end
+        SB_WARMBOOT wb (.BOOT(WARM ? start | sb_home : wb_boot),
+                        .S1(WARM ? 1'b0 : wb_sel[1]), .S0(WARM ? 1'b0 : wb_sel[0]));
 `ifdef FRUCTUS_SPI
         spiboot #(.WARM(WARM)) sb (.clk, .start(sb_start), .go, .go_page, .rst(sb_rst), .boot(sb_boot), .on(spi_on), .mosi(sb_mosi),
                     .miso(flash_miso), .byte_q(boot_byte), .word0, .home(sb_home));
@@ -265,7 +278,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `endif
     end
 `ifndef FRUCTUS_SPI
-    assign go_d = 1'b0, go_page_d = 8'h00;
+    assign go_d = 1'b0, go_page_d = 8'h00, wb_d = 1'b0, wb_sel_d = 2'd0;
     // The flash's clock, high in the low half of each cycle the read is on.
     // With FRUCTUS_SPI it is the SPI port's too, below.
     SB_IO #(.PIN_TYPE(6'b0100_01)) sck_pad (.PACKAGE_PIN(flash_sck), .OUTPUT_CLK(clk),
@@ -571,7 +584,10 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     wire [7:0] s_byte; wire s_busy, s_on, s_mosi; wire [3:0] s_sel;
     wire s_rd = rld && late_m && ra[15:1] == S_DATA[15:1];   // only in the window
     localparam [15:0] S_BOOT = `FRUCTUS_IO_SPI_BOOT;
-    assign go_d = sw && addr_w[15:1] == S_BOOT[15:1], go_page_d = wword_w[7:0];
+    wire boot_st = sw && addr_w[15:1] == S_BOOT[15:1];
+    wire warm_st = !WARM && boot_st && mask_w[2] && wword_w[9:8] != 2'd0;
+    assign go_d = boot_st && !warm_st, go_page_d = wword_w[7:0];
+    assign wb_d = warm_st, wb_sel_d = wword_w[9:8];
     spi sport (.clk, .rst, .wr_data(sw && addr_w[15:1] == S_DATA[15:1]),
                .wr_ctrl(sw && addr_w[15:1] == S_CTRL[15:1]), .wword(wword_w),
                .rd_data(s_rd), .rx_byte(s_byte), .busy(s_busy), .sel(s_sel),

@@ -43,9 +43,13 @@
 // THE PIXEL PATH.  The generators' outputs for column x arrive LATENCY cycles
 // after it.  A sprite pixel p that is not 0 is palette entry 48 + p, in front
 // of everything; otherwise the glyph's pixel picks the foreground colour or the
-// background byte, and a byte below 40 is palette entry 0-39.  The palette's
-// read is registered, and the byte and the choice go alongside it one cycle to
-// match.  So the sprites' entries, 49-63, are reached by no byte.  The decode
+// background byte, and a byte below 40 is palette entry 0-39.  EVERY BYTE
+// GOES THROUGH THE PALETTE'S BLOCK RAM, 512 bytes: the lower half is indexed
+// by the byte, and holds 40-255 as their own value, preloaded, so a direct
+// colour comes out as itself; the sprites' entries are in the upper half,
+// at 256 + 48 + p.  The CPU's index, 0-63, writes 40-63 into the upper half,
+// so no write reaches a direct colour and the sprites' are where it put them.
+// The read is registered.  So the sprites' entries are reached by no byte.  The decode
 // to pin encodings is registered once more, so the pins show column x at
 // LATENCY + 2, and hsync, vsync and visible are delayed to the same.  The pins
 // are 0 whenever the delayed visible is not set.
@@ -227,20 +231,20 @@ module video #(
 
     // no_rw_check: a CPU write in the cycle the display reads the same entry
     // gives that one pixel undefined data, as the block RAM does, rather than
-    // spending registers and comparators to make it the old value.  64 of the
-    // EBR's 256 words: 0-39 for bytes, 49-63 for sprites, 40-48 unused.
-    (* no_rw_check *) logic [7:0] palette [64];
-    logic [7:0] pal_q, sel_q;
-    logic       use_pal;
+    // spending registers and comparators to make it the old value.  The whole
+    // EBR, 512 x 8: 0-39 written, 40-255 themselves, 256 + 40-63 the CPU's
+    // 40-63, of which 49-63 are the sprites'.
+    (* no_rw_check *) logic [7:0] palette [512];
+    initial for (int k = 0; k < 512; k++) palette[k] = k < 256 && k >= 40 ? 8'(k) : 8'd0;
+    wire       pal_hi = pal_addr[5] & (pal_addr[4] | pal_addr[3]);   // 40-63
+    logic [7:0] pal_q;
     always_ff @(posedge clk) begin
         if (pal_we)
-            palette[pal_addr] <= pal_data;
-        pal_q   <= palette[spr_on ? {2'b11, spr_pixel} : sel[5:0]];
-        sel_q   <= sel;
-        use_pal <= spr_on || sel < 8'd40;
+            palette[{pal_hi, 2'b00, pal_addr}] <= pal_data;
+        pal_q   <= palette[spr_on ? {3'b100, 2'b11, spr_pixel} : {1'b0, sel}];
     end
 
-    wire [7:0] px = use_pal ? pal_q : sel_q;
+    wire [7:0] px = pal_q;
 
 `ifdef VIDEO_DACS
     // --- decode ----------------------------------------------------------------

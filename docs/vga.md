@@ -466,7 +466,7 @@ section.
 
 ```
 glyph pixel p ≠ 0 ? foreground byte + p − 1 : background byte
-  → palette, if the byte is below 40
+  → palette: below 40 an entry, 40–255 the byte itself
   → decode to the red, green and blue pin encodings
   → IO flops → DACs
 ```
@@ -474,6 +474,9 @@ glyph pixel p ≠ 0 ? foreground byte + p − 1 : background byte
 Foreground and background are chosen before the palette, so there is one
 palette read per pixel: the EBR's read port serves the display and its write
 port stays free for the CPU, which can change entries mid-frame.
+
+Every byte goes through the palette's EBR, in fact, not only those below
+40: see [8-bit pixel format](#8-bit-pixel-format).
 
 ### Top level
 
@@ -728,15 +731,17 @@ greys: 40 is black, 255 white, and 47, 144, 151 and 248 the greys between.
 Palette entries are stored as 8-bit direct-format bytes and go through the
 same decoder as direct pixels. A palette entry below 40 shows black.
 
-The palette lives in one `SB_RAM40_4K` (iCE40 LUTs can't be RAM), 64 of its
-256 words: 0–39 for bytes and 49–63 for [sprites](#sprites), 40–48 unused.
-It is dual ported, so the CPU can rewrite entries mid-frame for colour
-cycling and flashing. The read is synchronous, so the direct path is delayed
-a cycle to match:
+The palette lives in one `SB_RAM40_4K` (iCE40 LUTs can't be RAM), all of it,
+512 × 8. The lower half is indexed by the byte: 0–39 are the palette's
+entries, and 40–255 are preloaded with themselves, so a direct colour reads
+back unchanged and every byte takes the same path. The upper half holds the
+CPU's indexes 40–63, written there so that no write reaches a direct
+colour: 49–63 are the [sprites'](#sprites), and 40–48 are reached by no
+pixel. It is dual ported, so the CPU can rewrite entries mid-frame for
+colour cycling and flashing. The read is synchronous:
 
 ```
-byte ─┬─ EBR[sprite ? 48 + c : byte] ──┐
-      └─ delay ────────────────────────┴─ select on sprite or < 40 ─ decode ─ IO flops ─ pins
+byte ── EBR[sprite ? 256 + 48 + c : byte] ── decode ── IO flops ── pins
 ```
 
 The nine DAC outputs are registered in the IO flops, so the decode logic's

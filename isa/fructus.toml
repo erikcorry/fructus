@@ -574,6 +574,12 @@ pin     = 4      # the board's irq pin low, while [cpu.io] irq_pin bit 0 is set
 #                    the devices are reset and the image loaded at 0.  The
 #                    flash must not be selected.  The boot button reads
 #                    0x100000's again, the chooser's
+#                    A word whose bits 9:8 are not 0 is a WARM BOOT instead,
+#                    in bitstream 0's builds: SB_WARMBOOT reconfigures the
+#                    FPGA from that bitstream, which takes the page to load
+#                    from the record at word 0, {~page, page}
+#                    (fructus/spi.h's fructus_warm_boot).  A byte store is
+#                    always a soft boot
 #
 # A STATUS OF ZERO IS IDLE, so that on a machine without the UART - its words
 # plain memory, zero unless written - a program waiting for `busy' to clear
