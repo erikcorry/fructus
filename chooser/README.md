@@ -54,7 +54,9 @@ All text is ASCII.
 ### The QR code
 
 The QR code comes from `url`, up to 53 bytes. It's encoded on the host by
-`tools/qr.mjs`, so the chooser stores and shows only the modules.
+`tools/qr.mjs`, so the chooser stores the modules, and the URL's text as
+well, at offset 656, which it shows right-justified under the code. An entry
+made before the text was added has zeros there, and shows no URL.
 
 ### The pictures
 
@@ -106,7 +108,8 @@ waits, so they aren't typed into the shell and echoed back as Enter.
 ## The screen
 
 The screen is drawn whole into one 32 KB frame buffer:
-- **The icon strip** is 39 lines of 640 bytes, about 25 KB.
+- **The icon strip** is 39 lines of 640 bytes, about 24 KB. The lines
+  overlap by 16 bytes, black at both ends, which frees 608 bytes.
 - **The text** uses the 5-pixel font, so the 9-character fields fit under
   the icons.
 - **The QR code** is 1 bpp background pixels 4 wide, one 20-byte row a

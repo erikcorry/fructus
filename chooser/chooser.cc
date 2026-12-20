@@ -35,18 +35,22 @@
 //    304 - 463  its QR code, at the right, if it has one: 1 bpp at width 4, so a module
 //               is 4 pixels square, a 20-byte row of background repeated for
 //               4 lines, with a quiet zone of 4 modules
-//    466 - 473  the keys, or what went wrong, and which entry of how many
+//    466 - 473  the keys, or what went wrong, and which entry of how many;
+//               at the right, under the QR code, its URL
 //
 // THE BUFFER, as the processor addresses it in WRITETHRU, 0x8000 on:
 //
-//     0x0000  the strip, 39 lines of 640 bytes           24960
+//     0x0000  the strip, 39 lines of 640 bytes, 624      24352
+//             apart: see STRIP_LINE
+//     0x5f20  the keys' line, 128 codes                    128
+//     0x5fa0  unused                                       480
 //     0x6180  the font: 128 codes of 5 x 8, font5's       1024
 //     0x6580  the names, six rows of 128 codes             768
 //     0x6880  the description, ten rows 44 apart           440
 //     0x6a38  the QR code, 32 rows of 20 bytes             640
 //     0x6cb8  its quiet zone's row                          20
 //     0x6ccc  the title's codes, five rows 24 apart        120
-//     0x6d44  the keys' line, 44 codes                      44
+//     0x6d44  unused                                        44
 //     0x6d70  the names' colours, 128                      128
 //     0x6df0  the description's colours, 128               128
 //     0x6e70  the keys' line's colours                     128
@@ -109,18 +113,27 @@ constexpr int QUIET = 4;                        // modules of quiet zone
 constexpr int QR_UNITS = 160;                   // a QR row's pixels, 4 wide
 constexpr int QR_ROW = QR_UNITS / 8;
 constexpr int QR_MARGIN = 6;                    // units, 24 pixels, from the screen's right edge
+constexpr int URL_END = 4 * (QR_UNITS - QR_MARGIN) / 5;    // the URL's cells end under the QR code's
+static_assert(URL_END - CHOOSER_URL >= TEXT_CELL + CHOOSER_LINE, "the URL right of the keys");
 
+// THE STRIP'S LINES OVERLAP: each starts STRIP_LINE bytes after the one
+// above, so its last 16 bytes are the next one's first 16.  Both are black,
+// left and right of the bars, and a background pointer has to be even.
+constexpr int STRIP_LINE = 624;
+static_assert(ICON_X - 5 >= 640 - STRIP_LINE && STRIP_LINE % 2 == 0, "the strip's left edge black");
+static_assert(640 - (ICON_X + PITCH * (PLACES - 1) + CHOOSER_ICON_W + 5) >= 640 - STRIP_LINE,
+              "the strip's right edge black");
 constexpr uint16_t STRIP = 0x8000, FONT_AT = 0xe180, NAMES = 0xe580, DESC = 0xe880, QR = 0xea38,
-                   QUIET_ROW = 0xecb8, TITLE = 0xeccc, KEYS = 0xed44, NAME_INK = 0xed70,
+                   QUIET_ROW = 0xecb8, TITLE = 0xeccc, KEYS = 0xdf20, NAME_INK = 0xed70,
                    INK = 0xedf0, KEY_INK = 0xee70, TITLE_HI = 0xeef0, TITLE_INK = 0xef40,
                    BLANK = 0xef5c, MODEL = 0xefac, END = 0xefd8;
 // The title's orange line is its 28 bytes and then the first 52 of BLANK's
 // zeros: a colour-font line reads 80.
 static_assert(TITLE_INK + TITLE_INKS == BLANK && TITLE_HI + 80 == TITLE_INK, "the title's colours");
-static_assert(KEYS + ROW == NAME_INK && MODEL + ROW == END, "the lines' codes");
+static_assert(STRIP + STRIP_LINE * (CHOOSER_ICON_H - 1) + 640 <= KEYS && KEYS + 128 <= FONT_AT, "the keys' line");
+static_assert(TITLE + TITLE_ROWS * TITLE_ROW <= NAME_INK && MODEL + ROW == END, "the lines' codes");
 static_assert(QR_Y + 4 * (CHOOSER_QR_MAX + 2 * QUIET) <= KEYS_Y, "the largest QR code above the keys");
 static_assert(TITLE_COLS <= TITLE_ROW, "the title's rows");
-static_assert(TITLE + TITLE_ROWS * TITLE_ROW == KEYS, "the title's codes");
 static_assert(TITLE_GLYPHS <= 16, "the title's glyphs, in the 5-pixel font's codes 0 - 15");
 static_assert(END <= 0xf000, "the buffer's data runs into the line tables");
 static_assert(DESC + CHOOSER_LINES * ROW == QR, "the description's rows");
@@ -281,20 +294,20 @@ void draw_font() {
 }
 
 void draw_strip(int chosen_place) {
-  memset(at(STRIP), BLACK, 640 * CHOOSER_ICON_H);
+  memset(at(STRIP), BLACK, STRIP_LINE * (CHOOSER_ICON_H - 1) + 640);
   uint8_t row[CHOOSER_ICON_W];
   for (int p = 0; p < PLACES && first + p < count; p++) {
     int slot = used[first + p], x = ICON_X + PITCH * p;
     for (int y = 0; y < CHOOSER_ICON_H; y++) {
       read_entry(slot, 4096 + CHOOSER_ICON_W * y, row, sizeof row);
-      memcpy(at(STRIP + 640 * y + x), row, sizeof row);
+      memcpy(at(STRIP + STRIP_LINE * y + x), row, sizeof row);
     }
   }
   // The chosen one's bars, two pixels wide, three off each side.
   if (chosen_place < 0) return;
   int x = ICON_X + PITCH * chosen_place;
   for (int y = 0; y < CHOOSER_ICON_H; y++) {
-    uint8_t *line = at(STRIP + 640 * y);
+    uint8_t *line = at(STRIP + STRIP_LINE * y);
     line[x - 5] = line[x - 4] = line[x + CHOOSER_ICON_W + 3] = line[x + CHOOSER_ICON_W + 4] = YELLOW;
   }
 }
@@ -369,7 +382,7 @@ void draw_tables(int qr_size) {
     } else if (n >= MODEL_Y && n < MODEL_Y + 8) {
       text(MODEL, INK, MODEL_Y);
     } else if (n >= STRIP_Y && n < STRIP_Y + CHOOSER_ICON_H) {
-      bg = (STRIP + 640 * (n - STRIP_Y)) | DISPLAY_NO_TEXT;
+      bg = (STRIP + STRIP_LINE * (n - STRIP_Y)) | DISPLAY_NO_TEXT;
       lm = DISPLAY_8BPP | DISPLAY_WIDTH(1);
     } else if (n >= NAMES_Y && n < NAMES_Y + 8 * NAME_ROWS)
       text(NAMES + 128 * ((n - NAMES_Y) / 8), NAME_INK, NAMES_Y + 8 * ((n - NAMES_Y) / 8));
@@ -472,12 +485,23 @@ void redraw() {
     decimal(t, count);
   }
   put_text(KEYS, "", 0, TEXT_CELL);
-  put_text(KEYS + TEXT_CELL, line, sizeof line, ROW - TEXT_CELL);
+  put_text(KEYS + TEXT_CELL, line, sizeof line, 128 - TEXT_CELL);
+  // The chosen one's URL, if it has a QR code: right-justified, to end
+  // under the QR code's right edge.
+  char url[CHOOSER_URL];
+  int url_len = 0;
+  if (qr_size) {
+    read_entry(slot, 256 + CHOOSER_LINES * CHOOSER_LINE, url, sizeof url);
+    url_len = sizeof url;
+    while (url_len > 0 && (url[url_len - 1] == ' ' || url[url_len - 1] == 0)) url_len--;
+  }
+  put_text(KEYS + URL_END - url_len, url, url_len, url_len);
   uint8_t ink[128];
   memset(ink, BLACK, sizeof ink);
   memset(ink + TEXT_CELL, WHITE, CHOOSER_LINE);
   memcpy(at(INK), ink, sizeof ink);
   memset(ink + TEXT_CELL, message ? RED : DIM, CHOOSER_LINE);
+  memset(ink + URL_END - url_len, GREY, url_len);
   memcpy(at(KEY_INK), ink, sizeof ink);
   memset(at(BLANK), 0, 80);
   draw_tables(qr_size);

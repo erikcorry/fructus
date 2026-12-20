@@ -44,7 +44,7 @@ for (const [, f, n] of h.matchAll(/CHOOSER_AT \((\w+), (\d+)\)/g))
   check(`chooser.h's ${f} at ${n}`, ENTRY.at[f] === +n, `chooser-entry.mjs has ${ENTRY.at[f]}`);
 for (const [name, v] of [['ENTRY_SIZE', ENTRY.SIZE], ['ICON_W', ENTRY.ICON_W], ['ICON_H', ENTRY.ICON_H],
   ['LOOKS', ENTRY.LOOKS], ['STEPS', ENTRY.STEPS], ['FIELD', ENTRY.FIELD], ['LINE', ENTRY.LINE],
-  ['LINES', ENTRY.LINES], ['QR_MAX', ENTRY.QR_MAX], ['RESTART', ENTRY.RESTART], ['VERSION', ENTRY.VERSION]]) {
+  ['LINES', ENTRY.LINES], ['QR_MAX', ENTRY.QR_MAX], ['URL', ENTRY.URL], ['RESTART', ENTRY.RESTART], ['VERSION', ENTRY.VERSION]]) {
   const m = new RegExp(`#define CHOOSER_${name}\\s+(0x[0-9a-f]+|\\d+)`).exec(h);
   check(`CHOOSER_${name}`, m && Number(m[1]) === v, m ? `${m[1]} against ${v}` : 'not in chooser.h');
 }
@@ -137,6 +137,15 @@ const titleCheck = (px) => {
   return bad;
 };
 
+// The keys' line right of the middle, where the URL is: its grey pixels,
+// and the rightmost, which is within a cell of the QR code's right edge.
+const urlPixels = (px) => {
+  let n = 0, right = -1;
+  for (let y = KEYS_Y; y < KEYS_Y + 8; y++)
+    for (let x = 320; x < 640; x++) if (same(at(px, x, y), GREY)) { n++; right = Math.max(right, x); }
+  return { n, right };
+};
+
 const iconOf = (k) => {
   const p = readPpm(k === 0 ? `${ART}/display.ppm` : `${ART}/${icons[k % 3]}.ppm`);
   return (x, y) => rgbOf(direct(p.rgb[3 * (52 * y + x)], p.rgb[3 * (52 * y + x) + 1], p.rgb[3 * (52 * y + x) + 2]));
@@ -178,6 +187,10 @@ const barsAt = (px, place) => {
         if (!same(c, dark ? BLACK : GREY)) bad++;
       }
     check('first run: the QR code, every module and the quiet zone', bad === 0, `${bad} modules differ`);
+    const u = urlPixels(px);
+    const edge = 4 * (160 - constant('QR_MARGIN'));       // the QR code's right, exclusive
+    check('first run: its URL under it, right-justified', u.n > 0 && u.right < edge && u.right >= edge - 5,
+          `${u.n} grey pixels, the rightmost at ${u.right}`);
   } else check('first run: a frame', false);
 }
 
@@ -190,6 +203,7 @@ const barsAt = (px, place) => {
       check(`after End: place ${p}'s icon, entry ${p + 2}'s`, bad === 0, `${bad} pixels differ`);
     }
     check('after End: the bars at place 6', barsAt(px, 6));
+    check('after End: no URL', urlPixels(px).n === 0);
     check('after End: no QR code', same(at(px, 4 * (160 - constant('QR_MARGIN') - 20), QR_Y + 60), BLACK));
   } else check('after End: a frame', false);
 }

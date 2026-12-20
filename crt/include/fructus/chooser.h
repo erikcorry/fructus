@@ -58,6 +58,7 @@ extern "C" {
 #define CHOOSER_LINE         40         /* a line of the description */
 #define CHOOSER_LINES        10
 #define CHOOSER_QR_MAX       32         /* modules a side; version 3 is 29 */
+#define CHOOSER_URL          64         /* the QR code's text, shown under it */
 
 /* A LOOK of the sprite drawn over the icon: one 24 x 21 pattern at 2 bits a
    pixel, as display_set_pattern takes it - row r is pattern[3r .. 3r + 2], 8
@@ -107,7 +108,10 @@ struct chooser_entry {
   /* 128: the QR code, and the description shown for the entry selected */
   uint8_t  qr[CHOOSER_QR_MAX][CHOOSER_QR_MAX / 8];
   char     description[CHOOSER_LINES][CHOOSER_LINE];
-  uint8_t  reserved2[1024 - 256 - CHOOSER_LINES * CHOOSER_LINE];
+  char     url[CHOOSER_URL];            /* the QR code's text, padded with
+                                           spaces or zeros; all zeros in an
+                                           entry made before it was added */
+  uint8_t  reserved2[1024 - 256 - CHOOSER_LINES * CHOOSER_LINE - CHOOSER_URL];
 
   /* 1024: the sprite */
   struct chooser_step timeline[CHOOSER_STEPS];
@@ -133,6 +137,7 @@ CHOOSER_ASSERT (sizeof (struct chooser_step) == 4);
 CHOOSER_AT (name, 16);
 CHOOSER_AT (qr, 128);
 CHOOSER_AT (description, 256);
+CHOOSER_AT (url, 656);
 CHOOSER_AT (timeline, 1024);
 CHOOSER_AT (looks, 2048);
 CHOOSER_AT (icon, 4096);

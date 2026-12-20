@@ -16,7 +16,7 @@
 //     "author":      ["Erik", "Corry"],          up to three lines of 9
 //     "description": ["Up to ten lines", ...],   of up to 40, or one string,
 //                                                wrapped at 40
-//     "url":         "https://...",              up to 53 bytes, for its QR code
+//     "url":         "https://...",              up to 53 bytes, for its QR code and shown under it
 //     "icon":        "icon.ppm",                 52 x 39
 //     "looks":       "looks.ppm",                24 x 21 looks side by side
 //     "timeline":    [[look, x, y, frames], ...],
@@ -48,10 +48,10 @@ import { qr } from './qr.mjs';
 // tests/chooser-entry-check.mjs.
 export const ENTRY = {
   SIZE: 0x2000, MAGIC: 'FRCH', VERSION: 1,
-  ICON_W: 52, ICON_H: 39, LOOKS: 16, STEPS: 128, FIELD: 9, LINE: 40, LINES: 10, QR_MAX: 32,
+  ICON_W: 52, ICON_H: 39, LOOKS: 16, STEPS: 128, FIELD: 9, LINE: 40, LINES: 10, QR_MAX: 32, URL: 64,
   RESTART: 255,
   at: { magic: 0, version: 4, bitstream: 5, qr_size: 6, name: 16, version_text: 34, author: 43,
-        qr: 128, description: 256, timeline: 1024, looks: 2048, icon: 4096 },
+        qr: 128, description: 256, url: 656, timeline: 1024, looks: 2048, icon: 4096 },
 };
 
 // A PPM's width, height and r, g, b bytes; any maxval, scaled to 255.
@@ -156,6 +156,7 @@ export function makeEntry(jsonFile) {
   // the leftmost.
   let code = null;
   if (j.url) {
+    text(e, at.url, j.url, E.URL, `${jsonFile}: url`);
     code = qr(j.url);
     e[at.qr_size] = code.size;
     for (let y = 0; y < code.size; y++)
