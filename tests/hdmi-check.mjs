@@ -75,13 +75,13 @@ const decode = (s) => {                     // a symbol, bit 9 on the left
 };
 // The byte's levels, or null for black.
 const levels = (a) => {
-  if (a < 40) return null;
-  const k = (a >> 3) - 5;
+  if (a >= 216) return null;
+  const k = a >> 3;
   return { r: 2 * Math.floor(k / 9) + (a >> 2 & 1), g: 2 * (Math.floor(k / 3) % 3) + (a >> 1 & 1),
            b: 2 * (k % 3) + (a & 1) };
 };
 for (let a = 0; a < 256; a++) {
-  if (a >= 4 && a < 8) continue;
+  if (a >= 252) continue;
   const l = levels(a) ?? { g: 0, r: 0, b: 0 };
   const near = (v, want) => Math.abs(v - want) <= 7;
   if (!near(decode(rom[a].g), l.g * 51) || !near(decode(rom[a].r), l.r * 51)
@@ -152,8 +152,8 @@ else {
 const H = [16, 96, 48, 640], V = [10, 2, 33, 480];
 const htot = H.reduce((a, b) => a + b), vtot = V.reduce((a, b) => a + b);
 writeFileSync(`${dir}/mem.hex`, Array.from({ length: 16384 }, () => rand(0x10000).toString(16)).join('\n') + '\n');
-// A palette entry may not be 4 - 7; others are as random as can be.
-const pal = Array.from({ length: 64 }, () => { let v; do v = rand(256); while (v >= 4 && v < 8); return v; });
+// A palette entry may not be 252 - 255; others are as random as can be.
+const pal = Array.from({ length: 512 }, () => rand(252));
 // n is vga, hdmi, or both: FRUCTUS_HDMI and FRUCTUS_VGA, the DACs and HDMI at once.
 const frame = (n) => { const hdmi = n !== 'vga', dacs = n !== 'hdmi'; return `
 module tb;
@@ -164,7 +164,7 @@ module tb;
   ${dacs ? 'wire [2:0] red, green, blue;' : ''}
   logic [3:0][9:0] h = {10'd${H[3]}, 10'd${H[2]}, 10'd${H[1]}, 10'd${H[0]}};
   logic [3:0][9:0] v = {10'd${V[3]}, 10'd${V[2]}, 10'd${V[1]}, 10'd${V[0]}};
-  reg pal_we = 0; reg [5:0] pal_a = 0; reg [7:0] pal_d = 0;
+  reg pal_we = 0; reg [8:0] pal_a = 0; reg [7:0] pal_d = 0;
   reg pat_we = 0; reg [9:0] pat_a = 0; reg attr_we = 0; reg [5:0] attr_a = 0;
   video u (.clk, .h_len(h), .v_len(v), .font(15'h6000),
     .pal_we, .pal_addr(pal_a), .pal_data(pal_d),
@@ -174,13 +174,13 @@ module tb;
     .hsync_n, .vsync_n, ${hdmi ? '.tmds_addr,' : ''} ${dacs ? '.red, .green, .blue,' : ''} .line, .vblank);
   always @(posedge clk) if (rd) q <= mem[addr];
   integer f, i, falls = 0; reg vq = 1;
-  reg [7:0] pv [0:63];
+  reg [7:0] pv [0:511];
   initial begin
     $readmemh("${dir}/mem.hex", mem);
     ${pal.map((p, i) => `pv[${i}] = 8'h${p.toString(16)};`).join(' ')}
     f = $fopen("${dir}/frame-${n}.txt", "w");
     @(negedge clk);
-    for (i = 0; i < 64; i++) begin pal_we = 1; pal_a = i; pal_d = pv[i]; @(negedge clk); end
+    for (i = 0; i < 512; i++) begin pal_we = 1; pal_a = i; pal_d = pv[i]; @(negedge clk); end
     pal_we = 0;
     for (i = 0; i < 1024; i++) begin pat_we = 1; pat_a = i; @(negedge clk); end
     pat_we = 0;
@@ -213,9 +213,9 @@ for (let i = 0; i < Math.min(A.length, B.length); i++) {
   const [hv, vv, pins] = A[i], [hh, vh, ah] = B[i];
   const a = parseInt(ah, 16);
   if (hv !== hh || vv !== vh) { if (wrong++ < 5) fail(`cycle ${i}: syncs ${hv}${vv} against ${hh}${vh}`); continue; }
-  if (a >= 4 && a < 8) {
+  if (a >= 252) {
     blanks++;
-    const want = 4 + (hh === '0' ? 1 : 0) + (vh === '0' ? 2 : 0);
+    const want = 252 + (hh === '0' ? 1 : 0) + (vh === '0' ? 2 : 0);
     if (a !== want || pins !== '000000000') { if (wrong++ < 5) fail(`cycle ${i}: blanking ${a}, syncs ${hh}${vh}, pins ${pins}`); }
     continue;
   }

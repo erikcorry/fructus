@@ -103,6 +103,7 @@ module foreground #(
     input  logic [15:0] mem_rdata,   // the word read in the previous cycle
 
     output logic        fg_on,
+    output logic        fg_set,      // a colour-font pixel: fg_color is {set, p}
     output logic [7:0]  fg_color
 );
 
@@ -225,11 +226,10 @@ module foreground #(
     // transparent, and p shows the colour + p - 1, which is the colour itself
     // in the one-bit modes.
     wire [1:0] p   = {two_q && glyph[8], glyph[0]};
-    wire [1:0] inc = {p[1] && p[0], p[1] && !p[0]};
     localparam int D = LATENCY - 7;
-    logic [9 * D - 1:0] pipe;
+    logic [10 * D - 1:0] pipe;
     always_ff @(posedge clk)
-        pipe <= (9 * D)'({pipe, show && !off_q && p != 2'd0, color + {6'b0, inc}});
-    assign {fg_on, fg_color} = pipe[9 * D - 1 -: 9];
+        pipe <= (10 * D)'({pipe, show && !off_q && p != 2'd0, two_q, two_q ? {color[5:0], p} : color});
+    assign {fg_on, fg_set, fg_color} = pipe[10 * D - 1 -: 10];
 
 endmodule

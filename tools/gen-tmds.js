@@ -16,8 +16,8 @@ import { writeFileSync } from 'node:fs';
 // six levels, so all three lanes take the same symbols.
 const LEVEL = ['0001010111', '1100010011', '0001110110', '0011011100', '1101000110', '1110101000'];
 const IDLE = '1101010100';
-// Addresses 4-7, {vs pulse, hs pulse}: blue carries the sync pins' levels, low
-// in a pulse.
+// Addresses 252-255, {vs pulse, hs pulse}: blue carries the sync pins' levels,
+// low in a pulse.
 const SYNC = ['1010101011', '0101010100', '0010101011', '1101010100'];
 
 const CONTROL = new Set(['1101010100', '0010101011', '0101010100', '1010101011'].map((s) => parseInt(s, 2)));
@@ -39,13 +39,13 @@ for (const [name, lane] of [['green', LEVEL], ['red', LEVEL], ['blue', LEVEL]]) 
 
 const word = (b, g, r) => `30'b${r}_${g}_${b}`;
 const rows = [];
-// A direct colour is 40 + 8k + {r0, g0, b0}, k = 9 q_red + 3 q_green + q_blue,
+// A direct colour is 8k + {r0, g0, b0}, k = 9 q_red + 3 q_green + q_blue,
 // each level 2q + its low bit; docs/vga.md, "8-bit pixel format".
 for (let a = 0; a < 256; a++) {
-  const k = (a >> 3) - 5;
+  const k = a >> 3;
   let w;
-  if (a >= 4 && a < 8) w = word(SYNC[a - 4], IDLE, IDLE);
-  else if (a < 40) w = word(LEVEL[0], LEVEL[0], LEVEL[0]);
+  if (a >= 252) w = word(SYNC[a - 252], IDLE, IDLE);
+  else if (a >= 216) w = word(LEVEL[0], LEVEL[0], LEVEL[0]);
   else w = word(LEVEL[2 * (k % 3) + (a & 1)], LEVEL[2 * (Math.floor(k / 3) % 3) + (a >> 1 & 1)],
                 LEVEL[2 * Math.floor(k / 9) + (a >> 2 & 1)]);
   rows.push(`        rom[8'h${a.toString(16).padStart(2, '0')}] = ${w};`);
@@ -64,10 +64,10 @@ writeFileSync('rtl/video/tmds_rom.sv', `// =====================================
 // not 255).  No two of a lane's video symbols, in either order, nor
 // video and blanking, put a control code on the wire at any offset.
 //
-// Addresses 4 - 7 are blanking, {vsync pulse, hsync pulse}: control codes with
-// negative syncs.  A pixel byte reaches them only from a palette entry of 4 - 7,
-// so software must not write those.  The rest of 0 - 39, the palette's bytes,
-// are black.
+// Addresses 252 - 255 are blanking, {vsync pulse, hsync pulse}: control codes
+// with negative syncs.  A pixel byte reaches them only from a palette entry
+// holding 252 - 255, so software must not write those.  The rest of 216 - 255,
+// the palette's own indexes, are black.
 //
 // {red, green, blue}, each with bit 0 first on the wire.
 // =============================================================================

@@ -11,8 +11,9 @@
 // which 5-column cells show the low five - or in the wide mode and the colour
 // font font + (font_line << 7) + 2 code - a little-endian word, bit 0
 // leftmost, the colour font's pixel n {bit 8 + n, bit n} - its colour at
-// color_ptr + cell, + p - 1 for the colour font's pixel p, all little-endian
-// bytes of 16-bit words - and not from anything the circuit does.
+// color_ptr + cell - for the colour font's pixel p the set's entry, the
+// colour's low six bits and p, with fg_set - all little-endian bytes of
+// 16-bit words - and not from anything the circuit does.
 //
 // WHAT IS SWEPT.  8-, 16- and 5-column cells and the colour font, over random
 // memory with random pointers of either parity - and a random bit 15, which
@@ -74,7 +75,8 @@ const expected = ({ cp, kp, fl, m, off, len }) => {
     const row = rowAt(fl, byte(cp + cell), word);
     const p = (row >> bit) & 1 | (m === 3 ? (row >> (bit + 8)) & 1 : 0) << 1;
     const on = !off && p !== 0;
-    out.push((on ? 1 : 0) << 8 | (byte(kp + cell) + Math.max(p - 1, 0)) & 0xff);
+    const c = byte(kp + cell);
+    out.push((on ? 1 : 0) << 9 | (m === 3 ? 1 << 8 | (c & 63) << 2 | p : c));
   }
   return out;
 };
@@ -110,7 +112,7 @@ module tb;
     wire        mem_rd;
     wire [13:0] mem_addr;
     reg  [15:0] mem_rdata;
-    wire        fg_on;
+    wire        fg_on, fg_set;
     wire [7:0]  fg_color;
 
     reg [15:0] mem [0:${WORDS - 1}];
@@ -118,7 +120,7 @@ module tb;
 
     foreground #(.LATENCY(${latency})) dut (
         .clk, .ld_bg, .ld_mode, .ld_char, .ld_color, .font(15'd${FONT}), .word, .active,
-        .mem_rd, .mem_addr, .mem_rdata, .fg_on, .fg_color);
+        .mem_rd, .mem_addr, .mem_rdata, .fg_on, .fg_set, .fg_color);
 
     integer x = 0;
     reg act_prev = 0;
@@ -138,7 +140,7 @@ module tb;
 
     integer f, i;
     always @(negedge clk)
-        if (act[${latency - 1}]) $fwrite(f, "%h ", {3'b000, fg_on, fg_color});
+        if (act[${latency - 1}]) $fwrite(f, "%h ", {2'b00, fg_on, fg_set, fg_color});
 
     initial begin
         $readmemh("${dir}/mem.hex", mem);

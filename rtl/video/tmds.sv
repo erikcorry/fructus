@@ -55,7 +55,7 @@ endmodule
 module tmds (
     input  logic       ser,       // five times the pixel clock
     output wire        pclk,      // the pixel clock, on a global buffer
-    input  logic [7:0] addr,      // tmds_rom's: a pixel byte, or blanking at 4 - 7
+    input  logic [7:0] addr,      // tmds_rom's: a pixel byte, or blanking at 252 - 255
     input  logic [29:0] isl,      // rtl/video/island.sv's, XORed into the ROM's word
     output wire  [3:0] tmds_p,    // [0] blue, [1] green, [2] red, [3] clock
     output wire  [3:0] tmds_n

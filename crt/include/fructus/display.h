@@ -54,7 +54,7 @@ struct display_registers {
   uint16_t unused[4];
   uint16_t timing_h[4];         /* 0x0490 front porch, sync, back porch, visible */
   uint16_t timing_v[4];         /* 0x0498 */
-  uint16_t pal_addr;            /* 0x04a0 then each write to ... */
+  uint16_t pal_addr;            /* 0x04a0, 9 bits; then each write to ... */
   uint16_t pal_data;            /* 0x04a2 ... sets one entry and steps */
   uint16_t pat_addr;            /* 0x04a4 */
   uint16_t pat_data;            /* 0x04a6 */
@@ -121,19 +121,22 @@ extern volatile struct display_registers __display;
 
 /* A mode word: OR one depth, one width and the font line together.  */
 #define DISPLAY_FONT_LINE(n) ((n) & 0xff)
-#define DISPLAY_1BPP_28    (0 << 8)    /* 1 bit per pixel, palette 28-29 */
-#define DISPLAY_1BPP_30    (1 << 8)    /*                  palette 30-31 */
-#define DISPLAY_2BPP_24    (2 << 8)    /* 2 bits, palette 24-27 */
-#define DISPLAY_2BPP_32    (3 << 8)    /*         palette 32-35 */
-#define DISPLAY_3BPP       (4 << 8)    /* 3 bits, palette 16-23; even widths only */
-#define DISPLAY_4BPP       (5 << 8)    /* 4 bits, palette 0-15 */
+#define DISPLAY_1BPP_248   (0 << 8)    /* 1 bit per pixel, palette 248-249 */
+#define DISPLAY_1BPP_250   (1 << 8)    /*                  palette 250-251 */
+#define DISPLAY_2BPP_240   (2 << 8)    /* 2 bits, palette 240-243 */
+#define DISPLAY_2BPP_244   (3 << 8)    /*         palette 244-247 */
+#define DISPLAY_3BPP       (4 << 8)    /* 3 bits, palette DISPLAY_3BPP_PALETTE,
+                                          216-223; even widths only */
+#define DISPLAY_4BPP       (5 << 8)    /* 4 bits, palette DISPLAY_4BPP_PALETTE, 224-239 */
 #define DISPLAY_8BPP       (6 << 8)    /* the byte itself, see DISPLAY_RGB */
+#define DISPLAY_3BPP_PALETTE 216
+#define DISPLAY_4BPP_PALETTE 224
 #define DISPLAY_WIDTH(w)   (((w) - 1) << 11)   /* each pixel 1-8 columns wide */
 #define DISPLAY_WIDE_FONT  0x4000      /* 40 cells of 16 pixels, a word a glyph row */
 #define DISPLAY_NARROW_FONT 0x8000     /* 128 cells of 5 pixels, a byte's low five bits */
 #define DISPLAY_COLOUR_FONT 0xc000     /* 80 cells of 8 pixels, a word a glyph row: pixel
                                           n is {bit 8 + n, bit n}, 0 transparent and p
-                                          the cell's colour + p - 1 */
+                                          DISPLAY_FONT_SET (the cell's colour, p) */
 
 /* ORed into a DISPLAY_BACKGROUND entry, not the mode word: the line is
    background only.  The background reads words, so its pointer's bit 0 is
@@ -152,22 +155,22 @@ extern volatile struct display_registers __display;
   ((uint16_t)(((p) & 0x7fff) | (~(unsigned)(s) >> (i) & 1) << 15))
 
 /* A colour in the 8-bit pixel format: red, green and blue 0-5 each, so
-   0, 0, 0 is 40 and 5, 5, 5 is 255.  A byte 0-39 is a palette entry
+   0, 0, 0 is 0 and 5, 5, 5 is 215.  A byte 216-255 is a palette entry
    instead.  A constant expression, for tables.  The C++ function evaluates
    each argument once, the C macro twice.
 
-   Each level is 2q + h, q 0-2 and h 0-1.  The byte is 40 + 8k + the three
-   h, red's at 4, green's 2 and blue's 1, with k = 9 q_red + 3 q_green +
+   Each level is 2q + h, q 0-2 and h 0-1.  The byte is 8k + the three h,
+   red's at 4, green's 2 and blue's 1, with k = 9 q_red + 3 q_green +
    q_blue: so 72 per q of red, 24 of green and 8 of blue.  */
 #ifdef __cplusplus
 constexpr uint8_t DISPLAY_RGB (unsigned r, unsigned g, unsigned b)
 {
-  return (uint8_t)(40 + 72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1)
+  return (uint8_t)(72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1)
                    + 4 * (r & 1) + 2 * (g & 1) + (b & 1));
 }
 #else
 #define DISPLAY_RGB(r, g, b) \
-  ((uint8_t)(40 + 72 * ((r) >> 1) + 24 * ((g) >> 1) + 8 * ((b) >> 1) \
+  ((uint8_t)(72 * ((r) >> 1) + 24 * ((g) >> 1) + 8 * ((b) >> 1) \
              + 4 * ((r) & 1) + 2 * ((g) & 1) + ((b) & 1)))
 #endif
 
@@ -186,7 +189,14 @@ constexpr uint8_t DISPLAY_RGB888 (unsigned r, unsigned g, unsigned b)
 #endif
 
 /* The palette entry of sprite colour c, 1-15: see display_set_sprite.  */
-#define DISPLAY_SPRITE_COLOUR(c) (48 + (c))
+#define DISPLAY_SPRITE_COLOUR(c) (256 + (c))
+
+/* The palette entry of a colour-font pixel p, 1-3, in a cell of colour f:
+   set f's low six bits, 64 sets of four, of which entry 0 is not used, as
+   pixel 0 is transparent.  Sets 0-3 are the sprites' colours: a program
+   with sprites gives its cells sets 4-63.  The cell colour's top two bits
+   are reserved, 0.  */
+#define DISPLAY_FONT_SET(f, p) (256 + 4 * ((f) & 63) + (p))
 
 /* The line being drawn, 0-479 from the top, or -1 in the vertical blank.
 
@@ -220,14 +230,16 @@ static inline void display_sync (void)
 }
 
 /* Set palette entries first to first + n - 1 from bytes[0 .. n - 1].
-   first is 0-63, and the entries wrap from 63 to 0.  Each byte is a colour
-   in the 8-bit pixel format, as DISPLAY_RGB makes from levels or
-   DISPLAY_RGB888 from 0-255; a byte of 0-39 there shows black, but must not
-   be 4-7, which on HDMI is blanking.  Entries 0-39 are used by background
-   pixels of fewer than 8 bits: 4 bpp 0-15, 3 bpp 16-23, 2 bpp 24-27 or
-   32-35, 1 bpp 28-29 or 30-31; and a foreground or 8 bpp byte of 0-39 is
-   an entry too.  Entries 49-63 are the sprite colours 1-15,
-   DISPLAY_SPRITE_COLOUR (c), which no byte reaches; 36-48 are unused.
+   first is 216-511, and the entries wrap from 511 to 0; a write to 0-215,
+   the direct colours, is dropped.  Each byte is a colour in the 8-bit pixel
+   format, as DISPLAY_RGB makes from levels or DISPLAY_RGB888 from 0-255; a
+   byte of 216-255 there shows black, but must not be 252-255, which on HDMI
+   is blanking.  Entries 216-255 are the ones pixel bytes reach: background
+   pixels of fewer than 8 bits, 3 bpp 216-223, 4 bpp 224-239, 2 bpp 240-243
+   or 244-247, 1 bpp 248-249 or 250-251; and a foreground or 8 bpp byte of
+   216-255.  Entries 256-511 are the colour font's sets, DISPLAY_FONT_SET
+   (f, p), and the first fifteen past 256 also the sprite colours 1-15,
+   DISPLAY_SPRITE_COLOUR (c).
 
    The display reads the palette as it draws, so a change made mid-frame
    shows from that point down: call display_vblank first for a clean one.  */
@@ -243,7 +255,7 @@ static inline void display_set_palette (unsigned first, const uint8_t *bytes, un
    by 0-479.  pattern is 0-15, see display_set_pattern.  tall, 0 or 1,
    doubles its height to 42 lines.  Pixel value 0 is always transparent;
    c1, c2 and c3 are the colours of pixel values 1, 2 and 3: 1-15 for
-   palette entry DISPLAY_SPRITE_COLOUR (c), 49-63, or 0 to make that value
+   palette entry DISPLAY_SPRITE_COLOUR (c), 257-271, or 0 to make that value
    transparent too.
 
    A sprite is read a line ahead, so moving it mid-frame can split it

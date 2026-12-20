@@ -60,7 +60,7 @@ check('the program halted', why === 'halted', why);
 check('the program\'s own checks', m.R[0] === 0, `check ${m.R[0]} failed`);
 
 // The bands as the program drew them: tests/display.c's DISPLAY_RGB values.
-const rgb = (r, g, b) => 40 + 72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1) + 4 * (r & 1) + 2 * (g & 1) + (b & 1);
+const rgb = (r, g, b) => 72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1) + 4 * (r & 1) + 2 * (g & 1) + (b & 1);
 const BANDS = [[5, 0, 0], [0, 5, 0], [0, 0, 5], [5, 5, 0], [0, 5, 5], [5, 0, 5], [5, 5, 5], [2, 3, 1]];
 for (let k = 0; k < 8; k++)
   check(`band ${k} in A`, A[0x80 * k] === rgb(...BANDS[k]) && A[0x80 * k + 79] === rgb(...BANDS[k]));

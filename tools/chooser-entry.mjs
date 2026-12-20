@@ -94,10 +94,10 @@ export function readPpm(file) {
 // The nearest direct colour, as DISPLAY_RGB888: a level is (v + 25) / 51.
 export function direct(r, g, b) {
   const [lr, lg, lb] = [r, g, b].map((v) => Math.floor((v + 25) / 51));
-  return 40 + 72 * (lr >> 1) + 24 * (lg >> 1) + 8 * (lb >> 1) + 4 * (lr & 1) + 2 * (lg & 1) + (lb & 1);
+  return 72 * (lr >> 1) + 24 * (lg >> 1) + 8 * (lb >> 1) + 4 * (lr & 1) + 2 * (lg & 1) + (lb & 1);
 }
 
-const WHITE = 255;
+const WHITE = direct(255, 255, 255);
 const isKey = (r, g, b) => r === 255 && g === 0 && b === 255;
 
 function text(buf, at, s, n, what) {
@@ -168,7 +168,7 @@ export function makeEntry(jsonFile) {
     const p = readPpm(where(j.icon));
     if (p.w !== E.ICON_W || p.h !== E.ICON_H) throw new Error(`${j.icon}: ${p.w} x ${p.h}, not ${E.ICON_W} x ${E.ICON_H}`);
     for (let k = 0; k < p.w * p.h; k++) e[at.icon + k] = direct(p.rgb[3 * k], p.rgb[3 * k + 1], p.rgb[3 * k + 2]);
-  } else e.fill(40, at.icon, at.icon + E.ICON_W * E.ICON_H);
+  } else e.fill(0, at.icon, at.icon + E.ICON_W * E.ICON_H);
 
   let nLooks = 0;
   if (j.looks) {
@@ -195,8 +195,8 @@ export function makeEntry(jsonFile) {
           const word = 3 * y + (x >> 3), bit = 2 * (x & 7);
           e.writeUInt16LE(e.readUInt16LE(base + 2 * word) | v << bit, base + 2 * word);
         }
-      e[base + 126] = colours[0] ?? 40;
-      e[base + 127] = colours[1] ?? 40;
+      e[base + 126] = colours[0] ?? 0;
+      e[base + 127] = colours[1] ?? 0;
     }
   }
 

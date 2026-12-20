@@ -134,16 +134,16 @@ The screen is drawn whole into one 32 KB frame buffer:
 - **The text** uses the 5-pixel font, so the 9-character fields fit under
   the icons.
 - **The QR code** is 1 bpp background pixels 4 wide, one 20-byte row a
-  module row, in grey (palette entry 31) at the bottom right.
+  module row, in grey (palette entry 251) at the bottom right.
 - **The title** is the Fructus logo in the colour font: 2 bits a pixel, so
-  its slanted edges are antialiased, in orange from palette entries 36–38.
+  its slanted edges are antialiased, in orange from colour-font set 4.
   Its 10 glyphs sit in the 5-pixel font's control codes, which nothing
   shows: a colour-font glyph row is `font + 128·y + 2c`, the 5-pixel font's
   `font + 128·y + c`, the same 128 bytes. `logo.mjs` makes `logo.h` from the
   letters, a 3 × 5 font of half-cell steps, slanted half a cell a row
   (`node chooser/logo.mjs --header chooser/logo.h --png logo.png` to change
   them and see the result). "Model A" is a 5-pixel text line below it.
-- **The highlight:** every 5 seconds a yellow band, palette entries 32–34,
+- **The highlight:** every 5 seconds a yellow band, colour-font set 5,
   moves down the logo a line a frame. A line's colours are a pointer in its
   line table, and the buffer shown can't be written; so `redraw()` draws A
   and COPYs it to B, and during a pass `shine()` writes the hidden buffer's

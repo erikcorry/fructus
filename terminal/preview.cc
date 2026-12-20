@@ -38,13 +38,13 @@ void terminal::unstash(Screen &s) { s = kept; }
 
 // A pixel byte in the display's format as 8-bit red, green and blue, as
 // tools/display.js's levels() and RGB have it (docs/vga.md, "8-bit pixel
-// format"); a palette entry, 0-39 and unused here, is black.
+// format"); a palette entry, 216-255 and unused here, is black.
 static void rgb(uint8_t b, uint8_t out[3]) {
-  if (b < 40) {
+  if (b >= 216) {
     out[0] = out[1] = out[2] = 0;
     return;
   }
-  unsigned k = (b >> 3) - 5;
+  unsigned k = b >> 3;
   out[0] = 51 * (2 * (k / 9) + (b >> 2 & 1));
   out[1] = 51 * (2 * (k / 3 % 3) + (b >> 1 & 1));
   out[2] = 51 * (2 * (k % 3) + (b & 1));

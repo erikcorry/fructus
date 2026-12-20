@@ -26,7 +26,7 @@ constexpr Rows ALL_ROWS = ((Rows) 1 << ROWS) - 1;
 // The display's 8-bit pixel format, as fructus/display.h's DISPLAY_RGB and
 // DISPLAY_RGB888 make it: red, green and blue 0-5, or 0-255 each.
 constexpr uint8_t rgb(unsigned r, unsigned g, unsigned b) {
-  return (uint8_t) (40 + 72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1)
+  return (uint8_t) (72 * (r >> 1) + 24 * (g >> 1) + 8 * (b >> 1)
                     + 4 * (r & 1) + 2 * (g & 1) + (b & 1));
 }
 constexpr uint8_t rgb888(unsigned r, unsigned g, unsigned b) {

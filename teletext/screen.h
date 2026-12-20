@@ -18,19 +18,22 @@
 // of double height.
 //
 // THE BACKGROUND IS THE MOSAICS.  4 bits a pixel, 8 columns wide: two pixels
-// a cell, low nibble left, palette entries 0-15.  A mosaic's block rows are
+// a cell, low nibble left, palette entries DISPLAY_4BPP_PALETTE + 0-15.  A mosaic's block rows are
 // lines 0-5, 6-12 and 13-18 of a row; double height's are 0-11 and 12-18 of
 // the upper row and 0-6 and 7-18 of the lower.  So each row's lines fall in
 // five bands, cut at 6, 7, 12 and 13, and a band has a background line of
 // its own.  A mosaic cell's glyph is a space, or with separated graphics the
 // grid, 0xe0 or 0xe1, in the background colour over the blocks.
 //
-// THE PALETTE: 0-7 black, red, green, yellow, blue, magenta, cyan, white.
+// THE PALETTE: DISPLAY_4BPP_PALETTE + 0-7 black, red, green, yellow, blue,
+// magenta, cyan, white; a cell's foreground colour is the same entry.
 //
 // FLASHING IS DRAWN, not a palette trick: a flashing cell shows its
 // background in the off phase, and any foreground can flash against any
-// background, 56 pairs, where the palette has 40 entries for bytes.  So the page is
-// drawn again when the phase changes; draw_page says whether it needs to.
+// background, 56 pairs, each of which would need an entry of its own that
+// the phase switches.  A wide-font cell's colour byte reaches only the 40
+// entries 216-255, and a mosaic's 4-bit pixels only their 16.  So the page
+// is drawn again when the phase changes; draw_page says whether it needs to.
 #ifndef TELETEXT_SCREEN_H
 #define TELETEXT_SCREEN_H
 

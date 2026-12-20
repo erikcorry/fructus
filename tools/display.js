@@ -19,15 +19,21 @@
 //
 //     word(i)     the frame buffer's 16-bit word i, 0 .. 0x3fff
 //     font        the font register; its bit 15 is ignored
-//     palette     64 bytes in the 8-bit pixel format: 0-39 for pixel bytes,
-//                 48 + c for sprite colour c
+//     palette     512 bytes in the 8-bit pixel format, the palette's block
+//                 RAM: 0-215 the direct colours, as themselves; 216-255
+//                 the entries pixel bytes reach; 256 + c sprite colour c;
+//                 256 + 4 s + p the colour font's set s, pixel p
 //     sprites     for line n: sprites(n), sixteen of { x, y, dh, p, c }, as
 //                 decodeSprites() makes them; or null for none
 //     patterns    1024 words, sixteen patterns of 64
 // =============================================================================
 
 // Background depth codes: bits per pixel and the palette prefix they OR into.
-export const DEPTH = [[1, 0x1c], [1, 0x1e], [2, 0x18], [2, 0x20], [3, 0x10], [4, 0x00], [8, 0], [8, 0]];
+export const DEPTH = [[1, 0xf8], [1, 0xfa], [2, 0xf0], [2, 0xf4], [3, 0xd8], [4, 0xe0], [8, 0], [8, 0]];
+
+// The palette's block RAM at power-up: the direct colours as themselves, the
+// rest 0.  A write below 216 is dropped.
+export const newPalette = () => Uint8Array.from({ length: 512 }, (_, k) => (k < 216 ? k : 0));
 
 const byteOf = (st, a) => (st.word((a & 0x7fff) >> 1) >> ((a & 1) * 8)) & 0xff;
 
@@ -55,12 +61,13 @@ export const bgPixel = (st, t, x) => {
   return bpp === 8 ? v : base | v;
 };
 
-// The text generator at column x: whether the glyph shows, and its byte.
-// docs/vga.md, "Fonts" and "Text generator".  The mode word's bits 15-14: 00
-// 8-column cells, 01 16, 10 5 - the 8-column font's low five bits - and 11
-// the colour font, 8 columns from a word a row, pixel n {bit 8 + n, bit n}:
-// 0 transparent and p the cell's colour + p - 1.  The background pointer's
-// bit 0 turns the text off.
+// The text generator at column x: whether the glyph shows, and the palette
+// RAM's address for it.  docs/vga.md, "Fonts" and "Text generator".  The mode
+// word's bits 15-14: 00 8-column cells, 01 16, 10 5 - the 8-column font's low
+// five bits - and 11 the colour font, 8 columns from a word a row, pixel n
+// {bit 8 + n, bit n}: 0 transparent and p entry p of the set the cell's
+// colour's low six bits name, 256 + 4 set + p.  A 1-bit font's is the cell's
+// colour byte.  The background pointer's bit 0 turns the text off.
 export const fgPixel = (st, t, x) => {
   const m = t.mode >> 14, word = m & 1, w = [8, 16, 5, 8][m];
   const cell = Math.floor(x / w);
@@ -69,7 +76,8 @@ export const fgPixel = (st, t, x) => {
   const row = word ? byteOf(st, base + 2 * code) | byteOf(st, base + 2 * code + 1) << 8
                    : byteOf(st, base + code);
   const p = (row >> bit) & 1 | (m === 3 ? (row >> (bit + 8)) & 1 : 0) << 1;
-  return { on: !(t.bg & 1) && p !== 0, color: (byteOf(st, t.co + cell) + Math.max(p - 1, 0)) & 0xff };
+  const c = byteOf(st, t.co + cell);
+  return { on: !(t.bg & 1) && p !== 0, at: m === 3 ? 256 | (c & 63) << 2 | p : c };
 };
 
 // The sixteen sprites' attribute words, 4 per sprite, as objects.
@@ -79,7 +87,7 @@ export const decodeSprites = (attrs) => Array.from({ length: 16 }, (_, s) => {
            c: [w2 & 15, (w2 >> 4) & 15, (w2 >> 8) & 15] };
 });
 
-// The sprite colour at (x, n), 1-15 for palette entry 48 + c: the
+// The sprite colour at (x, n), 1-15 for palette entry 256 + c: the
 // lowest-numbered sprite with a colour that is not 0 there, or 0.  Positions wrap round the 1024-pixel line
 // buffer.  docs/vga.md, "Sprites".
 export const spritePixel = (st, set, n, x) => {
@@ -106,18 +114,18 @@ export const scrollOf = (t) => t.bg & 1 ? 0
 // at x are their column x + the line's scroll; a sprite's x is the screen's.
 export const pixel = (st, t, set, n, x) => {
   const cp = set ? spritePixel(st, set, n, x) : 0;
-  if (cp) return st.palette[48 | cp];
+  if (cp) return st.palette[256 | cp];
   const gx = x + scrollOf(t);
-  const fg = fgPixel(st, t, gx), sel = fg.on ? fg.color : bgPixel(st, t, gx);
-  return sel < 40 ? st.palette[sel] : sel;
+  const fg = fgPixel(st, t, gx);
+  return st.palette[fg.on ? fg.at : bgPixel(st, t, gx)];
 };
 
-// A pixel byte's red, green and blue levels, 0-5 each, or null for 0-39,
-// which show black: 40 + 8k + {r0, g0, b0}, k = 9 q_red + 3 q_green + q_blue,
+// A pixel byte's red, green and blue levels, 0-5 each, or null for 216-255,
+// which show black: 8k + {r0, g0, b0}, k = 9 q_red + 3 q_green + q_blue,
 // each level 2q + its low bit.
 export const levels = (px) => {
-  if (px < 40) return null;
-  const k = (px >> 3) - 5;
+  if (px >= 216) return null;
+  const k = px >> 3;
   return [2 * Math.floor(k / 9) + (px >> 2 & 1), 2 * (Math.floor(k / 3) % 3) + (px >> 1 & 1),
           2 * (k % 3) + (px & 1)];
 };

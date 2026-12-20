@@ -95,8 +95,8 @@ trick, systematized. Scrolling rewrites pointers and moves no text.
 
 A text line is 80 character codes and 80 foreground colours, one of each per
 8-pixel cell. A foreground colour is one byte in the [8-bit pixel
-format](#8-bit-pixel-format): 0–39 select a palette entry, and 40–255
-are direct colours, 40 being black.
+format](#8-bit-pixel-format): 0–215 are direct colours, 0 being black, and
+216–255 select a palette entry.
 
 **16-pixel fonts**: a mode bit gives the text generator 40 columns of
 16-pixel cells, each glyph row a 16-bit word, so each line is 40 codes and 40
@@ -112,12 +112,13 @@ into the buffer, which is not short of room when the screen is text.
 glyph row a 16-bit word of two bits a pixel, so three foreground colours and
 transparent. Pixel n is bits 8 + n and n of the row: the low byte is a plane
 laid out as an 8-pixel font's row and the high byte a second plane. Pixel 0
-is transparent, and 1, 2 and 3 show the cell's colour + 0, + 1 and + 2. In
-palette colours (0–39) that is three consecutive entries; in direct colours
-the add carries into the level bits as the [8-bit pixel
-format](#8-bit-pixel-format) lays them out, so from a byte with both low
-bits 0, + 1 is half a step more blue and + 2 half a step more green. An
-ordinary 8-pixel font with zero high bytes shows in the cell's colour itself.
+is transparent, and 1, 2 and 3 show entries 1, 2 and 3 of the cell's
+**colour-font set**: the cell's colour byte's low six bits pick one of 64
+sets of four entries in the palette's upper half, entry 256 + 4s + p
+(`DISPLAY_FONT_SET`), so a colour font never shares entries with a pixel
+byte. Sets 0–3 are also the [sprites'](#sprites) colours; the colour byte's
+top two bits are reserved. An ordinary 8-pixel font with zero high bytes
+shows in its set's entry 1.
 The rows are at the 16-pixel font's addresses, so a 256-glyph colour font of
 16 rows is 8 KB. It costs the text generator 12 LUTs, 7 carry cells and 2
 flops, no logic cells in the whole system once packed (4504 before, 4503
@@ -188,7 +189,7 @@ Each `graphics_mode` entry is 16 bits, all of them spoken for:
 
 One depth code, `111`, is spare. No "no background" mode is needed: 1 bpp at
 width 8 is 80 pixels, so one 10-byte line of zeros serves every line that
-wants a plain background, in palette entry 28 (or 30).
+wants a plain background, in palette entry 248 (or 250).
 
 ### Fonts
 
@@ -264,12 +265,12 @@ two depths overlap and no addition is needed:
 
 | code | bpp | palette index | entries | pixels per word | bytes per line (width 1) |
 |---|---|---|---|---|---|
-| `000` | 1 | `01110p` | 28–29 | 16 | 80 |
-| `001` | 1 | `01111p` | 30–31 | 16 | 80 |
-| `010` | 2 | `0110pp` | 24–27 | 8 | 160 |
-| `011` | 2 | `1000pp` | 32–35 | 8 | 160 |
-| `100` | 3 | `010ppp` | 16–23 | 5, bit 15 unused | 256 |
-| `101` | 4 | `00pppp` | 0–15 | 4 | 320 |
+| `000` | 1 | `1111100p` | 248–249 | 16 | 80 |
+| `001` | 1 | `1111101p` | 250–251 | 16 | 80 |
+| `010` | 2 | `111100pp` | 240–243 | 8 | 160 |
+| `011` | 2 | `111101pp` | 244–247 | 8 | 160 |
+| `100` | 3 | `11011ppp` | 216–223 | 5, bit 15 unused | 256 |
+| `101` | 4 | `1110pppp` | 224–239 | 4 | 320 |
 | `110` | 8 | the byte itself | any | 2 | 640 |
 | `111` | spare | | | | |
 
@@ -281,9 +282,9 @@ bpp can use one set of entries while the CPU rewrites the other, and the
 line table switches sets at an exact line. The CPU's deadline is the height
 of the band, not one line's horizontal blanking. The status register's
 current line is enough to know when a band has begun. No two depths share
-an entry, and 36–39 are reached only by a foreground or 8 bpp byte.
+an entry, and 252–255 are reached only by a foreground or 8 bpp byte.
 
-A low-depth pixel so becomes a pixel-format byte below 40, and every
+A low-depth pixel so becomes a pixel-format byte of 216 or more, and every
 depth goes down one path from there. Wider pixels divide the byte count: a
 text mode is 8 bits per pixel, 8 wide, so 80 bytes per line, one background
 colour per cell. Width 3 gives 213 pixels and leaves the last screen column
@@ -465,8 +466,8 @@ section.
 ### Pixel path
 
 ```
-glyph pixel p ≠ 0 ? foreground byte + p − 1 : background byte
-  → palette: below 40 an entry, 40–255 the byte itself
+glyph pixel p ≠ 0 ? foreground byte (colour font: 256 + 4 set + p) : background byte
+  → palette: 0–215 the byte itself, 216 and up an entry
   → decode to the red, green and blue pin encodings
   → IO flops → DACs
 ```
@@ -475,8 +476,8 @@ Foreground and background are chosen before the palette, so there is one
 palette read per pixel: the EBR's read port serves the display and its write
 port stays free for the CPU, which can change entries mid-frame.
 
-Every byte goes through the palette's EBR, in fact, not only those below
-40: see [8-bit pixel format](#8-bit-pixel-format).
+Every byte goes through the palette's EBR, in fact, not only those of 216
+and up: see [8-bit pixel format](#8-bit-pixel-format).
 
 ### Top level
 
@@ -498,7 +499,7 @@ palette and the decode:
   with the direct byte delayed alongside it, and one for the output
   register. HSYNC, VSYNC and visible are delayed to match, and the pins are
   0 when visible is not set.
-- **A palette entry below 40** decodes to black.
+- **A palette entry of 216–255** decodes to black.
 
 **The CPU and the display share one clock**, the 25.175 MHz pixel clock
 (25.125 from the PLL); the CPU's own limit is about 30 MHz. So a register the
@@ -608,13 +609,14 @@ built from this document.
 `rtl/video/sprites.sv`: sixteen 24×21 sprites at 2 bits per pixel, in the
 manner of the VIC-II but twice as many and at full horizontal resolution.
 Pixel value 0 is transparent and 1–3 take the sprite's three colours, each
-1–15 for palette entry 48 + c (a colour of 0 is transparent too). Entries
-49–63 are the sprites' own: no pixel byte reaches them, so sprites share no
-entries with text or background. The sprite is chosen in front of them as
-the palette is addressed:
+1–15 for palette entry 256 + c (a colour of 0 is transparent too). Entries
+257–271 are in the upper half: no pixel byte reaches them, so sprites share
+no entries with text or background, only with colour-font sets 0–3. The
+sprite is chosen in front of them as the palette is addressed:
 
 ```
-sprite pixel c ≠ 0 ? entry 48 + c : glyph pixel p ≠ 0 ? foreground + p − 1 : background
+sprite pixel c ≠ 0 ? entry 256 + c : colour-font pixel p ≠ 0 ? 256 + 4 set + p :
+glyph pixel p ≠ 0 ? foreground : background
 ```
 
 Sprite 0 is in front of sprite 1 and so on. **Sprite 0 is the mouse
@@ -710,38 +712,39 @@ blanking.
 ```
  7       3 2 1 0
 ┌─────────┬─┬─┬─┐
-│  5 + k  │r│g│b│
+│    k    │r│g│b│
 └─────────┴─┴─┴─┘
 ```
 
-- **0–39**: a palette entry, of 40 for bytes.
-- **40–255**: direct colour, 6 levels each of red, green and blue. Each level
+- **0–215**: direct colour, 6 levels each of red, green and blue. Each level
   is `2q + h`, with q 0–2 and h its low bit, and the byte is
 
   ```
-  40 + 8k + 4 h_red + 2 h_green + h_blue,    k = 9 q_red + 3 q_green + q_blue
+  8k + 4 h_red + 2 h_green + h_blue,    k = 9 q_red + 3 q_green + q_blue
   ```
 
-  so the top five bits are 5 + k, 5–31, and the low three are the h bits.
+  so the top five bits are k, 0–26, and the low three are the h bits.
+- **216–255**: a palette entry, of 40 for bytes.
 
 That is 6 × 6 × 6 = 216 colours, every colour the DACs can make, with true
-greys: 40 is black, 255 white, and 47, 144, 151 and 248 the greys between.
+greys: 0 is black, 215 white, and 7, 104, 111 and 208 the greys between.
 `DISPLAY_RGB` in `fructus/display.h` makes a byte from levels.
 
 Palette entries are stored as 8-bit direct-format bytes and go through the
-same decoder as direct pixels. A palette entry below 40 shows black.
+same decoder as direct pixels. A palette entry of 216–255 shows black.
 
 The palette lives in one `SB_RAM40_4K` (iCE40 LUTs can't be RAM), all of it,
-512 × 8. The lower half is indexed by the byte: 0–39 are the palette's
-entries, and 40–255 are preloaded with themselves, so a direct colour reads
-back unchanged and every byte takes the same path. The upper half holds the
-CPU's indexes 40–63, written there so that no write reaches a direct
-colour: 49–63 are the [sprites'](#sprites), and 40–48 are reached by no
-pixel. It is dual ported, so the CPU can rewrite entries mid-frame for
+512 × 8, and the CPU's 9-bit index addresses it directly. The lower half
+is indexed by the byte: 0–215 are preloaded with themselves, so a direct
+colour reads back unchanged and every byte takes the same path, and a write
+to them is dropped (`addr[8] | addr[7:0] >= 216`); 216–255 are the
+palette's entries for bytes. The upper half is the colour font's 64 sets of
+four, the first fifteen entries past 256 also the [sprites'](#sprites)
+colours. It is dual ported, so the CPU can rewrite entries mid-frame for
 colour cycling and flashing. The read is synchronous:
 
 ```
-byte ── EBR[sprite ? 256 + 48 + c : byte] ── decode ── IO flops ── pins
+byte ── EBR[sprite ? 256 + c : colour font ? 256 + 4 set + p : byte] ── decode ── IO flops ── pins
 ```
 
 The nine DAC outputs are registered in the IO flops, so the decode logic's
@@ -1039,7 +1042,7 @@ cost 1.8 MHz before that.
 | 0x0486 | line interrupt | bit 0 its enable; any write clears its flag, status bit 14 | write |
 | 0x0490-0x0496 | `timing_h` | `struct timing`, 4 words, 10 bits each | write only |
 | 0x0498-0x049e | `timing_v` | `struct timing`, 4 words, 10 bits each | write only |
-| 0x04a0 | palette address | 6 bits: 0–39 for bytes, 49–63 for sprites | read late, and write |
+| 0x04a0 | palette address | 9 bits: 216–255 for bytes, 256–511 for colour-font sets and sprites; writes to 0–215 are dropped | read late, and write |
 | 0x04a2 | palette data | 8 bits, through the EBR's second port | write |
 | 0x04a4 | pattern address | 10 bits: 16 sprites × 64 words | read late, and write |
 | 0x04a6 | pattern data | 16 bits, through the block RAMs' second ports | write |
@@ -1125,9 +1128,9 @@ is no disparity counter. Symbols have at most 5 transitions, and no sequence of
 them puts a control code on the wire at any offset, which the generator checks.
 Black decodes as 7 and white as 249.
 
-**Addresses 4-7 are blanking** (`{vsync pulse, hsync pulse}`), so **a palette
-entry must not be 4-7**: it would send control codes in the visible area.
-`DISPLAY_RGB` never makes one. Other bytes of 0-39 still show black. Every
+**Addresses 252-255 are blanking** (`{vsync pulse, hsync pulse}`), so **a palette
+entry must not be 252-255**: it would send control codes in the visible area.
+`DISPLAY_RGB` never makes one. Other bytes of 216-251 still show black. Every
 channel has six levels, so the three lanes share one table of six symbols.
 
 **Driving the pins.** The UP5K has no differential outputs, so each pair is two

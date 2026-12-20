@@ -97,7 +97,7 @@ export function pixels(word = WORD) {
 // line's middle, where the true edge is - x = 3.5 - y / 2 in a row, of which
 // the one-bit glyphs above are the stairs.  The edges cross a pixel only at
 // its middle, so the cover is 0, 1/2 or 1: values 0, 2 and 3.  0 is
-// transparent; 1 - 3 are the cell's colour + 0 - 2, three palette entries
+// transparent; 1 - 3 are entries 1 - 3 of the cell's colour-font set,
 // from dark to white.
 const SAMPLES = [0.125, 0.375, 0.625, 0.875];
 export function shades(word = WORD) {
@@ -139,8 +139,8 @@ export function colourLogo(word = WORD) {
 
 // THE CHOOSER'S TITLE: the antialiased logo in the colour font.  "Model A"
 // goes on a line of its own below it, in the chooser's 5-pixel text.
-// The logo's colours, DAC levels 0 - 5, for pixel values 1 - 3: palette
-// entries 36 - 38.  An antialiased edge is value 2.
+// The logo's colours, DAC levels 0 - 5, for pixel values 1 - 3: colour-font
+// set 4's.  An antialiased edge is value 2.
 export const ORANGE = [[3, 1, 0], [4, 2, 0], [5, 3, 0]];
 
 export function title(word = WORD) {

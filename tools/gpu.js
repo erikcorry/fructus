@@ -65,7 +65,7 @@
 // hardware: tools/sim.js fetches from the machine's memory, not through peek.
 // =============================================================================
 
-import { frame, decodeSprites } from './display.js';
+import { frame, decodeSprites, newPalette } from './display.js';
 
 const IO = 0x0400;
 
@@ -82,7 +82,7 @@ export class Gpu {
     this.modes = [{ at: -Infinity, late: false, blit: false, wantA: false }];
     this.onA = this.copyOn = false;
     this.font = 0x6000;
-    this.palette = new Uint8Array(64);
+    this.palette = newPalette();      // tools/display.js's: 512, 0-215 fixed
     this.patterns = new Uint16Array(1024);
     this.attrs = new Uint16Array(64);
     this.palI = this.patI = this.attrI = 0;
@@ -187,8 +187,11 @@ export class Gpu {
       (off & 8 ? this.vLen : this.hLen)[(off >> 1) & 3] = Math.max(w & 0x3ff, 1);     // every length is at least 1
       this.origin = this.m.cyc; this.seen = -1;
     }
-    else if (off === 0xa0) this.palI = w & 63;
-    else if (off === 0xa2) { this.palette[this.palI] = w & 0xff; this.dirty = true; this.palI = (this.palI + 1) & 63; }
+    else if (off === 0xa0) this.palI = w & 511;
+    else if (off === 0xa2) {
+      if (this.palI >= 216) { this.palette[this.palI] = w & 0xff; this.dirty = true; }
+      this.palI = (this.palI + 1) & 511;
+    }
     else if (off === 0xa4) this.patI = w & 0x3ff;
     else if (off === 0xa6) { this.patterns[this.patI] = w; this.dirty = true; this.patI = (this.patI + 1) & 0x3ff; }
     else if (off === 0xa8) this.attrI = w & 63;

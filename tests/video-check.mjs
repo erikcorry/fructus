@@ -70,7 +70,10 @@ for (let n = 0; n < LINES; n++) {
   // The tables are the top 4 KB of the buffer, the text generator's lowest.
   mem[0x3c00 + n] = t.bg; mem[0x3e00 + n] = t.mode; mem[0x3800 + n] = t.ch; mem[0x3a00 + n] = t.co;
 }
-const palette = Array.from({ length: 64 }, () => rand(256));
+// All 512 entries are written, random, but 0-215, the direct colours,
+// keep their own value: the write to them must be dropped.
+const written = Array.from({ length: 512 }, () => rand(256));
+const palette = Uint8Array.from(written, (b, k) => k < 216 ? k : b);
 
 // Sixteen sprite patterns of 64 words, eight 2-bit pixels to a word, about
 // half the pixels transparent.
@@ -176,7 +179,7 @@ const dir = 'build/video-check';
 mkdirSync(dir, { recursive: true });
 const hex = (v, n) => v.toString(16).padStart(n, '0');
 writeFileSync(`${dir}/mem.hex`, mem.map((w) => hex(w, 4)).join('\n') + '\n');
-writeFileSync(`${dir}/pal.hex`, palette.map((b) => hex(b, 2)).join('\n') + '\n');
+writeFileSync(`${dir}/pal.hex`, written.map((b) => hex(b, 2)).join('\n') + '\n');
 writeFileSync(`${dir}/pat.hex`, patterns.map((w) => hex(w, 4)).join('\n') + '\n');
 
 const tb = (h, v, set) => `
@@ -187,7 +190,7 @@ module tb;
     reg  [3:0][9:0] h_len;
     reg  [3:0][9:0] v_len;
     reg         pal_we = 0;
-    reg  [5:0]  pal_addr;
+    reg  [8:0]  pal_addr;
     reg  [7:0]  pal_data;
     reg         spr_pat_we = 0, spr_attr_we = 0;
     reg  [9:0]  spr_pat_addr;
@@ -202,7 +205,7 @@ module tb;
     wire        vblank;
 
     reg [15:0] mem [0:${WORDS - 1}];
-    reg [7:0]  pal [0:63];
+    reg [7:0]  pal [0:511];
     reg [15:0] pat [0:1023];
 
     integer f, i, falls = 0;
@@ -255,7 +258,7 @@ ${eventWords(set).map((e) => `            if (dut.n == ${e.line} && kc == ${e.k}
         $readmemh("${dir}/pat.hex", pat);
 ${set.flatMap(attrWords).map((w, i) => `        attr[${i}] = 16'h${hex(w, 4)};`).join('\n')}
         f = $fopen("${dir}/out.txt", "w");
-        for (i = 0; i < 64; i = i + 1) begin
+        for (i = 0; i < 512; i = i + 1) begin
             @(negedge clk);
             pal_we = 1; pal_addr = i; pal_data = pal[i];
         end

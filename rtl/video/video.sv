@@ -41,25 +41,27 @@
 // `mem_rdata` the cycle after its read.
 //
 // THE PIXEL PATH.  The generators' outputs for column x arrive LATENCY cycles
-// after it.  A sprite pixel p that is not 0 is palette entry 48 + p, in front
-// of everything; otherwise the glyph's pixel picks the foreground colour or the
-// background byte, and a byte below 40 is palette entry 0-39.  EVERY BYTE
-// GOES THROUGH THE PALETTE'S BLOCK RAM, 512 bytes: the lower half is indexed
-// by the byte, and holds 40-255 as their own value, preloaded, so a direct
-// colour comes out as itself; the sprites' entries are in the upper half,
-// at 256 + 48 + p.  The CPU's index, 0-63, writes 40-63 into the upper half,
-// so no write reaches a direct colour and the sprites' are where it put them.
-// The read is registered.  So the sprites' entries are reached by no byte.  The decode
+// after it.  EVERY PIXEL IS A READ OF THE PALETTE'S BLOCK RAM, 512 bytes, at
+//
+//     a sprite's colour c, 1-15, in front of everything     256 + c
+//     a colour-font pixel p, 1-3, of a cell of colour f     256 + 4 f[5:0] + p
+//     otherwise a 1-bit glyph's colour or the background    the byte
+//
+// The lower half's 0-215 are the direct colours, preloaded as themselves, so
+// a byte of 0-215 comes out as itself; 216-255 are the palette's 40 entries,
+// and the upper half the colour font's 64 sets of four, of which the first
+// four are the sprites' colours.  The CPU writes any of 216-511 with a 9-bit
+// index, and no write reaches a direct colour.  The read is registered.  The decode
 // to pin encodings is registered once more, so the pins show column x at
 // LATENCY + 2, and hsync, vsync and visible are delayed to the same.  The pins
 // are 0 whenever the delayed visible is not set.
 //
 // DECODE, docs/vga.md "8-bit pixel format" and "Pin encodings": a direct
-// colour is 40 + 8k + {r0, g0, b0}, with each channel's level 2q + its low bit
-// and k = 9 q_red + 3 q_green + q_blue.  So byte[7:3] is 5 + k, and each
+// colour is 8k + {r0, g0, b0}, with each channel's level 2q + its low bit
+// and k = 9 q_red + 3 q_green + q_blue.  So byte[7:3] is k, and each
 // channel's 2-2-1 ladder takes its weight-1 pin straight from byte[2:0] and
 // its two weight-2 pins from a 32-entry table of byte[7:3], as a thermometer
-// code of q: 00, 01, 11.  A byte below 40 - a palette entry that is itself
+// code of q: 00, 01, 11.  A byte of 216-255 - a palette entry that is itself
 // one - is black.
 // =============================================================================
 
@@ -83,7 +85,7 @@ module video #(
     input  logic [14:0] font,        // the font's address; even for a 16-pixel font
 
     input  logic        pal_we,      // the CPU's palette write port
-    input  logic [5:0]  pal_addr,
+    input  logic [8:0]  pal_addr,
     input  logic [7:0]  pal_data,
 
     input  logic        spr_pat_we,  // the CPU's write ports to the sprites
@@ -100,7 +102,7 @@ module video #(
     output logic        hsync_n,
     output logic        vsync_n,
 `ifdef FRUCTUS_HDMI
-    output logic [7:0]  tmds_addr,   // rtl/video/tmds.sv's: a byte, or blanking at 4 - 7
+    output logic [7:0]  tmds_addr,   // rtl/video/tmds.sv's: a byte, or blanking at 252 - 255
     output logic        d_hs,        // for rtl/video/island.sv, in step with tmds_addr:
     output logic        d_vs,        // in the sync pulses,
     output logic        d_lead,      // and the 10 clocks before a visible line's pixels
@@ -197,7 +199,7 @@ module video #(
     logic        bg_rd, fg_rd;
     logic [13:0] bg_addr, fg_addr;
     logic [7:0]  bg_pixel, fg_color;
-    logic        fg_on, fg_turn;
+    logic        fg_on, fg_set, fg_turn;
 
     background #(.LATENCY(LATENCY)) bg (
         .clk, .ld_ptr(ld_bg), .ld_mode, .word(mem_rdata), .active(gen),
@@ -206,7 +208,7 @@ module video #(
     foreground #(.LATENCY(LATENCY)) fg (
         .clk, .ld_bg, .ld_mode, .ld_char, .ld_color, .font, .word(mem_rdata), .active(gen),
         .mem_rd(fg_rd), .mem_addr(fg_addr), .mem_turn(fg_turn), .mem_rdata,
-        .fg_on, .fg_color);
+        .fg_on, .fg_set, .fg_color);
 
     // THE ADDRESS FOLLOWS THE SCHEDULE, NOT THE READS: the text generator's on
     // its even columns, the tables' on their four cycles - tc's bit 2 is
@@ -232,16 +234,15 @@ module video #(
     // no_rw_check: a CPU write in the cycle the display reads the same entry
     // gives that one pixel undefined data, as the block RAM does, rather than
     // spending registers and comparators to make it the old value.  The whole
-    // EBR, 512 x 8: 0-39 written, 40-255 themselves, 256 + 40-63 the CPU's
-    // 40-63, of which 49-63 are the sprites'.
+    // EBR, 512 x 8: 0-215 themselves, the rest the CPU's, 0 - black - at power-up.
     (* no_rw_check *) logic [7:0] palette [512];
-    initial for (int k = 0; k < 512; k++) palette[k] = k < 256 && k >= 40 ? 8'(k) : 8'd0;
-    wire       pal_hi = pal_addr[5] & (pal_addr[4] | pal_addr[3]);   // 40-63
+    initial for (int k = 0; k < 512; k++) palette[k] = k < 216 ? 8'(k) : 8'd0;
+    wire       pal_ok = pal_addr[8] | (pal_addr[7:0] >= 8'd216);
     logic [7:0] pal_q;
     always_ff @(posedge clk) begin
-        if (pal_we)
-            palette[{pal_hi, 2'b00, pal_addr}] <= pal_data;
-        pal_q   <= palette[spr_on ? {3'b100, 2'b11, spr_pixel} : {1'b0, sel}];
+        if (pal_we && pal_ok)
+            palette[pal_addr] <= pal_data;
+        pal_q   <= palette[spr_on ? {5'b10000, spr_pixel} : {fg_on & fg_set, sel}];
     end
 
     wire [7:0] px = pal_q;
@@ -252,34 +253,34 @@ module video #(
     // thermometer of q, x[0] the weight-1 pin, the channel's bit of byte[2:0].
     logic [5:0] hi;                  // {red, green, blue} thermometers
     always @* begin                  // not always_comb: iverilog rejects its part selects
-        case (px[7:3])               // 5 + 9 q_red + 3 q_green + q_blue
-            5'd5 : hi = 6'b00_00_00;
-            5'd6 : hi = 6'b00_00_01;
-            5'd7 : hi = 6'b00_00_11;
-            5'd8 : hi = 6'b00_01_00;
-            5'd9 : hi = 6'b00_01_01;
-            5'd10: hi = 6'b00_01_11;
-            5'd11: hi = 6'b00_11_00;
-            5'd12: hi = 6'b00_11_01;
-            5'd13: hi = 6'b00_11_11;
-            5'd14: hi = 6'b01_00_00;
-            5'd15: hi = 6'b01_00_01;
-            5'd16: hi = 6'b01_00_11;
-            5'd17: hi = 6'b01_01_00;
-            5'd18: hi = 6'b01_01_01;
-            5'd19: hi = 6'b01_01_11;
-            5'd20: hi = 6'b01_11_00;
-            5'd21: hi = 6'b01_11_01;
-            5'd22: hi = 6'b01_11_11;
-            5'd23: hi = 6'b11_00_00;
-            5'd24: hi = 6'b11_00_01;
-            5'd25: hi = 6'b11_00_11;
-            5'd26: hi = 6'b11_01_00;
-            5'd27: hi = 6'b11_01_01;
-            5'd28: hi = 6'b11_01_11;
-            5'd29: hi = 6'b11_11_00;
-            5'd30: hi = 6'b11_11_01;
-            5'd31: hi = 6'b11_11_11;
+        case (px[7:3])               // 9 q_red + 3 q_green + q_blue
+            5'd0 : hi = 6'b00_00_00;
+            5'd1 : hi = 6'b00_00_01;
+            5'd2 : hi = 6'b00_00_11;
+            5'd3 : hi = 6'b00_01_00;
+            5'd4 : hi = 6'b00_01_01;
+            5'd5 : hi = 6'b00_01_11;
+            5'd6 : hi = 6'b00_11_00;
+            5'd7 : hi = 6'b00_11_01;
+            5'd8 : hi = 6'b00_11_11;
+            5'd9 : hi = 6'b01_00_00;
+            5'd10: hi = 6'b01_00_01;
+            5'd11: hi = 6'b01_00_11;
+            5'd12: hi = 6'b01_01_00;
+            5'd13: hi = 6'b01_01_01;
+            5'd14: hi = 6'b01_01_11;
+            5'd15: hi = 6'b01_11_00;
+            5'd16: hi = 6'b01_11_01;
+            5'd17: hi = 6'b01_11_11;
+            5'd18: hi = 6'b11_00_00;
+            5'd19: hi = 6'b11_00_01;
+            5'd20: hi = 6'b11_00_11;
+            5'd21: hi = 6'b11_01_00;
+            5'd22: hi = 6'b11_01_01;
+            5'd23: hi = 6'b11_01_11;
+            5'd24: hi = 6'b11_11_00;
+            5'd25: hi = 6'b11_11_01;
+            5'd26: hi = 6'b11_11_11;
             default: hi = 6'b00_00_00;
         endcase
     end
@@ -287,7 +288,7 @@ module video #(
     wire [2:0] g_pins = {hi[3:2], px[1]};
     wire [2:0] b_pins = {hi[1:0], px[0]};
 
-    wire black = px[7:3] < 5'd5;
+    wire black = px[7:3] > 5'd26;   // 216-255
 `endif
 
     // --- syncs and blanking, delayed to the pixels ----------------------------------
@@ -311,7 +312,7 @@ module video #(
     end
 `ifdef FRUCTUS_HDMI
     // The ROM's register is where the pins' flops were, so it lines up the same.
-    assign tmds_addr = vis ? px : {6'b000001, vs, hs};
+    assign tmds_addr = vis ? px : {6'b111111, vs, hs};
     // HDMI's video preamble and guard band: the last 10 clocks of the back
     // porch before a visible line.  The vertical state has already moved on to
     // the coming line, at the end of the last one's pixels.

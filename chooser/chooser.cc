@@ -24,7 +24,7 @@
 // 0x8000, where a store is still the processor's own.  640 x 480, every line's own entries in the line tables:
 //
 //     24 -  63  the title: the Fructus logo, chooser/logo.h, in the colour
-//               font, orange antialiased in palette 36 - 38
+//               font, orange antialiased in colour-font set ORANGE
 //     72 -  79  "Model A", 5-pixel text, ending half a cell left of the
 //               logo's foot, as the slant would
 //     98 - 136  the strip: seven icons at 8 bpp, 90 pixels apart, each with
@@ -43,7 +43,8 @@
 //     0x0000  the strip, 39 lines of 640 bytes, 624      24352
 //             apart: see STRIP_LINE
 //     0x5f20  the keys' line, 128 codes                    128
-//     0x5fa0  unused                                       480
+//     0x5fa0  the title's colours, 80                       80
+//     0x5ff0  unused                                       400
 //     0x6180  the font: 128 codes of 5 x 8, font5's       1024
 //     0x6580  the names, six rows of 128 codes             768
 //     0x6880  the description, ten rows 44 apart           440
@@ -55,7 +56,7 @@
 //     0x6df0  the description's colours, 128               128
 //     0x6e70  the keys' line's colours                     128
 //     0x6ef0  the title's highlight colours, 80             80
-//     0x6f40  the title's colours, 28, then 52 of ...       28
+//     0x6f40  unused                                        28
 //     0x6f5c  the blank background, 80 bytes at 1 bpp       80
 //     0x6fac  "Model A"'s line, 44 codes                    44
 //     0x6fd8  unused                                        40
@@ -63,12 +64,12 @@
 //
 // A 5-PIXEL TEXT LINE READS 128 CODES, and the keys' line and the
 // description use 40: a row of them is 44 bytes, and its columns 44 -
-// 127 show what follows it in the buffer, in colour 40, black, on the black
+// 127 show what follows it in the buffer, in colour 0, black, on the black
 // background, which is nothing.  Columns 40 - 43 are a row's own spaces.
 // That is why the QR code is below the description and not beside it: the
 // codes past a row's 44th would print over its light modules.  The title's
 // lines read 80 codes of the colour font, and its rows use 24: past them its
-// colour is palette entry 0, whose three entries 0 - 2 are black.
+// colour is set DARK, black.
 //
 // THE COLOUR FONT SHARES THE 5-PIXEL ONE'S ROOM.  Glyph row y of code c is
 // the word at font + 128 y + 2c, with font_line y, and the 5-pixel font's
@@ -103,9 +104,9 @@ constexpr int FIELD_CELL = 5;                   // its text at cell 5 + 18 p
 constexpr int TITLE_Y = 24, MODEL_Y = 72, STRIP_Y = 98, NAMES_Y = 146, DESC_Y = 210, QR_Y = 304, KEYS_Y = 466;
 constexpr int TITLE_CELL = 4;                   // the title's first column
 constexpr int TITLE_ROW = TITLE_COLS;           // its rows' codes, apart
-constexpr int TITLE_INKS = (TITLE_CELL + TITLE_COLS + 1) & ~1;   // its colour lines' bytes that count, even
-constexpr uint8_t ORANGE = 36;                  // palette 36 - 38, the logo's ramp
-constexpr uint8_t SHINE = 32;                   // palette 32 - 34, the highlight's
+constexpr uint8_t ORANGE = 4;                   // colour-font set 4, the logo's ramp
+constexpr uint8_t SHINE = 5;                    // set 5, the highlight's: 0 - 3 are the sprites'
+constexpr uint8_t DARK = 6;                     // set 6, black: the title lines' other cells
 constexpr int NAME_ROWS = 6;
 constexpr int TEXT_CELL = 3;                    // the 40-cell lines' first
 constexpr int ROW = 44;                         // a 40-cell line's bytes
@@ -125,11 +126,13 @@ static_assert(640 - (ICON_X + PITCH * (PLACES - 1) + CHOOSER_ICON_W + 5) >= 640 
               "the strip's right edge black");
 constexpr uint16_t STRIP = 0x8000, FONT_AT = 0xe180, NAMES = 0xe580, DESC = 0xe880, QR = 0xea38,
                    QUIET_ROW = 0xecb8, TITLE = 0xeccc, KEYS = 0xdf20, NAME_INK = 0xed70,
-                   INK = 0xedf0, KEY_INK = 0xee70, TITLE_HI = 0xeef0, TITLE_INK = 0xef40,
+                   INK = 0xedf0, KEY_INK = 0xee70, TITLE_HI = 0xeef0, TITLE_INK = 0xdfa0,
                    BLANK = 0xef5c, MODEL = 0xefac, END = 0xefd8;
-// The title's orange line is its 28 bytes and then the first 52 of BLANK's
-// zeros: a colour-font line reads 80.
-static_assert(TITLE_INK + TITLE_INKS == BLANK && TITLE_HI + 80 == TITLE_INK, "the title's colours");
+// The title's colour lines are 80 bytes, as a colour-font line reads: the
+// logo's cells in ORANGE or SHINE and the rest DARK, for the codes past the
+// logo's, which are whatever follows them.
+static_assert(KEYS + 128 == TITLE_INK && TITLE_INK + 80 <= FONT_AT && TITLE_HI + 80 <= BLANK,
+              "the title's colours");
 static_assert(STRIP + STRIP_LINE * (CHOOSER_ICON_H - 1) + 640 <= KEYS && KEYS + 128 <= FONT_AT, "the keys' line");
 static_assert(TITLE + TITLE_ROWS * TITLE_ROW <= NAME_INK && MODEL + ROW == END, "the lines' codes");
 static_assert(QR_Y + 4 * (CHOOSER_QR_MAX + 2 * QUIET) <= KEYS_Y, "the largest QR code above the keys");
@@ -342,7 +345,7 @@ int draw_details(int slot) {
     read_entry(slot, 0, &h, 16);
     size = h.qr_size <= CHOOSER_QR_MAX ? h.qr_size : 0;
   }
-  // Light is 1, palette entry 31: the quiet zone and the light modules,
+  // Light is 1, palette entry 251: the quiet zone and the light modules,
   // QR_MARGIN from the right of the 160.
   int x0 = QR_UNITS - QR_MARGIN - size - 2 * QUIET, x1 = x0 + size + 2 * QUIET;
   uint8_t quiet[QR_ROW], row[QR_ROW], modules[CHOOSER_QR_MAX / 8];
@@ -366,19 +369,19 @@ void draw_tables(int qr_size) {
   uint16_t blank_bg = BLANK | DISPLAY_NO_TEXT;
   int qr_end = QR_Y + (qr_size ? 4 * (qr_size + 2 * QUIET) : 0);
   for (int n = 0; n < 480; n++) {
-    uint16_t bg = blank_bg, chars = 0x8000, colours = 0x8000, lm = DISPLAY_1BPP_28;
+    uint16_t bg = blank_bg, chars = 0x8000, colours = 0x8000, lm = DISPLAY_1BPP_248;
     auto text = [&](uint16_t c, uint16_t k, int top) {
       bg = BLANK;
       chars = c;
       colours = k;
-      lm = DISPLAY_NARROW_FONT | DISPLAY_1BPP_28 | DISPLAY_FONT_LINE(2 * (n - top));
+      lm = DISPLAY_NARROW_FONT | DISPLAY_1BPP_248 | DISPLAY_FONT_LINE(2 * (n - top));
     };
     if (n >= TITLE_Y && n < TITLE_Y + 8 * TITLE_ROWS) {
       int row = (n - TITLE_Y) / 8;
       bg = BLANK;
       chars = TITLE + TITLE_ROW * row - TITLE_CELL;
       colours = TITLE_INK;
-      lm = DISPLAY_COLOUR_FONT | DISPLAY_1BPP_28 | DISPLAY_FONT_LINE((n - TITLE_Y) % 8);
+      lm = DISPLAY_COLOUR_FONT | DISPLAY_1BPP_248 | DISPLAY_FONT_LINE((n - TITLE_Y) % 8);
     } else if (n >= MODEL_Y && n < MODEL_Y + 8) {
       text(MODEL, INK, MODEL_Y);
     } else if (n >= STRIP_Y && n < STRIP_Y + CHOOSER_ICON_H) {
@@ -391,7 +394,7 @@ void draw_tables(int qr_size) {
     else if (n >= QR_Y && n < qr_end) {
       int m = (n - QR_Y) / 4 - QUIET;          // the module row
       bg = (m >= 0 && m < qr_size ? QR + QR_ROW * m : QUIET_ROW) | DISPLAY_NO_TEXT;
-      lm = DISPLAY_1BPP_30 | DISPLAY_WIDTH(4);
+      lm = DISPLAY_1BPP_250 | DISPLAY_WIDTH(4);
     } else if (n >= KEYS_Y && n < KEYS_Y + 8) text(KEYS, KEY_INK, KEYS_Y);
     DISPLAY_BACKGROUND[n] = bg;
     DISPLAY_CHARS[n] = chars;
@@ -413,14 +416,18 @@ constexpr int SHINE_LINES = 8;
 constexpr int SHINE_PASS = 8 * TITLE_ROWS + SHINE_LINES - 1 + 2;
 uint16_t shine_clock;
 
-// The highlight's colour line, into the buffer not shown: its 28 bytes and
-// 52 zeros, as COPY doesn't copy it while no line reads it.
-void draw_shine_ink() {
-  uint8_t ink[80] = {};
-  memset(ink + TITLE_CELL, SHINE, TITLE_COLS);
-  memcpy(at(TITLE_HI), ink, sizeof ink);
+// A title colour line, the logo's cells in set s: into the buffer not
+// shown for the highlight, as COPY doesn't copy it while no line reads it.
+void draw_title_ink(uint16_t to, uint8_t s) {
+  uint8_t ink[80];
+  memset(ink, DARK, sizeof ink);
+  memset(ink + TITLE_CELL, s, TITLE_COLS);
+  memcpy(at(to), ink, sizeof ink);
 }
 
+void draw_shine_ink() {
+  draw_title_ink(TITLE_HI, SHINE);
+}
 void shine() {
   int t = shine_clock - (SHINE_PERIOD - SHINE_PASS);
   if (++shine_clock == SHINE_PERIOD) shine_clock = 0;
@@ -459,9 +466,7 @@ void redraw() {
     memcpy(row, TITLE_CODES[r], TITLE_COLS);
     memcpy(at(TITLE + TITLE_ROW * r), row, TITLE_ROW);
   }
-  uint8_t title_ink[TITLE_INKS] = {};
-  memset(title_ink + TITLE_CELL, ORANGE, TITLE_COLS);
-  memcpy(at(TITLE_INK), title_ink, sizeof title_ink);
+  draw_title_ink(TITLE_INK, ORANGE);
   draw_shine_ink();
   // "Model A", ending half a cell left of the logo's foot, in 5-pixel cells.
   constexpr char MODEL_NAME[] = "Model A";
@@ -517,16 +522,17 @@ void redraw() {
 // THE DISPLAY AS AT POWER-UP, for the program started: a reset clears none
 // of its registers, so the chooser puts back what it changed.  B shown, in
 // CPU mode, once the sync has passed; the palette entries and sprites it
-// set - 28 - 34, 36 - 38, 49 - 63 - at zero, as the block RAMs come up; the font at 0x6000.  B keeps the
+// set - 248 - 251, the font sets ORANGE and SHINE, the sprite colours - at
+// zero, as the block RAM comes up; the font at 0x6000.  B keeps the
 // chooser's picture until the program draws its own.
 void hand_over() {
   DISPLAY_LINE_IRQ_WORD = 0;
   set_mode(DISPLAY_CPU);
   display_sync();
   const uint8_t zero[16] = {};
-  display_set_palette(28, zero, 4);
-  display_set_palette(ORANGE, zero, 3);
-  display_set_palette(SHINE, zero, 3);
+  display_set_palette(248, zero, 4);
+  display_set_palette(DISPLAY_FONT_SET(ORANGE, 1), zero, 3);
+  display_set_palette(DISPLAY_FONT_SET(SHINE, 1), zero, 3);
   display_set_palette(DISPLAY_SPRITE_COLOUR(1), zero, 15);
   for (int s = 0; s < 16; s++) display_set_sprite(s, -48, -42, 0, 0, 0, 0, 0);
   DISPLAY_FONT = 0x6000;
@@ -614,13 +620,15 @@ void line(struct event *, void *) {
 
 int main() {
   DISPLAY_FONT = FONT_AT;
-  const uint8_t palette[4] = { BLACK, WHITE, BLACK, GREY };     // 28 - 31: 31 the QR code's light
-  display_set_palette(28, palette, 4);
+  const uint8_t palette[4] = { BLACK, WHITE, BLACK, GREY };     // 248 - 251: 251 the QR code's light
+  display_set_palette(248, palette, 4);
   display_set_palette(DISPLAY_SPRITE_COLOUR(15), &WHITE, 1);
   const uint8_t orange[3] = { DISPLAY_RGB(3, 1, 0), DISPLAY_RGB(4, 2, 0), DISPLAY_RGB(5, 3, 0) };
-  display_set_palette(ORANGE, orange, 3);       // chooser/logo.mjs's ORANGE
+  display_set_palette(DISPLAY_FONT_SET(ORANGE, 1), orange, 3);   // chooser/logo.mjs's ORANGE
   const uint8_t yellow[3] = { DISPLAY_RGB(3, 3, 0), DISPLAY_RGB(4, 4, 1), DISPLAY_RGB(5, 5, 2) };
-  display_set_palette(SHINE, yellow, 3);
+  display_set_palette(DISPLAY_FONT_SET(SHINE, 1), yellow, 3);
+  const uint8_t dark[3] = { BLACK, BLACK, BLACK };
+  display_set_palette(DISPLAY_FONT_SET(DARK, 1), dark, 3);     // 0, black, as at power-up
   for (int s = 0; s < 16; s++) display_set_sprite(s, 0, -42, 0, 0, 0, 0, 0);
   find_entries();
   showing_a = false;                            // B is shown at power-up, so A is drawn first

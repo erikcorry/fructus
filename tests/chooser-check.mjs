@@ -114,7 +114,7 @@ const run = (name, keys, max, extra = []) => {
   return { out: r.stdout, err: r.stderr, px: last ? pngPixels(`${frames}/${last}`) : null };
 };
 const rgbOf = (b) => {
-  const k = (b >> 3) - 5, q = [Math.floor(k / 9), Math.floor(k / 3) % 3, k % 3], hb = [b >> 2 & 1, b >> 1 & 1, b & 1];
+  const k = b >> 3, q = [Math.floor(k / 9), Math.floor(k / 3) % 3, k % 3], hb = [b >> 2 & 1, b >> 1 & 1, b & 1];
   return q.map((v, i) => 51 * (2 * v + hb[i]));
 };
 const at = (px, x, y) => [px[3 * (640 * y + x)], px[3 * (640 * y + x) + 1], px[3 * (640 * y + x) + 2]];

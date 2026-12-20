@@ -46,7 +46,7 @@ bool flashes;   // draw_row saw a flashing cell, for draw_page
 
 void setup_display() {
   DISPLAY_FONT = (uint16_t) (uintptr_t) teletext_font;
-  display_set_palette(0, COLOURS_RGB, 8);
+  display_set_palette(DISPLAY_4BPP_PALETTE, COLOURS_RGB, 8);
 }
 
 void setup_buffer() {
@@ -124,7 +124,7 @@ bool draw_row(int row, const uint8_t *text, bool bottom, bool flash_on) {
     uint8_t paper = bg | bg << 4;
     if (!graphic) {
       codes[c] = double_height && shown != SPACE ? shown + DOUBLE : shown;
-      colours[c] = ink;
+      colours[c] = DISPLAY_4BPP_PALETTE + ink;
       for (int k = 0; k < BANDS; k++) background[40 * k + c] = paper;
     } else {
       uint8_t blocks = (shown & 0x1f) | (shown & 0x40) >> 1;
@@ -133,7 +133,7 @@ bool draw_row(int row, const uint8_t *text, bool bottom, bool flash_on) {
         pair[r] = (blocks & 1 << 2 * r ? ink : bg) | (blocks & 2 << 2 * r ? ink : bg) << 4;
       const uint8_t *rows = BLOCK_ROW[double_height ? 1 + bottom : 0];
       codes[c] = sep ? (double_height ? GRID_DOUBLE : GRID) : SPACE;
-      colours[c] = bg;
+      colours[c] = DISPLAY_4BPP_PALETTE + bg;
       for (int k = 0; k < BANDS; k++) background[40 * k + c] = pair[rows[k]];
     }
 
