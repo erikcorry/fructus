@@ -310,6 +310,8 @@ fpga = {
     # the side the socket is.  Pin 10 pulls D+ up, so the bootloader says when
     # the board joins the bus.
     '12': 'usbd_dp', '13': 'usbd_dm', '10': 'usbd_pu',
+    # J11's jumpers, read by software: 'Jumpers' below.
+    '2': 'slot0_wr_n', '3': 'updater_n',
 }
 title('FPGA', 20, 20)
 place('U1', 'FPGA_Lattice:ICE40UP5K-SG48ITR', 'ICE40UP5K-SG48I', 50, 90, fpga,
@@ -501,6 +503,22 @@ c.r('22', 'USBC_DM', 'usbd_dm')
 c.r('1.5k', 'usbd_pu', 'USBC_DP')
 c.r('15k', 'USBC_DP', 'GND')
 c.r('15k', 'USBC_DM', 'GND')
+# J11's two jumpers, each an FPGA pin to ground, read by software; nothing in
+# the hardware acts on them.  Pins 1-2 fitted let the updater write slot 0,
+# the chooser's bitstream: without the jumper it refuses, so a lost jumper
+# leaves the board safe.  The protection is the updater's own: one with a
+# bug could still write slot 0, and the flash's /WP, which with its SRP bit
+# would lock the protected range in the chip, stays on its pull-up.  Pins 3-4 fitted
+# make the chooser warm-boot straight into the updater at power-on, for a
+# board whose chooser program is broken but its bitstream not.  Each pin has
+# a 10k pull-up, so an open jumper reads high, and 1k on its way to the
+# header, so a bitstream that drives the pin high into a fitted jumper costs
+# 3 mA, as J10's pin 1 does.
+c = Column(SPARE_X, c.y + 10, 'Jumpers')
+c.r('10k', '+3V3', 'slot0_wr_n')
+c.r('1k', 'slot0_wr_n', 'JMP_SLOT0')
+c.r('10k', '+3V3', 'updater_n')
+c.r('1k', 'updater_n', 'JMP_UPDATER')
 
 # --- regulators, ESD, audio ICs, connectors -------------------------------------------
 group = ''  # placed one by one in the layout
@@ -558,6 +576,11 @@ place('J9', 'Connector_Generic:Conn_01x04', 'Power', x + 400, dy + 200,
       'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', 'C2691448')
 place('J10', 'Connector_Generic:Conn_01x04', 'Boot', x + 400, dy + 225,
       {'1': 'SOFT_BOOT_V', '2': 'din', '3': 'HARD_BOOT', '4': 'GND'},
+      'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', 'C2691448')
+# The jumpers, 'Jumpers': the same header as J9 and J10, so no new part in
+# the order.  1-2 let slot 0 be written, 3-4 start the updater.
+place('J11', 'Connector_Generic:Conn_01x04', 'Jumpers', x + 400, dy + 250,
+      {'1': 'JMP_SLOT0', '2': 'GND', '3': 'JMP_UPDATER', '4': 'GND'},
       'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', 'C2691448')
 
 # --- write ---------------------------------------------------------------------------

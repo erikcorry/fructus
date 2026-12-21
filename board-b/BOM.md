@@ -5,7 +5,7 @@ script, not this file.  JLC assembles from `jlc/fructus-b-jlc-bom.csv`, the same
 parts.  LCSC is the parts' shop; JLC's page says whether a part is a basic
 one (no loading fee) or extended.
 
-## Fitted: 90 parts of 38 kinds
+## Fitted: 95 parts of 39 kinds
 
 | qty | value | part | references | footprint | for | LCSC | JLC |
 |---:|---|---|---|---|---|---|---|
@@ -28,13 +28,14 @@ one (no loading fee) or extended.
 | 1 | Pmod SPI | Conn 02x06 Odd Even | J7 | PinSocket_2x06_P2.54mm_Horizontal |  | [C2936003](https://www.lcsc.com/product-detail/C2936003.html) | [part](https://jlcpcb.com/partdetail/C2936003) |
 | 1 | Power | Conn 01x04 | J9 | PinHeader_1x04_P2.54mm_Vertical |  | [C2691448](https://www.lcsc.com/product-detail/C2691448.html) | [part](https://jlcpcb.com/partdetail/C2691448) |
 | 1 | Boot | Conn 01x04 | J10 | PinHeader_1x04_P2.54mm_Vertical |  | [C2691448](https://www.lcsc.com/product-detail/C2691448.html) | [part](https://jlcpcb.com/partdetail/C2691448) |
+| 1 | Jumpers | Conn 01x04 | J11 | PinHeader_1x04_P2.54mm_Vertical |  | [C2691448](https://www.lcsc.com/product-detail/C2691448.html) | [part](https://jlcpcb.com/partdetail/C2691448) |
 | 2 | 5.1k | resistor | R1, R2 | R_0603_1608Metric | Power input | [C23186](https://www.lcsc.com/product-detail/C23186.html) | [part](https://jlcpcb.com/partdetail/C23186) |
 | 1 | 100 | resistor | R3 | R_0402_1005Metric | FPGA supplies | [C25076](https://www.lcsc.com/product-detail/C25076.html) | [part](https://jlcpcb.com/partdetail/C25076) |
 | 5 | 10k | resistor | R9, R10, R11, R12, R13 | R_0402_1005Metric | Flash | [C25744](https://www.lcsc.com/product-detail/C25744.html) | [part](https://jlcpcb.com/partdetail/C25744) |
 | 1 | 33 | resistor | R16 | R_0603_1608Metric | Clock | [C23140](https://www.lcsc.com/product-detail/C23140.html) | [part](https://jlcpcb.com/partdetail/C23140) |
 | 1 | 2.2k | resistor | R17 | R_0603_1608Metric | Status | [C4190](https://www.lcsc.com/product-detail/C4190.html) | [part](https://jlcpcb.com/partdetail/C4190) |
-| 4 | 1k | resistor | R18, R19, R21, R82 | R_0603_1608Metric | Status; Soft and hard boot; Boot buttons for a case | [C21190](https://www.lcsc.com/product-detail/C21190.html) | [part](https://jlcpcb.com/partdetail/C21190) |
-| 5 | 10k | resistor | R20, R75, R76, R83, R84 | R_0603_1608Metric | Soft and hard boot; SPI header; SPI header: pins 7, 8 and 10 | [C25804](https://www.lcsc.com/product-detail/C25804.html) | [part](https://jlcpcb.com/partdetail/C25804) |
+| 6 | 1k | resistor | R18, R19, R21, R82, R93, R95 | R_0603_1608Metric | Status; Soft and hard boot; Boot buttons for a case; Jumpers | [C21190](https://www.lcsc.com/product-detail/C21190.html) | [part](https://jlcpcb.com/partdetail/C21190) |
+| 7 | 10k | resistor | R20, R75, R76, R83, R84, R92, R94 | R_0603_1608Metric | Soft and hard boot; SPI header; SPI header: pins 7, 8 and 10; Jumpers | [C25804](https://www.lcsc.com/product-detail/C25804.html) | [part](https://jlcpcb.com/partdetail/C25804) |
 | 6 | 22 | resistor | R39, R40, R43, R44, R87, R88 | R_0603_1608Metric | USB-A ports; USB-C data | [C23345](https://www.lcsc.com/product-detail/C23345.html) | [part](https://jlcpcb.com/partdetail/C23345) |
 | 6 | 15k | resistor | R41, R42, R45, R46, R90, R91 | R_0603_1608Metric | USB-A ports; USB-C data | [C22809](https://www.lcsc.com/product-detail/C22809.html) | [part](https://jlcpcb.com/partdetail/C22809) |
 | 14 | 270 | resistor | R62, R63, R64, R65, R66, R67, R68, R69, R71, R72, R73, R74, R85, R86 | R_0603_1608Metric | HDMI; SPI header; SPI header: pins 7, 8 and 10 | [C22966](https://www.lcsc.com/product-detail/C22966.html) | [part](https://jlcpcb.com/partdetail/C22966) |

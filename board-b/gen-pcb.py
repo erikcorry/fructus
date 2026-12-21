@@ -253,7 +253,8 @@ FIXED = {
 # place nearest its point, after the fixed parts and before the small ones,
 # so its decoupling still gathers round it.  The 3.3 V regulator, an SOT-223.
 NEAR = {'U6': P(44.4, 17),
-        'J10': (8.5, 51)}  # the boot buttons' riser pins, front left corner
+        'J10': (8.5, 51),  # the boot buttons' riser pins, front left corner
+        'J11': (4, 47)}  # the jumpers, on the left edge behind H3, beside J10
 
 # held.json: what is kept from the routed board.  "parts" is {ref: [x, y,
 # orientation]}, placed as FIXED ones are.  "lanes" is the HDMI lanes' copper,
@@ -282,6 +283,7 @@ ANCHORS = {
     'Test pads: 1.2 V': P(40, 27),
     'Test pads: clock': P(33, 37),
     'Boot buttons for a case': (12, 46),  # J10's 3.3 V link, beside it
+    'Jumpers': (6, 37),  # J11's pull-ups and 1k, behind it
     'SPI header': S(72, 30),
     'SPI header: pins 7, 8 and 10': (72.6, 17.85),  # beside J7
     'USB-A ports': S(20, 42),

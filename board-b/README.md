@@ -7,7 +7,9 @@ USB-C's data goes to the FPGA, as a device (a bootloader) or, with the board
 powered from J9, as a host; never J9's 5 V and a USB-C supply at once.  The
 flash is written in place with a SOIC-8 test clip, the FPGA held in reset by
 a jumper on J10's pins 3 and 4: `CLIP` in `gen-pcb.py` keeps the top clear
-round U3.  Parts keep Model A's references, with gaps.  The layout is placed,
+round U3.  J11 has two jumpers for software, on FPGA pins 2 and 3, each
+pulled up: 1-2 fitted lets the updater write slot 0, the chooser's
+bitstream, and 3-4 fitted starts the updater from the chooser at power-on.  Parts keep Model A's references, with gaps.  The layout is placed,
 not routed; the rest of this file, and `RUN-SIZE.md`, are still Model A's.
 
 # The board
