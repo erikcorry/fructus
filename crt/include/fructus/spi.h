@@ -64,8 +64,9 @@ fructus_spi_xfer (uint8_t byte)
                     "or\t%0, %1, #8\n\t"
                     "st\t%0, [%2]\n\t"
                     "st8\t%4, [%3]\n\t"     /* sent */
+                    "nop\n\t"
                     "nop\n"
-                    "1:\tld\t%0, [%3]\n\t"  /* the third instruction on */
+                    "1:\tld\t%0, [%3]\n\t"  /* the fourth instruction on */
                     "br\tlt, %0, #0, 1b\n\t"
                     "st\t%1, [%2]"
                     : "=&r" (v), "=&r" (m), "=&r" (a)
@@ -89,7 +90,8 @@ fructus_spi_read (unsigned sel, void *buf, uint16_t n)
                     "or\t%0, %2, #8\n\t"
                     "st\t%0, [%3]\n\t"
                     "mov\t%0, #0xff\n\t"
-                    "st8\t%0, [%5]\n"       /* the first byte, by a store */
+                    "st8\t%0, [%5]\n\t"     /* the first byte, by a store */
+                    "nop\n"                   /* the first load the fourth on */
                     "1:\tld\t%0, [%5]\n\t"  /* each later one, by this load */
                     "br\tlt, %0, #0, 1b\n\t"
                     "st8\t%0, [%1]\n\t"

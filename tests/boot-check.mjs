@@ -116,9 +116,9 @@ const sumOf = (image) => image.slice(TABLE, TABLE + 256).reduce((a, b) => a + b,
 // which warm-boots; with --warm the record picks the second, which halts.
 const store = (v) => `mov r4, #${SPI_BOOT}\nmov r0, #${v}\nst r0, [r4, #0]`;
 // fructus/io.h's fructus_io_load, instruction for instruction: the mode
-// from its copy, the late bit set, two nops, the load, the mode put back.
+// from its copy, the late bit set, three nops, the load, the mode put back.
 const lateLoad = `mov r1, #${JUMPERS_AT}\nmov r4, #0x480\nld r5, [r4, #0]\nor r0, r5, #8\nst r0, [r4, #0]
-nop\nnop\nld r0, [r1, #0]\nst r5, [r4, #0]\nmov r4, #${RESULT + 2}\nst r0, [r4, #0]\nhalt`;
+nop\nnop\nnop\nld r0, [r1, #0]\nst r5, [r4, #0]\nmov r4, #${RESULT + 2}\nst r0, [r4, #0]\nhalt`;
 const image = makeImage(prog(SPI && !WARM ? `${store(PAGE2)}\nspin:\njmp spin` : JUMPERS ? lateLoad : 'halt'));
 const image2 = SPI ? makeImage(prog(WARM ? 'halt' : `${store(0x0121)}\nhalt`)) : [];
 const sum = sumOf(image), sum2 = SPI ? sumOf(image2) : 0;

@@ -9,10 +9,13 @@
    Outside it, a load of one of them is the word last stored there, and a
    load of a data register takes no byte.
 
-   A LOAD SEES A MODE WRITE FROM THE THIRD INSTRUCTION AFTER IT; nearer, it
-   runs in the old mode.  So fructus_io_load sets the bit, waits two nops,
-   loads, and puts the mode back as it found it - in assembly, so that the
-   compiler moves nothing into the gap.  Twelve cycles or so.
+   A LOAD SEES A MODE WRITE FROM THE FOURTH INSTRUCTION AFTER IT, three
+   between; nearer, it may run in the old mode: the store's write can land
+   four cycles after it dispatches, as the load after two instructions
+   dispatches (tests/boot-check.mjs --jumpers, tests/blit-check.mjs's mode's
+   edge).  So fructus_io_load sets the bit, waits three nops, loads, and puts
+   the mode back as it found it - in assembly, so that the compiler moves
+   nothing into the gap.  Thirteen cycles or so.
 
    AN INTERRUPT HANDLER MUST LEAVE THE MODE AS IT FOUND IT.  One that loads
    these registers does so through this, which puts the mode back; one that
@@ -20,8 +23,8 @@
    would have that undone by a fructus_io_load it interrupted, which puts
    back the mode it read before the interrupt.
 
-   PUTTING THE MODE BACK TAKES AS LONG: a load in the two instructions after
-   still runs late, and so reads the hardware's word.
+   PUTTING THE MODE BACK TAKES AS LONG: a load in the three instructions
+   after may still run late, and so read the hardware's word.
 
    The simulator, tools/gpu.js and tools/fcc-run.mjs, is as strict: a load
    outside the window, or too soon inside it, reads the memory beneath.  */
@@ -54,7 +57,8 @@ fructus_io_load (const volatile void *p)
                     "st\t%0, [%2]\n\t"
                     "nop\n\t"
                     "nop\n\t"
-                    "ld\t%0, [%3]\n\t"      /* the third instruction on */
+                    "nop\n\t"
+                    "ld\t%0, [%3]\n\t"      /* the fourth instruction on */
                     "st\t%1, [%2]"
                     : "=&r" (v), "=&r" (m), "=&r" (a)
                     : "r" (p)

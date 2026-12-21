@@ -46,8 +46,9 @@
 // register starts a new frame there and then.
 //
 // AND A LOAD SEES THE MODE AS THE HARDWARE'S DOES: a write to it from the
-// third instruction after, so `modes' keeps each write with the instruction
-// it was made by.  The words the hardware changes - the status and the
+// fourth instruction after, where the RTL's is certain to (nearer, it may
+// see either), so `modes' keeps each write with the instruction it was made
+// by.  The words the hardware changes - the status and the
 // arrays' three addresses here, the UART's in tools/fcc-run.mjs - are its
 // only while the late bit, bit 3, is in effect, or BLIT, which sets it; a
 // load outside that window reads the memory beneath, what was last stored
@@ -145,10 +146,10 @@ export class Gpu {
   }
 
   // The mode the instruction now running sees, if it loads: the last write
-  // made three or more instructions ago.
+  // made four or more instructions ago.
   loadMode() {
     const now = this.m.count, ms = this.modes;
-    for (let i = ms.length - 1; i > 0; i--) if (ms[i].at + 3 <= now) return ms[i];
+    for (let i = ms.length - 1; i > 0; i--) if (ms[i].at + 4 <= now) return ms[i];
     return ms[0];
   }
 

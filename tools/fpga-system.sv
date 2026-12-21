@@ -98,11 +98,12 @@
 // Which one is a flop too; the processor picks the byte itself.  rtl/cpu.sv's
 // own header has why the word goes to a port of its own.
 //
-// A LOAD SEES A MODE WRITE FROM THE THIRD INSTRUCTION AFTER IT: the register
-// is written a cycle after the store's access, and the processor samples it
-// as a load dispatches, which may be a cycle after the store's own.  Nearer,
-// the load runs whole in the old mode.  So the late bit's window is: set it,
-// two instructions, the loads, clear it - crt/include/fructus/io.h.
+// A LOAD SEES A MODE WRITE FROM THE FOURTH INSTRUCTION AFTER IT: the register
+// is written a cycle after the store's access, which can come four cycles
+// after the store dispatches, and the processor samples it as a load
+// dispatches.  Nearer, the load runs whole in the old mode or the new.  So
+// the late bit's window is: set it, three instructions, the loads, clear it -
+// crt/include/fructus/io.h; tests/boot-check.mjs --jumpers runs its sequence.
 //
 // THE EXCEPTION VECTORS ARE THE PROCESSOR'S IN EVERY MODE.  Each, at the top
 // of memory, is a jump it fetches and executes rather than an address it

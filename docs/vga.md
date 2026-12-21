@@ -1021,8 +1021,8 @@ load reads them only while the mode's bit 3 is set, which BLIT sets too;
 then every load takes its word on the CPU's late port, `mem_late`, a cycle
 later, as in BLIT. Without it a load of one of them is the RAM beneath, what
 was last written there, and a load of a data register takes no byte. A load
-sees a mode write from the third instruction after it, so the window is: set
-the bit, two instructions, the loads, put the mode back.
+sees a mode write from the fourth instruction after it, so the window is: set
+the bit, three instructions, the loads, put the mode back.
 `crt/include/fructus/io.h`'s `fructus_io_load` does that, and the headers
 for the display, the UART and USB read through it. An interrupt handler must
 leave the mode as it found it.
