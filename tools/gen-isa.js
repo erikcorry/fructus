@@ -94,6 +94,12 @@ if (io.spi_boot !== io.spi_data + 6)
 if (typeof io.irq_pin !== 'number' || io.irq_pin & 1 || io.irq_pin < io.page + 0x10 || io.irq_pin >= io.page + 0x80
     || [...shadowWords, ...uartWords, ...usbWords, ...spiWords].includes(io.irq_pin) || (io.irq_pin & ~3) === io.cycles)
   fail('[cpu.io]: irq_pin must be an even word of its own in the processor\'s half');
+// Model B's jumpers: a word of their own, read-only, which bits 15:1 alone
+// pick out, so it is a compare beside the others.
+if (typeof io.jumpers !== 'number' || io.jumpers & 1 || io.jumpers < io.page + 0x10 || io.jumpers >= io.page + 0x80
+    || [...shadowWords, ...uartWords, ...usbWords, ...spiWords, io.irq_pin, io.spi_boot, io.page + 0x3c].includes(io.jumpers)
+    || (io.jumpers & ~3) === io.cycles)
+  fail('[cpu.io]: jumpers must be an even word of its own in the processor\'s half');
 const ioGuard = spec.cpu.vectors.io_guard;
 if (typeof ioGuard !== 'number') fail('[cpu.vectors] has no io_guard');
 // The interrupt lines' vectors: rtl/cpu.sv adds four times the line's number
@@ -189,6 +195,9 @@ ${irqs.map(([k, n]) => `\`define FRUCTUS_IRQ_${k.toUpperCase()} ${n}`).join('\n'
 \`define FRUCTUS_IO_SPI_DATA    16'h${hex(io.spi_data, 4)}
 \`define FRUCTUS_IO_SPI_CTRL    16'h${hex(io.spi_ctrl, 4)}
 \`define FRUCTUS_IO_SPI_BOOT    16'h${hex(io.spi_boot, 4)}
+
+// Model B's J11, with FRUCTUS_JUMPERS: read-only, a bit a jumper fitted.
+\`define FRUCTUS_IO_JUMPERS     16'h${hex(io.jumpers, 4)}
 
 // The registers the exception routines and the block moves name.
 \`define FRUCTUS_REG_SP 3'd${sp}

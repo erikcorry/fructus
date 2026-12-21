@@ -86,6 +86,7 @@
 #include <fructus/chooser.h>
 #include <fructus/display.h>
 #include <fructus/events.h>
+#include <fructus/jumpers.h>
 #include <fructus/spi.h>
 #include <fructus/uart.h>
 #include <string.h>
@@ -616,9 +617,29 @@ void line(struct event *, void *) {
   animate();
 }
 
+// THE UPDATER JUMPER, Model B's J11 pins 3-4: start bitstream 3 at once,
+// before anything is drawn, if the flash has one - fructus/chooser.h's
+// CHOOSER_UPDATER.  Without one its warm boot record in icemulti's header
+// points at bitstream 0's, this one, which would start the chooser again,
+// and the jumper again, for ever; so then the chooser carries on.  Every
+// boot into bitstream 0 asks, so with the jumper left on the updater's boot
+// button, which comes back here, starts the updater again.
+void updater() {
+  if (!(fructus_jumpers() & FRUCTUS_JUMPER_UPDATER)) return;
+  uint8_t chooser[12], updater[12];
+  fructus_flash_read(CHOOSER_WARM_RECORD(0), chooser, sizeof chooser);
+  fructus_flash_read(CHOOSER_WARM_RECORD(CHOOSER_UPDATER), updater, sizeof updater);
+  static const uint8_t preamble[4] = { 0x7e, 0xaa, 0x99, 0x7e };
+  if (memcmp(updater, preamble, 4) == 0 && memcmp(updater + 9, chooser + 9, 3) != 0)
+    fructus_warm_boot(CHOOSER_UPDATER, CHOOSER_UPDATER_PAGE);
+  const char *s = "chooser: the updater jumper is fitted, but bitstream 3 is not an updater\n";
+  while (*s) fructus_uart_putc(*s++);
+}
+
 }  // namespace
 
 int main() {
+  updater();
   DISPLAY_FONT = FONT_AT;
   const uint8_t palette[4] = { BLACK, WHITE, BLACK, GREY };     // 248 - 251: 251 the QR code's light
   display_set_palette(248, palette, 4);

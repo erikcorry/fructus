@@ -147,6 +147,10 @@
 // takes, as it does over HDMI.  Model A has both connectors; a-terminal and
 // a-chooser, tools/builds.mjs, use them so.
 //
+// WITH FRUCTUS_JUMPERS, MODEL B'S J11: ports jmp_slot0_n and jmp_updater_n,
+// read at [cpu.io] jumpers, 0x0436, a bit a jumper fitted.  Not on Model A,
+// whose pins 2 and 3 are the sound's.  crt/include/fructus/jumpers.h.
+//
 // WITH FRUCTUS_HDMI AND FRUCTUS_AUDIO, THE SOUND GOES OVER HDMI: the engine
 // paced to 4 x 48 kHz, rtl/decimate.sv to 48 kHz, rtl/video/island.sv into the
 // blanking.  No audio_out, no amplifier: 0x043c bit 0, the amplifier's enable
@@ -185,6 +189,9 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `ifndef FRUCTUS_HDMI
             , output logic audio_out, output logic amp_sd_n
 `endif
+`endif
+`ifdef FRUCTUS_JUMPERS
+            , input wire jmp_slot0_n, jmp_updater_n
 `endif
            );
 
@@ -367,6 +374,24 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     wire [15:0] rdata = src ? hi_word : lo_word;
     wire [15:0] dword = rdata;         // a load's on time: the processor's mem_data
 
+`ifdef FRUCTUS_JUMPERS
+    // --- Model B's J11, with FRUCTUS_JUMPERS -------------------------------------
+    // Two pins, each pulled up on the board (and here, should the board have
+    // no J11) and to ground through a jumper: [cpu.io] jumpers, read-only,
+    // bit 0 pins 1-2 fitted and bit 1 pins 3-4, 1 for fitted, so that where
+    // the word is plain memory - other builds, the simulator - it reads none.
+    // Synchronised, as a jumper moves whenever it likes.  Read beside the
+    // other registers, in `held', so the decodes below are as they were.
+    // fructus/jumpers.h.
+    localparam [15:0] J_ADDR = `FRUCTUS_IO_JUMPERS;
+    wire j_slot0, j_updater;
+    SB_IO #(.PIN_TYPE(6'b0000_01), .PULLUP(1'b1)) jslot0_pad (.PACKAGE_PIN(jmp_slot0_n), .D_IN_0(j_slot0));
+    SB_IO #(.PIN_TYPE(6'b0000_01), .PULLUP(1'b1)) jupd_pad (.PACKAGE_PIN(jmp_updater_n), .D_IN_0(j_updater));
+    logic [1:0] jmp_meta = 2'd0, jumpers = 2'd0;
+    always_ff @(posedge clk) begin jmp_meta <= ~{j_updater, j_slot0}; jumpers <= jmp_meta; end
+    wire jmp_hit = ra[15:1] == J_ADDR[15:1];
+`endif
+
     // --- the late reads: the late bit's, and blit mode's ------------------------
     // A word of the processor's own memory, or a register, held a cycle; or
     // in blit mode, above 0x8000, the buffer's.
@@ -375,7 +400,11 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     logic [15:0] held;
     always_ff @(posedge clk) begin
         hi1 <= hi;  hi2 <= hi1;
+`ifdef FRUCTUS_JUMPERS
+        held <= jmp_hit ? {14'd0, jumpers} : io_q ? io_word : rdata;
+`else
         held <= io_q ? io_word : rdata;
+`endif
         fbq <= blit;
     end
     wire [15:0] late = (hi2 & fbq) ? fb_cpu_word : held;

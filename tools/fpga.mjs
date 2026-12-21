@@ -16,6 +16,7 @@
 //              header says what each adds
 //   vga        with hdmi, FRUCTUS_VGA: the DACs' pins as well
 //   staticBp   FRUCTUS_STATIC_BP: branches guessed backward taken, no table
+//   jumpers    FRUCTUS_JUMPERS: Model B's J11, on pins 2 and 3
 //   warmboot   FRUCTUS_WARMBOOT: started by SB_WARMBOOT from bitstream 0, the
 //              chooser, with the program's page at address 0; the button
 //              goes back to it (rtl/spiboot.sv)
@@ -46,6 +47,7 @@ export function defines(o) {
     + (o.spi ? '-DFRUCTUS_SPI ' : '') + (o.hdmi ? '-DFRUCTUS_HDMI ' : '') + (o.audio ? '-DFRUCTUS_AUDIO ' : '')
     + (o.hdmi && o.vga ? '-DFRUCTUS_VGA ' : '') + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '')
     + (o.warmboot ? '-DFRUCTUS_WARMBOOT ' : '')
+    + (o.jumpers ? '-DFRUCTUS_JUMPERS ' : '')
     + (o.pll ? `-DFRUCTUS_PLL_DIVF=${o.pll.divf} -DFRUCTUS_PLL_DIVQ=${o.pll.divq} ` : '');
 }
 
@@ -96,7 +98,7 @@ export function pinFile(o, out) {
   writeFileSync(file, readFileSync('tools/fpga-hdmi.pcf', 'utf8')
     + readFileSync('tools/fpga-hdmi-usb.pcf', 'utf8').split('\n')
       .filter((l) => (o.uart && l.includes(' uart_')) || (o.usb && l.includes(' usb_'))
-                  || (o.spi && l.includes(' spi_'))).join('\n') + '\n'
+                  || (o.spi && l.includes(' spi_')) || (o.jumpers && l.includes(' jmp_'))).join('\n') + '\n'
     + (o.vga ? readFileSync('board/fructus.pcf', 'utf8').split('\n')
       .filter((l) => /^set_io (red|green|blue|hsync_n|vsync_n)\b/.test(l)).join('\n') + '\n' : ''));
   return file;

@@ -135,6 +135,7 @@ if node tests/line-irq-check.mjs; then :; else fail=1; fi
 if node tests/usb-check.mjs; then :; else fail=1; fi
 if node tests/spi-check.mjs; then :; else fail=1; fi
 if node tests/boot-check.mjs; then :; else fail=1; fi
+if node tests/boot-check.mjs --jumpers; then :; else fail=1; fi
 if node tests/flash-image-check.mjs; then :; else fail=1; fi
 # The chooser: its entries, QR codes, flash layout, and the program on the simulator.
 if node tests/chooser-check.mjs; then :; else fail=1; fi

@@ -218,6 +218,33 @@ const barsAt = (px, place) => {
   check('bitstream 1: hello.c ran', out.includes('Hello 1\n'), out);
 }
 
+// Model B's updater jumper, J11 pins 3-4, --jumpers 2: with no updater in
+// the flash - this image has no bitstreams, so no icemulti header - the
+// chooser says so and carries on; with a header whose bitstream 3 is not
+// bitstream 0's, it warm-boots into bitstream 3 at once, page 0x08, here
+// hello.c.
+{
+  const { out, err } = run('jumper-none', '', 3e6, ['--jumpers', '2', '--trace']);
+  check('updater jumper, no updater: said', out.includes('the updater jumper is fitted, but bitstream 3 is not an updater'), out);
+  check('updater jumper, no updater: the chooser carries on', out.includes('chooser: ready') && !/warm boot/.test(err), out);
+  const with3 = Buffer.from(flash);
+  const record = (at, addr) => with3.set([0x7e, 0xaa, 0x99, 0x7e, 0x92, 0x00, 0x00, 0x44, 0x03,
+                                          addr >> 16, addr >> 8 & 0xff, addr & 0xff, 0x82, 0x00, 0x00, 0x01, 0x08], at);
+  [0x00, 0x20, 0x40, 0x60].forEach((at) => record(at, 0x0000a0));   // power-on and bitstreams 0 - 2: bitstream 0's
+  record(0x80, 0x060000);                                             // bitstream 3: its own
+  const hello = readFileSync(`${DIR}/hello.bin`);
+  with3.set(hello, 0x080000);
+  writeFileSync(`${DIR}/flash3.bin`, with3);
+  const r = spawnSync('node', ['tools/fcc-run.mjs', `${DIR}/chooser.bin`, '--flash', `${DIR}/flash3.bin`,
+    '--jumpers', '2', '--max', '3e6', '--trace'], { encoding: 'utf8' });
+  check('updater jumper: a warm boot into bitstream 3, page 0x08',
+        /warm boot into bitstream 3, its record page 0x8\b/.test(r.stderr), r.stderr.split('\n').filter((l) => /boot/.test(l)).join('\n'));
+  check('updater jumper: before the chooser drew anything', !r.stdout.includes('chooser: ready'), r.stdout);
+  check('updater jumper: the updater\'s program ran', r.stdout.includes('Hello'), r.stdout);
+  const { out: plain } = run('jumper-slot0', '', 3e6, ['--jumpers', '1']);
+  check('slot 0 jumper alone: the chooser as ever', plain.includes('chooser: ready') && !plain.includes('updater'), plain);
+}
+
 // Enter: a soft boot into examples/display.c.
 {
   const { out, px } = run('start', '\r', 6e6);
@@ -232,4 +259,4 @@ if (fails) {
   process.exit(1);
 }
 console.log(`ok    tests/chooser-check.mjs: ${checks} checks - the entry layout, QR codes, the flash's slots, `
-          + 'and the chooser: icons, sprite, bars, QR modules, End, a warm boot, a soft boot');
+          + 'and the chooser: icons, sprite, bars, QR modules, End, a warm boot, the updater jumper, a soft boot');

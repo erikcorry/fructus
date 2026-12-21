@@ -69,6 +69,12 @@ if (!have('iverilog') || !existsSync(CELLS)) {
 mkdirSync('build', { recursive: true });
 
 const WARM = process.argv.includes('--warm'), BADREC = process.argv.includes('--bad');
+// --jumpers: FRUCTUS_JUMPERS, with J11's pins 1-2 fitted and 3-4 open; the
+// program reads [cpu.io] jumpers through the late window into RESULT + 2,
+// where 1 is the slot 0 jumper alone, and the image's own random byte there
+// is what a read of memory would give.
+const JUMPERS = process.argv.includes('--jumpers');
+const JUMPERS_AT = 0x0436;        // [cpu.io] jumpers
 const SPI = process.argv.includes('--spi') || WARM;
 const OFFSET = 0x100000;          // rtl/spiboot.sv's default
 const PAGE2 = 0x20;               // the soft boot's: the chooser's first entry
@@ -109,7 +115,11 @@ const sumOf = (image) => image.slice(TABLE, TABLE + 256).reduce((a, b) => a + b,
 // Without --spi one image that halts; with it, the first boots the second,
 // which warm-boots; with --warm the record picks the second, which halts.
 const store = (v) => `mov r4, #${SPI_BOOT}\nmov r0, #${v}\nst r0, [r4, #0]`;
-const image = makeImage(prog(SPI && !WARM ? `${store(PAGE2)}\nspin:\njmp spin` : 'halt'));
+// fructus/io.h's fructus_io_load, instruction for instruction: the mode
+// from its copy, the late bit set, two nops, the load, the mode put back.
+const lateLoad = `mov r1, #${JUMPERS_AT}\nmov r4, #0x480\nld r5, [r4, #0]\nor r0, r5, #8\nst r0, [r4, #0]
+nop\nnop\nld r0, [r1, #0]\nst r5, [r4, #0]\nmov r4, #${RESULT + 2}\nst r0, [r4, #0]\nhalt`;
+const image = makeImage(prog(SPI && !WARM ? `${store(PAGE2)}\nspin:\njmp spin` : JUMPERS ? lateLoad : 'halt'));
 const image2 = SPI ? makeImage(prog(WARM ? 'halt' : `${store(0x0121)}\nhalt`)) : [];
 const sum = sumOf(image), sum2 = SPI ? sumOf(image2) : 0;
 writeFileSync('build/boot-flash.hex', [...image, ...image2].map((b) => b.toString(16).padStart(2, '0')).join('\n') + '\n');
@@ -120,8 +130,14 @@ writeFileSync('build/boot-tb.sv', `module tb;
     wire flash_sck, flash_cs_n, flash_mosi;
     logic flash_miso = 0;
     wire irq; pullup (irq);             // as the board has it
+\`ifdef JUMPERS
+    wire jmp_slot0_n = 1'b0, jmp_updater_n = 1'b1;     // 1-2 fitted, 3-4 open
+    top dut (.clk, .din, .irq, .hsync_n, .vsync_n, .red, .green, .blue,
+             .flash_sck, .flash_cs_n, .flash_mosi, .flash_miso, .jmp_slot0_n, .jmp_updater_n);
+\`else
     top dut (.clk, .din, .irq, .hsync_n, .vsync_n, .red, .green, .blue,
              .flash_sck, .flash_cs_n, .flash_mosi, .flash_miso);
+\`endif
 
     // THE FLASH: a command's 32 bits in on the rising clock, then its bytes
     // out on the falling one, most significant bit first, until deselected.
@@ -200,6 +216,7 @@ writeFileSync('build/boot-tb.sv', `module tb;
         while (!dut.halted && !dut.trapped && cyc < 20000) begin @(posedge clk); cyc = cyc + 1; end
         repeat (2) @(posedge clk);
         $display("END %0d %0d %0d %h", dut.halted, dut.trapped, cyc, dut.ram_lo.mem[${RESULT >> 1}]);
+        $display("JUMPERS %h", dut.ram_lo.mem[${(RESULT + 2) >> 1}]);
 \`ifdef SOFT_BOOT
         $display("WARM %b %b %b %0d %b", dut.g_boot.wb.BOOT, dut.g_boot.wb.S1, dut.g_boot.wb.S0, cmds, dut.boot);
 \`endif
@@ -213,6 +230,7 @@ const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond',
   ...(SPI ? ['spi'] : [])].map((m) => `${DIR}/${m}.sv`);
 const VIDEO = ['video', 'timing', 'background', 'foreground', 'sprites'].map((m) => `${DIR}/video/${m}.sv`);
 execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...(SPI ? ['-DFRUCTUS_SPI'] : []),
+  ...(JUMPERS ? ['-DFRUCTUS_JUMPERS', '-DJUMPERS'] : []),
   ...(WARM ? ['-DFRUCTUS_WARMBOOT', '-DWARM_BOOT', '-DFIRST_BASE=65536'] : SPI ? ['-DSOFT_BOOT', '-DFIRST_BASE=0'] : ['-DFIRST_BASE=0']),
   '-DNO_ICE40_DEFAULT_ASSIGNMENTS', '-o', 'build/boot-tb.vvp',
   ...RTL, ...VIDEO, CELLS, 'tools/fpga-system.sv', 'build/boot-tb.sv'], { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -221,7 +239,7 @@ for (const f of ['build/boot-tb.vvp', 'build/boot-tb.sv', 'build/boot-flash.hex'
 
 const fails = [];
 const line = (tag) => out.split('\n').find((l) => l.startsWith(`${tag} `))?.split(' ').slice(1);
-const name = `tests/boot-check.mjs${WARM ? ` --warm${BADREC ? ' --bad' : ''}` : SPI ? ' --spi' : ''}`;
+const name = `tests/boot-check.mjs${WARM ? ` --warm${BADREC ? ' --bad' : ''}` : SPI ? ' --spi' : JUMPERS ? ' --jumpers' : ''}`;
 if (WARM) {
   const home = line('HOME');
   const want = BADREC ? '100' : '000';
@@ -248,6 +266,11 @@ if (mode.join('') !== '0000') fails.push(`the image's bytes in the I/O page set 
 if (end[0] !== '1' || end[1] !== '0') fails.push(`the program did not halt: halted ${end[0]}, trapped ${end[1]}`);
 const hex4 = (v) => v.toString(16).padStart(4, '0');
 if (!SPI && parseInt(end[3], 16) !== sum) fails.push(`the program's sum was ${end[3]}, not ${hex4(sum)}`);
+if (JUMPERS) {
+  const got = line('JUMPERS')?.[0];
+  const mem = image[JUMPERS_AT] | image[JUMPERS_AT + 1] << 8;
+  if (got !== '0001') fails.push(`[cpu.io] jumpers read ${got}, not 0001 for pins 1-2 fitted alone (the memory beneath holds ${hex4(mem)})`);
+}
 if (WARM && parseInt(end[3], 16) !== sum2) fails.push(`the program's sum was ${end[3]}, not page 0x20's ${hex4(sum2)}`);
 if (SPI && !WARM) {
   const first = line('FIRST'), again = line('REBOOTED'), bad2 = line('BAD2'), mode2 = line('MODE2');
@@ -274,6 +297,7 @@ if (fails.length) {
 }
 console.log(`ok    ${name}: 64 KB from the flash in ${booted[0]} cycles, every byte in place, `
           + `no mode set from the I/O page, and the program at 0 ran`
+          + (JUMPERS ? ', and read J11\'s pins 1-2 fitted as [cpu.io] jumpers 0001' : '')
           + (WARM ? `, from page 0x${PAGE2.toString(16)}, the record's` : '')
           + (SPI && !WARM ? `; then a store to spi_boot read page 0x${PAGE2.toString(16)}'s 64 KB, all in place, and its program ran`
                           + ', and its store of 0x0121 raised SB_WARMBOOT for bitstream 1' : '')

@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -50,6 +50,9 @@
 // icemulti and iceprog would lay it out.  An erase or a program changes the
 // model only; --flash-save FILE writes it out at the end if one did.  Without
 // --flash, or behind the header's selects, every byte reads 0xff.
+// --jumpers N is Model B's J11, [cpu.io] jumpers, as a build with
+// FRUCTUS_JUMPERS reads it: N's bit 0 pins 1-2 fitted, bit 1 pins 3-4
+// (fructus/jumpers.h).  Without it, as on a board with none, none.
 // A store to spi_boot is a soft boot, as rtl/spiboot.sv's: the 64 KB at its
 // page of the flash become memory and the program starts again at 0.  A
 // word with bits 9:8 set is a warm boot, as bitstream 0's builds have it:
@@ -135,7 +138,7 @@ let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
 let mouseKind = 'wheel', liveMouse = false, staticBp = false;
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
-let liveKeys = false;
+let liveKeys = false, jumpers = 0;
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
 function number(option, v) {
@@ -154,6 +157,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--paced') paced = true;
   else if (args[i] === '--flash') flashFile = args[++i];
   else if (args[i] === '--flash-save') flashSave = args[++i];
+  else if (args[i] === '--jumpers') jumpers = number(args[i], args[++i]) & 3;
   else if (args[i] === '--usb-keyboard') texts[0] = readFileSync(args[++i], 'utf8');
   else if (args[i] === '--usb-keyboard1') texts[1] = readFileSync(args[++i], 'utf8');
   else if (args[i] === '--usb-mouse') mice[0] = readFileSync(args[++i], 'utf8');
@@ -180,7 +184,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
@@ -266,6 +270,7 @@ function arrive() {
 m.peek = (a) => {
   a &= 0xffff;
   if (!gpu.late()) return peek(a);
+  if ((a & ~1) === spec.cpu.io.jumpers) return a & 1 ? 0 : jumpers;
   if (a === STATUS) {
     arrive();
     return (peek(a) & 0x38) | (held >= 0 ? 2 : 0) | (overrun ? 4 : 0);

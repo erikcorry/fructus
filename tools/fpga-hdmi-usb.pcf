@@ -1,4 +1,4 @@
-# With FRUCTUS_UART, FRUCTUS_USB and FRUCTUS_SPI as well, after tools/fpga-hdmi.pcf.
+# With FRUCTUS_UART, FRUCTUS_USB, FRUCTUS_SPI and FRUCTUS_JUMPERS as well, after tools/fpga-hdmi.pcf.
 set_io uart_rx 12
 set_io uart_tx 13
 set_io uart_cts_n 41
@@ -8,3 +8,6 @@ set_io spi_cs0_n 38
 set_io spi_cs1_n 11
 set_io usb_dp2 21
 set_io usb_dm2 23
+# Model B's J11 only: on Model A these pins are the sound's.
+set_io jmp_slot0_n 2
+set_io jmp_updater_n 3

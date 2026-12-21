@@ -55,6 +55,7 @@ __irq_pin_enable = 0x0418; /* bit 0: the irq pin may interrupt, crt/include/fruc
 __usb_data     = 0x0430;   /* the USB port's, crt/include/fructus/usb.h */
 __usb_status   = 0x0432;
 __usb_ctrl     = 0x0434;
+__jumpers      = 0x0436;   /* Model B's J11, read-only: crt/include/fructus/jumpers.h */
 __spi_data     = 0x0438;   /* the SPI port's, crt/include/fructus/spi.h */
 __spi_ctrl     = 0x043a;
 __spi_boot     = 0x043e;   /* a store boots that 64 KB page of the flash */

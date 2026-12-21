@@ -62,11 +62,12 @@ export const BUILDS = {
   // MODEL B'S CHOOSER, its bitstream 0: chooser/chooser.cc as on Model A, on
   // HDMI only and with no UART - Model B has neither the DACs nor the
   // FT2232H - and no sound, which the chooser has no use for.  USB for the
-  // keyboard, SPI to read the flash.  The table predictor.
+  // keyboard, SPI to read the flash, and J11's jumpers, of which pins 3-4
+  // start the updater, bitstream 3.  The table predictor.
   'b-chooser': {
     board: 'Model B',
-    summary: 'HDMI without sound, two USB connectors, SPI; table predictor',
-    fpga: { system: true, hdmi: true, usb: true, spi: true },
+    summary: 'HDMI without sound, two USB connectors, SPI, J11; table predictor',
+    fpga: { system: true, hdmi: true, usb: true, spi: true, jumpers: true },
     mhz: 25.2, serial: 126,
     ready: true,
   },

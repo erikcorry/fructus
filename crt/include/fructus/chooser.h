@@ -13,6 +13,7 @@
    touching the others: each is two of the flash's 4 KB erase sectors.
 
      0x000000  icemulti's header and up to 4 bitstreams, 128 KB aligned
+     0x080000  the updater's memory image, for bitstream 3: CHOOSER_UPDATER
      0x100000  the chooser's memory image, spiboot's OFFSET
      0x110000  CHOOSER_ENTRIES entries of 8 KB, to 0x150000
      0x200000  their memory images, 64 KB each, to the end of the 4 MB flash
@@ -46,6 +47,17 @@ extern "C" {
 /* The same as fructus_spi_boot's page: the flash's address >> 16.  */
 #define CHOOSER_HOME         0x10       /* the chooser's own image, 0x100000 */
 #define CHOOSER_PAGE(k)      (0x20 + (k))
+
+/* THE UPDATER is bitstream 3 and the 64 KB at 0x080000, by convention and
+   with no entry: Model B's J11 pins 3-4 start it at power-on, so it runs
+   with the chooser's program broken.  icemulti's header at the flash's
+   start has five 32-byte records, the power-on image's and then warm boot
+   images 0 - 3's, each with the image's address in bytes 9 - 11, high
+   first.  A slot with no bitstream of its own points at bitstream 0's, as
+   tools/flash-image.mjs writes it, and then there is no updater.  */
+#define CHOOSER_UPDATER      3
+#define CHOOSER_UPDATER_PAGE 0x08
+#define CHOOSER_WARM_RECORD(b) (0x20ul + 0x20ul * (b))
 
 #define CHOOSER_MAGIC        "FRCH"     /* 4 bytes, no terminator */
 #define CHOOSER_VERSION      1

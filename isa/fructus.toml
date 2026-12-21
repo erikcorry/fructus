@@ -605,6 +605,9 @@ uart_divisor = 0x0428  # the UART's, above
 usb_data    = 0x0430   # the USB port's, below
 usb_status  = 0x0432
 usb_ctrl    = 0x0434
+jumpers     = 0x0436   # read-only, with FRUCTUS_JUMPERS: Model B's J11, bit 0
+                       # pins 1-2 fitted (the updater may write slot 0), bit 1
+                       # pins 3-4 (the chooser starts the updater); 0 without
 spi_data    = 0x0438   # the SPI port's, above
 spi_ctrl    = 0x043a
 spi_boot    = 0x043e   # write-only; 0x043c is the sound's, tools/fpga-system.sv

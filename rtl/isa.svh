@@ -56,6 +56,9 @@
 `define FRUCTUS_IO_SPI_CTRL    16'h043a
 `define FRUCTUS_IO_SPI_BOOT    16'h043e
 
+// Model B's J11, with FRUCTUS_JUMPERS: read-only, a bit a jumper fitted.
+`define FRUCTUS_IO_JUMPERS     16'h0436
+
 // The registers the exception routines and the block moves name.
 `define FRUCTUS_REG_SP 3'd6
 `define FRUCTUS_REG_LR 3'd7
