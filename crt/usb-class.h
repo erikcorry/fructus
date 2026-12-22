@@ -9,9 +9,14 @@
 /* HID's interface protocols, the boot subclass's.  */
 enum { USB_KEYBOARD = 1, USB_MOUSE = 2, USB_PROTOCOLS };
 
+/* The devices the driver keeps: 0 and 1 the connectors' own, 2 - 5 behind
+   a hub on either.  */
+#define USB_DEVICES 6
+
 /* A CLASS takes the devices whose interface is HID's boot subclass and its
    `protocol'.  Its functions are called from events_run, interrupts on,
-   with the connector, 0 or 1, and the time: milliseconds, 16 bits.  */
+   with the device's number, below USB_DEVICES - its `port', as the events
+   have it - and the time: milliseconds, 16 bits.  */
 struct usb_class
 {
   uint8_t protocol;
@@ -32,7 +37,7 @@ struct usb_class
   void (*tick) (uint8_t port, uint16_t now);
 };
 
-/* The class's devices wanted: a getter's.  It starts both connectors
+/* The class's devices wanted: a getter's.  It starts the connectors
    afresh.  */
 void usb_class_on (const struct usb_class *c);
 

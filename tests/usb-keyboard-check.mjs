@@ -33,6 +33,7 @@ import { existsSync, writeFileSync, rmSync } from 'node:fs';
 import { UsbKeyboard, PID, crc5, DESCRIPTORS } from '../tools/usb-keyboard.js';
 import { crc16 } from '../tools/usb.js';
 import { X11Keys } from '../tools/x11-keys.js';
+import { UsbHub } from '../tools/usb-hub.js';
 
 let bad = 0;
 const check = (what, ok, why = '') => {
@@ -100,6 +101,65 @@ const show = (r) => (r ? r.map((b) => b.toString(16)).join(' ') : 'null');
         repeat !== null && repeat[0] !== PID.NAK && k.next === 2, show(repeat));
 }
 
+// --- tools/usb-hub.js alone ------------------------------------------------------------
+{
+  const fast = new UsbKeyboard({ text: 'a', fullSpeed: true }), slow = new UsbKeyboard({ text: 'b' });
+  const hub = new UsbHub({ devices: [fast, slow], ports: 3 });
+  const setup = (bytes, addr, t) => hub.transaction([token(PID.SETUP, addr, 0), data(PID.DATA0, bytes)], t);
+  const inp = (addr, ep, t) => hub.transaction([token(PID.IN, addr, ep)], t);
+  // A control transfer, its data in if any, which it returns.
+  const control = (bytes, addr, t = 0) => {
+    if (show(setup(bytes, addr, t)) !== 'd2') return null;
+    const got = [];
+    if (bytes[0] & 0x80) {
+      for (;;) {
+        const r = inp(addr, 0, t);
+        if (!r || (r[0] !== PID.DATA0 && r[0] !== PID.DATA1)) return r && show(r);
+        hub.endIn(true);
+        got.push(...r.slice(1, -2));
+        if (r.length - 3 < 64) break;
+      }
+      hub.transaction([token(PID.OUT, addr, 0), data(PID.DATA1, [])], t);
+    } else {
+      inp(addr, 0, t);
+      hub.endIn(true);
+    }
+    return got;
+  };
+  const status = (port, addr = 5) => control([0xa3, 0, 0, 0, port, 0, 4, 0], addr);
+  check('hub: a hub\'s device descriptor, class 9, 64-byte packets',
+        control([0x80, 6, 0, 1, 0, 0, 18, 0], 0)?.slice(4, 8).join() === '9,0,0,64');
+  control([0x00, 5, 5, 0, 0, 0, 0, 0], 0);
+  control([0x00, 9, 1, 0, 0, 0, 0, 0], 5);
+  check('hub: addressed and configured', hub.address === 5 && hub.configuration === 1);
+  check('hub: its descriptor, 3 ports', control([0xa0, 6, 0, 0x29, 0, 0, 8, 0], 5)?.[2] === 3);
+  check('hub: unpowered, nothing on a port', status(1)?.join() === '0,0,0,0');
+  check('hub: no news, NAK', show(inp(5, 1, 0)) === '5a');
+  for (const port of [1, 2, 3]) control([0x23, 3, 8, 0, port, 0, 0, 0], 5);
+  const news = inp(5, 1, 0);
+  check('hub: powered, news of ports 1 and 2', news?.[0] === PID.DATA0 && news[1] === 0x06, show(news));
+  hub.endIn(true);
+  check('hub: port 1 connected, its change bit set', status(1)?.join() === '1,1,1,0', String(status(1)));
+  check('hub: port 2 low speed', status(2)?.join() === '1,3,1,0', String(status(2)));
+  check('hub: port 3 empty', status(3)?.join() === '0,1,0,0', String(status(3)));
+  check('hub: a port not enabled passes nothing on', inp(0, 0, 0) === null);
+  control([0x23, 1, 16, 0, 1, 0, 0, 0], 5);
+  check('hub: C_PORT_CONNECTION cleared', status(1)?.join() === '1,1,0,0', String(status(1)));
+  control([0x23, 3, 4, 0, 1, 0, 0, 0], 5, 100);
+  check('hub: port 1 in reset', status(1)?.join() === '17,1,0,0', String(status(1)));
+  hub.transaction([token(PID.IN, 5, 1)], 100 + 11 * MS);
+  check('hub: then enabled, C_PORT_RESET set', status(1)?.join() === '3,1,16,0', String(status(1)));
+  check('hub: what it passes on, to the full-speed one',
+        control([0x80, 6, 0, 1, 0, 0, 18, 0], 0)?.[7] === 64);
+  control([0x00, 5, 3, 0, 0, 0, 0, 0], 0);
+  check('hub: which takes its address', fast.address === 3);
+  control([0x23, 3, 4, 0, 2, 0, 0, 0], 5, 200);
+  hub.transaction([token(PID.IN, 5, 1)], 200 + 11 * MS);
+  check('hub: port 2 enabled, but a low-speed device hears nothing', status(2)?.[0] === 3 && inp(0, 0, 0) === null);
+  hub.busReset();
+  check('hub: a bus reset unpowers its ports', status(1, 0)?.join() === '0,0,0,0');
+}
+
 // --- tools/x11-keys.js: an X window's keys as reports --------------------------------
 {
   const got = [];
@@ -144,11 +204,12 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
     // fcc-run writes a byte as the character of that number, so the UTF-8
     // tests/usb-keys.c prints is read back to bytes and decoded.
     const out = Buffer.from(r.stdout, 'latin1').toString('utf8');
-    const got = [0, 1].map((k) => [...out.matchAll(/(\d)([\s\S])/gu)]
+    const got = [0, 1, 2, 3, 4, 5].map((k) => [...out.matchAll(/(\d)([\s\S])/gu)]
       .filter((m) => Number(m[1]) === k).map((m) => m[2]).join(''));
+    const want = [0, 1, 2, 3, 4, 5].map((k) => lines[k] ?? '');
     const times = [...r.stderr.matchAll(/configured (\d+) times/g)].map((m) => Number(m[1]));
     check(`the driver, ${what}: exits 0`, r.status === 0, `exit ${r.status} ${r.stderr.trim()}`);
-    check(`the driver, ${what}: the lines typed`, got[0] === lines[0] && got[1] === lines[1], JSON.stringify(got));
+    check(`the driver, ${what}: the lines typed`, got.join('\0') === want.join('\0'), JSON.stringify(got));
     check(`the driver, ${what}: configured ${configured}`, times.join() === configured.join(), r.stderr.trim());
     if (leds) {
       const lit = [...r.stderr.matchAll(/LEDs 0x(\w+)/g)].map((m) => Number.parseInt(m[1], 16));
@@ -175,6 +236,21 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
                                            '--usb-keyboard1', 'build/_kin1.txt', '--usb-noise', '3'], [TEXT, TEXT1], [1, 1]);
   drive('full speed, unplugged 100 ms', ['--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt',
                                           '--usb-unplug', '405,505'], [TEXT, ''], [2]);
+  // Behind a full-speed hub, tools/usb-hub.js, on connector 0: devices 2
+  // and 3, its ports 1 and 2 in the order they were found; a low-speed one
+  // there left alone, as it needs a PRE; with noise; the keyboard unplugged
+  // from the hub, and the hub from the connector, which takes its keyboard
+  // with it.
+  drive('behind a hub', ['--usb-hub', '--usb-full-speed', '01', '--usb-keyboard', 'build/_kin.txt',
+                         '--usb-keyboard1', 'build/_kin1.txt'], ['', '', TEXT, TEXT1], [1, 1]);
+  drive('behind a hub, beside a low-speed one', ['--usb-hub', '--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt',
+                                                 '--usb-keyboard1', 'build/_kin1.txt'], ['', '', TEXT], [1, 0]);
+  drive('behind a hub, noise 1 in 3', ['--usb-hub', '--usb-full-speed', '01', '--usb-keyboard', 'build/_kin.txt',
+                                       '--usb-keyboard1', 'build/_kin1.txt', '--usb-noise', '3'], ['', '', TEXT, TEXT1], [1, 1]);
+  drive('behind a hub, unplugged 100 ms', ['--usb-hub', '--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt',
+                                           '--usb-unplug', '405,505'], ['', '', TEXT], [2]);
+  drive('behind a hub, the hub unplugged 100 ms', ['--usb-hub', '--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt',
+                                                   '--usb-hub-unplug', '405,505'], ['', '', TEXT], [2]);
   drive('unplugged 100 ms', ['--usb-keyboard', 'build/_kin.txt', '--usb-unplug', '405,505'], [TEXT, ''], [2]);
   drive('unplugged 1 ms', ['--usb-keyboard', 'build/_kin.txt', '--usb-unplug', '300,301'], [TEXT, ''], [2]);
 
@@ -208,9 +284,9 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
 }
 
 if (bad === 0)
-  console.log(`ok    tools/usb-keyboard.js and x11-keys.js: what it ignores, STALL, NAK, toggles and retries; `
+  console.log(`ok    tools/usb-keyboard.js, usb-hub.js and x11-keys.js: what it ignores, STALL, NAK, toggles and retries; `
             + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles; `
-                   + `crt/events-usb.c on either connector, both with noise, unplugged, at full speed too, UK, DK, repeat, Caps Lock and Num Lock: the line in ${driverCycles}`
+                   + `crt/events-usb.c on either connector, both with noise, unplugged, at full speed too, behind a hub, UK, DK, repeat, Caps Lock and Num Lock: the line in ${driverCycles}`
                    : 'tests/usb-keyboard.c and crt/events-usb.c skipped, no compiler'));
 else {
   console.log(`FAIL  tools/usb-keyboard.js: ${bad} checks failed`);

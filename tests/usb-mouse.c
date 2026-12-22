@@ -56,8 +56,8 @@ mouse (struct event *e, void *context)
 {
   (void) context;
   const struct event_mouse *m = (const struct event_mouse *) e->data;
-  static uint8_t buttons[2];
-  if (e->length != sizeof *m || m->port > 1)
+  static uint8_t buttons[6];
+  if (e->length != sizeof *m || m->port > 5)
     exit (1);
   /* Every event says something.  */
   if (!m->dx && !m->dy && !m->wheel && m->buttons == buttons[m->port])

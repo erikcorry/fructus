@@ -101,7 +101,8 @@ struct event_layout {
 struct event_mouse {
   uint8_t buttons;             /* down now: 1 left, 2 right, 4 middle, and
                                   8 and 16 the side ones, if it has them */
-  uint8_t port;                /* the USB connector, 0 or 1 */
+  uint8_t port;                /* the USB device: 0 or 1 the one in that
+                                  connector, 2 - 5 one behind a hub */
   int16_t dx, dy;              /* to the right and down */
   int16_t wheel;               /* notches away from the user */
 };
@@ -110,7 +111,7 @@ struct event_key {
   uint8_t usage;
   uint8_t modifiers;
   uint8_t down;                /* 1 pressed, 0 released, 2 repeated */
-  uint8_t port;                /* the USB connector, 0 or 1 */
+  uint8_t port;                /* the USB device, as event_mouse's */
   uint16_t ch;                 /* Unicode */
 };
 
@@ -231,8 +232,9 @@ void events_run (void) __attribute__ ((noreturn));
 
    events_usb_mouse: EVENT_MOUSE, a mouse moved, its wheel turned or a button
    pressed or released, the same way, crt/events-usb-mouse.c.  A program may
-   have both, and either kind of device on either connector; one it has not
-   asked for is left alone.  */
+   have both, and either kind of device on either connector, or behind a
+   full-speed hub there - four of them at most behind hubs, full-speed
+   ones only; one it has not asked for is left alone.  */
 uint8_t events_uart_rx (void);
 uint8_t events_display_line (void);
 uint8_t events_usb_keyboard (void);

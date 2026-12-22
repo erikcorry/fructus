@@ -7,13 +7,14 @@
    so that what the port's interrupt puts meanwhile is lost - with two
    keyboards, sometimes the end of a transaction the driver has just
    started, which its watchdog must then end.  Each key pressed that
-   has a character is printed after its connector's number, "0H0i1x...", so
+   has a character is printed after its device's number - its
+   connector's, or 2 - 5 behind a hub - "0H0i1x...", so
    that two keyboards typing at once can be told apart.  Each event is
    checked against the keys down: a key pressed while down, or released
    while up, or repeated while up, or with `modifiers' disagreeing with the
    modifier keys' own events - but for the right alt's bit, which AltGr
    takes when it types a character or is a dead key's - fails.  Characters are printed in
-   UTF-8, and repeats too.  The run ends when every connector that has typed has
+   UTF-8, and repeats too.  The run ends when every device that has typed has
    typed a newline, and a newline must come with no key but itself down.
 
    Exits 0, or the number of the check that failed.  */
@@ -23,9 +24,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static uint8_t down[2][32];             /* a bit a usage */
-static uint8_t modifiers[2];
-static uint8_t typing, ended;           /* a bit a connector */
+static uint8_t down[6][32];             /* a bit a usage */
+static uint8_t modifiers[6];
+static uint8_t typing, ended;           /* a bit a device */
 
 static int
 is_down (int k, uint8_t u)
@@ -40,7 +41,7 @@ keys (struct event *e, void *context)
   struct event_key *key = (struct event_key *) e->data;
   int k = key->port;
   uint8_t u = key->usage;
-  if (e->length != sizeof *key || k > 1)
+  if (e->length != sizeof *key || k > 5)
     exit (1);
   if (key->down == 2)
     {

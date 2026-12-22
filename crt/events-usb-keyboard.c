@@ -13,7 +13,7 @@
 
 struct keyboard
 {
-  uint8_t port;                 /* its connector, 0 or 1 */
+  uint8_t port;                 /* its number, usb-class.h's */
   uint8_t report[8];            /* the last report, for what changed */
   uint8_t dead;                 /* a dead key's accent, 1 + its index, or 0 */
   uint16_t nav;                 /* keypad keys pressed as navigation keys */
@@ -21,7 +21,8 @@ struct keyboard
   uint16_t repeat_ch, repeat_at;  /* its character, and when next */
 };
 
-static struct keyboard keyboards[2] = { [1].port = 1 };
+static struct keyboard keyboards[USB_DEVICES] =
+  { [1].port = 1, [2].port = 2, [3].port = 3, [4].port = 4, [5].port = 5 };
 
 /* THE LAYOUTS.  US is the two strings, for usages 0x04 - 0x38, and UK and
    DK are what they change: a key's character plain, shifted, or with AltGr,

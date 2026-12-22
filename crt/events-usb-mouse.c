@@ -54,7 +54,7 @@ struct mouse
   uint8_t usages[4], usage_count;
 };
 
-static struct mouse mice[2];
+static struct mouse mice[USB_DEVICES];
 
 /* ---- the report descriptor ------------------------------------------------------ */
 

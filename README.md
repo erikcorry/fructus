@@ -266,6 +266,15 @@ the case against.
 - r6: sp, stack pointer
 - r7: lr, return address
 
+Atomic operations - `__atomic_*`, C's `_Atomic`, C++'s `std::atomic` - are
+`cli`, the operation, `sei`: inline for a byte or a word, and in
+`libgcc/config/fructus/atomic.c` for anything wider. A byte's or word's load
+or store needs neither, being one access. Nothing can read the interrupt
+flag, so the `sei` is unconditional: an atomic between a program's own `cli`
+and `sei` ends that section early, and **one in an interrupt handler is not
+safe yet**, since it lets another interrupt in on top of the first.
+`tests/atomic-check.mjs` interrupts each operation at every instruction.
+
 ### The C library and the drivers in it
 
 There is one library, `libc.a`, and it holds the hardware drivers as well as
@@ -977,7 +986,10 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
     Model B has no DACs or FT2232H, so there is no VGA and no UART, and the
     chooser has no use for sound. The USB host is `rtl/usbfs.sv`, which
     talks to full-speed devices as well as low-speed ones, and
-    `crt/events-usb.c` drives both, with no hub between.
+    `crt/events-usb.c` drives both. It also drives a full-speed hub on
+    either connector, with up to four full-speed devices behind it; a
+    low-speed device behind a hub would need PRE packets, which the port
+    does not send yet.
   - **The same program:** without a UART its registers are plain memory, so
     the chooser's UART lines go nowhere and nothing arrives.
   - **Room:** 204 cells and 10 block RAMs spare.

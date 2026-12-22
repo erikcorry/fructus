@@ -107,6 +107,15 @@ jobs.push(async () => {
   check('beside a keyboard: the keys', lines('k').startsWith('k 0 k\nk 0 e\nk 0 y\nk 0 s'), r.out);
 });
 jobs.push(async () => {
+  // A keyboard and a mouse on one hub, devices 2 and 3.
+  const r = await run('_mouse', '--usb-hub', '--usb-full-speed', '01', '--usb-keyboard', 'build/_mtext',
+                      '--usb-mouse1', 'build/_moves');
+  const lines = (c) => r.out.split('\n').filter((l) => l[0] === c).join('\n');
+  check('behind a hub: exits 0', r.status === 0, `exit ${r.status} ${r.err}`);
+  check('behind a hub, beside a keyboard: the movements', lines('m') === events('wheel', 3), r.out);
+  check('behind a hub, beside a keyboard: the keys', lines('k').startsWith('k 2 k\nk 2 e\nk 2 y\nk 2 s'), r.out);
+});
+jobs.push(async () => {
   // Configured at about 150 ms, and held from 170 on.
   const r = await run('_mouse', '--usb-mouse', 'build/_held', '--usb-unplug', '260,360');
   check('unplugged: configured twice', /configured 2 times/.test(r.err), r.err);
@@ -124,12 +133,12 @@ jobs.push(async () => {
 jobs.push(async () => {
   const r = await run('_mkeys', '--usb-keyboard', 'build/_mtext', '--usb-mouse1', 'build/_moves');
   check('keyboards alone asked for: the keys', r.status === 0 && r.out === '0k0e0y0s0', `exit ${r.status} ${JSON.stringify(r.out)}`);
-  check('keyboards alone asked for: the mouse left alone', /mouse on connector 1: its reports, 0 of \d+ taken; address 1, .*configured 0 times/.test(r.err), r.err);
+  check('keyboards alone asked for: the mouse left alone', /mouse on connector 1: its reports, 0 of \d+ taken; address 2, .*configured 0 times/.test(r.err), r.err);
 });
 // A few at a time: each is a node of its own.
 await Promise.all([...Array(4)].map(async () => { while (jobs.length) await jobs.shift()(); }));
 for (const f of FILES) rmSync(`build/${f}`, { force: true });
 
 if (bad) { console.log(`FAIL  the mouse driver: ${bad} checks failed`); process.exit(1); }
-console.log(`ok    crt/events-usb-mouse.c: ${MOUSE_KINDS.join(', ')} mice, at both speeds, with noise, beside a keyboard, unplugged, `
+console.log(`ok    crt/events-usb-mouse.c: ${MOUSE_KINDS.join(', ')} mice, at both speeds, with noise, beside a keyboard, behind a hub, unplugged, `
           + 'with the ring full, and left alone; tools/x11-mouse.js');

@@ -21,11 +21,12 @@
    handler for EVENT_USB: it is called for every such event, with
    interrupts on, and works out from the time and the port what to do next.
 
-   EACH CONNECTOR'S DEVICE GOES THROUGH
-       EMPTY      nothing on the wire
+   A DEVICE GOES THROUGH
+       EMPTY      nothing there
        DEBOUNCE   a device seen: 100 ms of it, at the one speed, before
                   touching it
-       RESET      the wire held at SE0, 15 ms: a bus reset
+       RESET      held in reset: its wire at SE0 15 ms, or its hub port's
+                  reset until the hub says it is over
        RECOVER    10 ms for the device to come to
        ENUMERATE  the control transfers, `steps' below, one at a time
        RUN        endpoint 1 polled every bInterval ms, reports into keys
@@ -37,10 +38,28 @@
    has STALLed, which a device that missed its configuration does.  Its
    class is told when it goes.
 
-   ONE ENGINE, TWO WIRES: a transaction at a time, `busy' the connector
-   it is for.  When it ends - its EVENT_USB, or the watchdog below - the
-   other connector is offered the engine first, so neither starves the
-   other.  Each wire is its own bus, so both devices are address 1.
+   SIX OF THEM, `devices': 0 and 1 are what is plugged into connector 0
+   and 1, and 2 - 5 are behind a hub on either.  The number is the one the
+   classes and the events have, and a device's address is it plus one.
+
+   ONE ENGINE, TWO WIRES: a transaction at a time, `busy' the device it is
+   for.  When it ends - its EVENT_USB, or the watchdog below - the devices
+   after it are offered the engine first, in turn, so none starves another.
+
+   HUBS, FULL-SPEED DEVICES BEHIND THEM, ONE TIER.  A hub plugged into a
+   connector is enumerated as any device is, then its descriptor read for
+   its ports, 7 at most, and each port powered; in RUN its endpoint 1
+   says which ports have news, and each is asked its status and has its
+   change bits cleared - steps from RUN and back, as SET_OUTPUT is.  A port
+   with something on it takes a free device of 2 - 5, which its status
+   then moves through EMPTY, DEBOUNCE and RESET in place of a wire, the
+   reset being the hub's PORT_RESET.  One device on a connector at a time
+   is at address 0, from its reset to its SET_ADDRESS.  A low-speed device
+   behind a hub is DEAD: it would need a PRE before each of its packets,
+   which rtl/usbfs.sv has not.  Nor is a hub behind a hub taken, and a port
+   whose news came while 2 - 5 were all taken is found again only when it
+   has more.  A device behind a hub that goes quiet is EMPTY, and its port
+   asked again whether it is there.  The hub's going takes its devices.
 
    THE WATCHDOG.  A full ring loses the event that ends a transaction, and
    the driver would wait for it for ever.  So a transaction whose event has
@@ -56,20 +75,20 @@
    took a register pair everywhere, a multiply for bInterval, and spills
    besides: 16 bits made the driver 9% smaller.
 
-   A FUNCTION OF A DEVICE TAKES ITS STRUCT, which knows its port, and
-   not the port's number: &devices[k] was computed afresh at every use,
-   13 times in answer alone.  And parse stays out of answer, whose
-   registers it would otherwise take.  With the clock, these took the
-   code from 2,601 bytes to 2,076.
+   A FUNCTION OF A DEVICE TAKES ITS STRUCT, which knows its connector and
+   number, and not the number: &devices[k] was computed afresh at every
+   use, 13 times in answer alone.  And parse stays out of answer, whose
+   registers it would otherwise take.  With the clock, these took the code
+   from 2,601 bytes to 2,076.
 
    FULL SPEED, with rtl/usbfs.sv: a device whose idle line has D+ high has
    its connector's FRUCTUS_USB_FULL bit set from its reset until it goes,
    and the port does the rest - the bit rate, the SOF in place of the bare
    keep-alive.  What is the driver's is the size of a packet: endpoint 0's
    is the device descriptor's bMaxPacketSize0, 8 to 64, and an answer may
-   be 67 bytes, the count of which is in the first byte's load.  No hubs,
-   so a device is on its connector's wire alone.  On rtl/usb.sv a
-   full-speed device never answers, and is DEAD after its three tries.  */
+   be 67 bytes, the count of which is in the first byte's load.  On
+   rtl/usb.sv a full-speed device, a hub with it, never answers, and is
+   DEAD after its three tries.  */
 #include <fructus/events.h>
 #include <fructus/usb.h>
 #include "usb-class.h"
@@ -114,16 +133,29 @@ enum { EMPTY, DEBOUNCE, RESET, RECOVER, ENUMERATE, RUN, DEAD };
    keyboards send no reports until it has been asked for.  SET_OUTPUT, SET_REPORT of the
    class's output report, a keyboard's lights, is the last, for a class that
    has one, and is also sent alone, from RUN and back to it, when the report
-   changes; it may be STALLed too.  */
+   changes; it may be STALLed too.
+
+   A hub's, after SET_CONFIG: its descriptor, and PORT_POWER for each port.
+   Then, from RUN and back, for the port in hand: its status, the clearing
+   of its change bits one at a time, and its reset.  */
 enum { GET_DEVICE, SET_ADDRESS, GET_CONFIG, SET_CONFIG, SET_IDLE, GET_REPORT,
-       SET_PROTOCOL, SET_OUTPUT, STEPS };
+       SET_PROTOCOL, SET_OUTPUT, GET_HUB, POWER, PORT_STATUS, PORT_CLEAR,
+       PORT_RESET, STEPS };
 
 /* A control transfer's stages.  */
 enum { SETUP, DATA, STATUS };
 
+/* A hub port's status, wPortStatus's low and high bytes.  */
+#define PORT_CONNECTED 0x01
+#define PORT_ENABLED   0x02
+#define PORT_RESETTING 0x10
+#define PORT_LOW_SPEED 0x02             /* of the high byte */
+
 struct device
 {
   uint8_t port;                 /* its connector, 0 or 1 */
+  uint8_t slot;                 /* its number, `devices' index */
+  uint8_t hport;                /* its port on its connector's hub, or 0 */
   uint8_t state, step, stage;
   uint8_t toggle;               /* DATA1 next: the control pipe's, or endpoint's */
   uint8_t address;
@@ -138,27 +170,35 @@ struct device
   /* From the configuration descriptor, as it streams past.  */
   uint8_t config, iface, ep, interval;
   uint8_t pos, len, type;       /* where in which descriptor */
-  uint8_t field[3];             /* bytes of it kept until it can be judged */
+  uint8_t field[3];             /* bytes of it kept until it can be judged;
+                                   a hub's, its power-on wait, then a port's
+                                   status and change bits */
   const struct usb_class *class;  /* the interface's, or 0 for none we have */
 
   uint8_t protocol;             /* 1 for its own reports, 0 for the boot ones */
   uint8_t output;               /* the output report last sent */
-  uint8_t run_toggle;           /* endpoint 1's, while SET_OUTPUT is out */
+  uint8_t run_toggle;           /* endpoint 1's, while a step from RUN is out */
+
+  uint8_t hub;                  /* a hub's ports, or 0 for no hub */
+  uint8_t at;                   /* a hub's port in hand */
+  uint8_t news;                 /* a hub's ports to ask, a bit each */
 };
 
-static struct device devices[2] = { [1].port = 1 };
+#define DEVICES USB_DEVICES
+static struct device devices[DEVICES];
 static const struct usb_class *classes[USB_PROTOCOLS];  /* by protocol */
-static int8_t busy = -1;        /* the connector a transaction is out for */
+static int8_t busy = -1;        /* the device a transaction is out for */
 static uint16_t went;           /* and when */
-static uint8_t last;            /* the connector served last */
-static uint8_t tries[2];        /* enumerations begun since one ran or a wire was empty */
+static uint8_t last;            /* the device served last */
+static uint8_t tries[DEVICES];  /* enumerations begun since one ran or it was found */
 static uint16_t controls;       /* the control word, commands and port aside */
 
 /* ---- the configuration descriptor, a byte at a time ------------------------- */
 
 /* The first interface that is one of our classes' - class 3, subclass 1,
-   the class's protocol - and its first interrupt IN endpoint.  Not inlined: in
-   answer's loop its state was spilled and reloaded a byte at a time.  */
+   the class's protocol - or a hub's, class 9, and its first interrupt IN
+   endpoint.  Not inlined: in answer's loop its state was spilled and
+   reloaded a byte at a time.  */
 static void __attribute__ ((noinline))
 parse (struct device *d, uint8_t b)
 {
@@ -180,11 +220,12 @@ parse (struct device *d, uint8_t b)
             {
               d->class = d->field[1] == 3 && d->field[2] == 1 && b < USB_PROTOCOLS
                          ? classes[b] : 0;
+              d->hub = d->field[1] == 9 && !d->hport;
               d->iface = d->field[0];
             }
         }
     }
-  else if (d->type == 5 && d->class && !d->ep)
+  else if (d->type == 5 && (d->class || d->hub) && !d->ep)
     {
       if (p == 2 || p == 3)
         d->field[p - 2] = b;
@@ -210,13 +251,24 @@ begin (int k)
 }
 
 static void
-go (int k, int ack, uint16_t now)
+go (struct device *d, int ack, uint16_t now)
 {
   generation = generation + 1;
-  busy = k;
+  busy = d->slot;
   went = now;
-  __usb_ctrl = controls | (k ? FRUCTUS_USB_PORT1 : 0) | FRUCTUS_USB_GO
+  __usb_ctrl = controls | (d->port ? FRUCTUS_USB_PORT1 : 0) | FRUCTUS_USB_GO
                | (ack ? FRUCTUS_USB_ACK_ANSWER : 0);
+}
+
+/* The lowest of the bits, not all 0: a hub's port with news, or a change
+   bit still to clear.  */
+static uint8_t
+lowest (uint8_t bits)
+{
+  uint8_t i = 0;
+  while (!(bits & 1))
+    bits >>= 1, i++;
+  return i;
 }
 
 static void
@@ -224,34 +276,46 @@ setup_packet (struct device *d, uint8_t s[8])
 {
   static const uint8_t requests[STEPS][8] = {
     [GET_DEVICE] = { 0x80, 6, 0, 1, 0, 0, 8, 0 },
-    [SET_ADDRESS] = { 0x00, 5, 1, 0, 0, 0, 0, 0 },
+    [SET_ADDRESS] = { 0x00, 5, 0, 0, 0, 0, 0, 0 },
     [GET_CONFIG] = { 0x80, 6, 0, 2, 0, 0, 255, 0 },
     [SET_CONFIG] = { 0x00, 9, 0, 0, 0, 0, 0, 0 },
     [SET_IDLE] = { 0x21, 0x0a, 0, 0, 0, 0, 0, 0 },
     [GET_REPORT] = { 0x81, 6, 0, 0x22, 0, 0, 255, 0 },
     [SET_PROTOCOL] = { 0x21, 0x0b, 0, 0, 0, 0, 0, 0 },
     [SET_OUTPUT] = { 0x21, 0x09, 0, 2, 0, 0, 1, 0 },
+    [GET_HUB] = { 0xa0, 6, 0, 0x29, 0, 0, 8, 0 },
+    [POWER] = { 0x23, 3, 8, 0, 0, 0, 0, 0 },
+    [PORT_STATUS] = { 0xa3, 0, 0, 0, 0, 0, 4, 0 },
+    [PORT_CLEAR] = { 0x23, 1, 16, 0, 0, 0, 0, 0 },
+    [PORT_RESET] = { 0x23, 3, 4, 0, 0, 0, 0, 0 },
   };
   for (int i = 0; i < 8; i++)
     s[i] = requests[d->step][i];
-  if (d->step == SET_CONFIG)
+  if (d->step == SET_ADDRESS)
+    s[2] = d->slot + 1;
+  else if (d->step == SET_CONFIG)
     s[2] = d->config;
+  else if (d->step >= POWER)
+    {
+      s[4] = d->at;
+      if (d->step == PORT_CLEAR)
+        s[2] += lowest (d->field[2]);
+    }
   else if (d->step >= SET_IDLE)
     s[4] = d->iface;
   if (d->step == SET_PROTOCOL)
     s[2] = d->protocol;
 }
 
-/* Connector k's next transaction, its state wanting one.  */
+/* The device's next transaction, its state wanting one.  */
 static void
 start (struct device *d, uint16_t now)
 {
-  int k = d->port;
-  begin (k);
+  begin (d->port);
   if (d->state == RUN)
     {
       fructus_usb_put_token (FRUCTUS_USB_IN, d->address, d->ep);
-      go (k, 1, now);
+      go (d, 1, now);
       return;
     }
   if (d->stage == SETUP)
@@ -266,27 +330,27 @@ start (struct device *d, uint16_t now)
       d->pos = 0;
       fructus_usb_put_token (FRUCTUS_USB_SETUP, d->address, 0);
       fructus_usb_put_data (FRUCTUS_USB_DATA0, s, 8);
-      go (k, 0, now);
+      go (d, 0, now);
     }
   else if (d->stage == DATA && !d->in)
     {
       /* SET_OUTPUT's one byte.  */
       fructus_usb_put_token (FRUCTUS_USB_OUT, d->address, 0);
       fructus_usb_put_data (FRUCTUS_USB_DATA1, &d->output, 1);
-      go (k, 0, now);
+      go (d, 0, now);
     }
   else if (d->stage == DATA || !d->in)
     {
       /* A data stage's IN, or the status stage of a transfer without one,
          which is an IN of nothing.  */
       fructus_usb_put_token (FRUCTUS_USB_IN, d->address, 0);
-      go (k, 1, now);
+      go (d, 1, now);
     }
   else
     {
       fructus_usb_put_token (FRUCTUS_USB_OUT, d->address, 0);
       fructus_usb_put_data (FRUCTUS_USB_DATA1, 0, 0);
-      go (k, 0, now);
+      go (d, 0, now);
     }
 }
 
@@ -298,13 +362,25 @@ wants (struct device *d, uint16_t now)
 
 /* ---- the states -------------------------------------------------------------- */
 
+/* Device d is gone, or is to be started again: EMPTY, its class told.  A
+   hub's devices go with it, and their numbers are free.  */
 static void
 forget (struct device *d, uint16_t now)
 {
   if (d->class)
-    d->class->gone (d->port, now);
-  int k = d->port;
-  *d = (struct device) { .port = k, .state = EMPTY, .max0 = 8, .live = now };
+    d->class->gone (d->slot, now);
+  int k = d->port, s = d->slot, h = d->hport;
+  if (d->hub)
+    for (struct device *c = devices + 2; c < devices + DEVICES; c++)
+      if (c->hport && c->port == k)
+        {
+          forget (c, now);
+          c->hport = 0;
+        }
+  *d = (struct device) { .port = k, .slot = s, .hport = h, .state = EMPTY, .max0 = 8,
+                         .live = now, .due = now };
+  if (h)
+    return;
   uint16_t was = controls;
   controls &= ~(k ? FRUCTUS_USB_RESET1 | FRUCTUS_USB_FULL1
                   : FRUCTUS_USB_RESET0 | FRUCTUS_USB_FULL0);
@@ -322,41 +398,189 @@ enumerate (struct device *d, uint8_t step, uint16_t due)
   d->due = due;
 }
 
-/* Enumerated, or SET_OUTPUT sent: endpoint 1 is polled, its toggle as it
-   was - 0 after SET_CONFIG, which the struct starts with.  */
+/* Enumerated, or a step from RUN done: endpoint 1 is polled, its toggle as
+   it was - 0 after SET_CONFIG, which the struct starts with.  */
 static void
 finish (struct device *d)
 {
   d->state = RUN;
   d->toggle = d->run_toggle;
-  tries[d->port] = 0;
+  tries[d->slot] = 0;
+}
+
+/* A step from RUN, which comes back to it.  */
+static void
+aside (struct device *d, uint8_t step, uint16_t now)
+{
+  d->run_toggle = d->toggle;
+  enumerate (d, step, now);
+}
+
+/* Reset over, and 10 ms after: enumerated, unless it has been tried three
+   times already.  */
+static void
+recover (struct device *d, uint16_t now)
+{
+  if (d->state != RECOVER || !reached (now, d->due))
+    return;
+  if (++tries[d->slot] > 3)
+    d->state = DEAD;
+  else
+    enumerate (d, GET_DEVICE, now);
+}
+
+/* Whether a device behind connector k's hub is at address 0, or is about
+   to be.  */
+static int
+zero (int k)
+{
+  for (struct device *c = devices + 2; c < devices + DEVICES; c++)
+    if (c->hport && c->port == k
+        && (c->state == RESET || c->state == RECOVER || (c->state == ENUMERATE && !c->address)))
+      return 1;
+  return 0;
+}
+
+/* A hub's share of every tick, in RUN: the next port to ask about, or to
+   reset - one with news, or with a device behind it that waits.  A port
+   with a device EMPTY or in its reset is asked every 10 ms.  */
+static void
+hub_tick (struct device *h, uint16_t now)
+{
+  if (h->state != RUN || busy == h->slot)
+    return;
+  if (h->news)
+    {
+      h->at = lowest (h->news);
+      h->news &= h->news - 1;
+      aside (h, PORT_STATUS, now);
+      return;
+    }
+  for (struct device *c = devices + 2; c < devices + DEVICES; c++)
+    if (c->hport && c->port == h->port && reached (now, c->due))
+      {
+        uint8_t step = PORT_STATUS;
+        if (c->state == DEBOUNCE)
+          {
+            if (zero (h->port))
+              continue;
+            c->state = RESET;
+            c->due = now + 20;
+            step = PORT_RESET;
+          }
+        else if (c->state != EMPTY && c->state != RESET)
+          continue;
+        else
+          c->due = now + 10;
+        h->at = c->hport;
+        aside (h, step, now);
+        return;
+      }
+}
+
+/* A hub port's status has come, in field: what it says of the device
+   behind it.  Then its change bits are cleared, if it has any.  */
+static void
+port_status (struct device *h, uint16_t now)
+{
+  uint8_t s = h->field[0];
+  struct device *c = 0, *free = 0;
+  for (struct device *e = devices + 2; e < devices + DEVICES; e++)
+    if (!e->hport)
+      free = free ? free : e;
+    else if (e->port == h->port && e->hport == h->at)
+      c = e;
+  if (!c && (s & PORT_CONNECTED) && free)
+    {
+      c = free;
+      c->port = h->port;
+      c->hport = h->at;
+      tries[c->slot] = 0;
+      forget (c, now);
+    }
+  if (c)
+    {
+      if (!(s & PORT_CONNECTED))
+        {
+          forget (c, now);
+          c->hport = 0;
+        }
+      else
+        {
+          /* Gone and back since it was last asked: started again.  */
+          if ((h->field[2] & PORT_CONNECTED) && c->state > DEBOUNCE)
+            forget (c, now);
+          if (c->state == EMPTY)
+            {
+              c->state = DEBOUNCE;
+              c->due = now + 100;
+            }
+          else if (c->state == RESET && !(s & PORT_RESETTING) && (s & PORT_ENABLED))
+            {
+              c->state = h->field[1] & PORT_LOW_SPEED ? DEAD : RECOVER;
+              c->due = now + 10;
+            }
+        }
+    }
+  h->field[2] &= 0x1f;
+  if (h->field[2])
+    enumerate (h, PORT_CLEAR, now);
+  else
+    finish (h);
 }
 
 /* The class's share of every tick, and its output report, if that has
-   changed: SET_OUTPUT, from RUN and back.  */
+   changed: SET_OUTPUT, from RUN and back.  A hub's, its ports.  */
 static void
 tick (struct device *d, uint16_t now)
 {
+  if (d->hub)
+    {
+      hub_tick (d, now);
+      return;
+    }
   const struct usb_class *c = d->class;
   if (!c)
     return;
   if (c->tick)
-    c->tick (d->port, now);
-  if (!c->output || d->state != RUN || d->output == *c->output || busy == d->port)
+    c->tick (d->slot, now);
+  if (!c->output || d->state != RUN || d->output == *c->output || busy == d->slot)
     return;
-  d->run_toggle = d->toggle;
-  enumerate (d, SET_OUTPUT, now);
+  aside (d, SET_OUTPUT, now);
 }
 
 /* The step is done with: the next, or RUN.  A class without an output
-   report has no SET_OUTPUT.  */
+   report has no SET_OUTPUT.  A hub has its own steps after SET_CONFIG, and
+   with its ports powered waits its descriptor's bPwrOn2PwrGood, in 2 ms.  */
 static void
 next_step (struct device *d, uint16_t due)
 {
-  if (d->step == SET_OUTPUT || (d->step == SET_PROTOCOL && !d->class->output))
+  uint8_t s = d->step;
+  if (d->hub && s >= SET_CONFIG)
+    {
+      if (s == SET_CONFIG)
+        enumerate (d, GET_HUB, due);
+      else if (s == GET_HUB || (s == POWER && d->at < d->hub))
+        {
+          d->at = s == GET_HUB ? 1 : d->at + 1;
+          enumerate (d, POWER, due);
+        }
+      else if (s == PORT_STATUS)
+        port_status (d, due);
+      else if (s == PORT_CLEAR && (d->field[2] &= d->field[2] - 1))
+        enumerate (d, PORT_CLEAR, due);
+      else
+        {
+          finish (d);
+          if (s == POWER)
+            d->due = due + 2 * d->field[0];
+        }
+      return;
+    }
+  if (s == SET_OUTPUT || (s == SET_PROTOCOL && !d->class->output))
     finish (d);
   else
-    enumerate (d, d->step + 1, due);
+    enumerate (d, s + 1, due);
 }
 
 /* A stage of a control transfer is over, well: the next, or the next
@@ -379,7 +603,7 @@ advance (struct device *d, uint16_t now)
   /* The status stage: the request has taken effect.  */
   if (d->step == SET_ADDRESS)
     {
-      d->address = 1;
+      d->address = d->slot + 1;
       d->due = now + 2;
     }
   if (d->step == GET_CONFIG && !d->ep)
@@ -390,7 +614,38 @@ advance (struct device *d, uint16_t now)
   next_step (d, d->due);
 }
 
-/* Connector k's transaction has ended, with status s: an answer, from its
+/* A byte of a data stage in, the got-th.  */
+static void
+take (struct device *d, uint8_t b)
+{
+  uint16_t i = d->got;
+  switch (d->step)
+    {
+    case GET_DEVICE:
+      if (i == 7 && b >= 8)
+        d->max0 = b;
+      break;
+    case GET_CONFIG:
+      parse (d, b);
+      break;
+    case GET_REPORT:
+      if (d->class->describe)
+        d->protocol = d->class->describe (d->slot, b);
+      break;
+    case GET_HUB:
+      if (i == 2)
+        d->hub = b > 7 ? 7 : b ? b : 1;
+      else if (i == 5)
+        d->field[0] = b;
+      break;
+    case PORT_STATUS:
+      if (i < 3)
+        d->field[i] = b;
+      break;
+    }
+}
+
+/* Device d's transaction has ended, with status s: an answer, from its
    PID on, or none.  */
 static void
 answer (struct device *d, uint16_t s, uint16_t now)
@@ -398,7 +653,7 @@ answer (struct device *d, uint16_t s, uint16_t now)
   uint8_t a[FRUCTUS_USB_PACKET];
   unsigned n = 0;
   busy = -1;
-  last = d->port;
+  last = d->slot;
   while (fructus_usb_busy ())
     ;
   if (s & FRUCTUS_USB_EOP)
@@ -454,7 +709,10 @@ answer (struct device *d, uint16_t s, uint16_t now)
       if (!data)
         return;                         /* NAK: nothing new */
       d->toggle ^= 1;
-      d->class->report (d->port, a + 1, n - 3, now);
+      if (d->hub)
+        d->news |= n > 3 ? a[1] & 0xfe : 0;
+      else
+        d->class->report (d->slot, a + 1, n - 3, now);
       return;
     }
   if (pid == FRUCTUS_USB_NAK)
@@ -465,10 +723,14 @@ answer (struct device *d, uint16_t s, uint16_t now)
   if (pid == FRUCTUS_USB_STALL)
     {
       /* Some devices refuse these, the protocol only when it is the one
-         they are in from a reset.  A STALL of anything else may be the
-         device out of step with us - an ACK lost - so start again.  */
-      if (d->step == SET_IDLE || d->step == GET_REPORT || d->step == SET_OUTPUT
-          || (d->step == SET_PROTOCOL && d->protocol))
+         they are in from a reset; and a hub's port that is refused is
+         asked again when there is news of it.  A STALL of anything else
+         may be the device out of step with us - an ACK lost - so start
+         again.  */
+      if (d->step >= PORT_STATUS)
+        finish (d);
+      else if (d->step == SET_IDLE || d->step == GET_REPORT || d->step == SET_OUTPUT
+               || (d->step == SET_PROTOCOL && d->protocol))
         next_step (d, now);
       else
         forget (d, now);
@@ -486,12 +748,7 @@ answer (struct device *d, uint16_t s, uint16_t now)
         return;
       d->toggle ^= 1;
       for (unsigned i = 1; i + 2 < n && d->got < d->length; i++, d->got++)
-        if (d->step == GET_CONFIG)
-          parse (d, a[i]);
-        else if (d->step == GET_REPORT && d->class->describe)
-          d->protocol = d->class->describe (d->port, a[i]);
-        else if (d->step == GET_DEVICE && d->got == 7 && a[i] >= 8)
-          d->max0 = a[i];
+        take (d, a[i]);
       /* A packet short of endpoint 0's size ends the stage.  */
       if (n - 3 < d->max0 || d->got >= d->length)
         advance (d, now);
@@ -505,9 +762,9 @@ answer (struct device *d, uint16_t s, uint16_t now)
     advance (d, now);
 }
 
-/* What each connector's wire says, and the waits that have run out.  The
-   wire is not looked at while a transaction is out on it, nor while it is
-   being reset.  */
+/* What connector k's wire says of device k, and the waits that have run
+   out.  The wire is not looked at while a transaction is out on it, nor
+   while it is being reset.  */
 static void
 watch (struct device *d, uint16_t now)
 {
@@ -523,7 +780,7 @@ watch (struct device *d, uint16_t now)
         }
       return;
     }
-  if (busy == k)
+  if (busy >= 0 && devices[busy].port == k)
     return;
   int line = fructus_usb_attached (k);
   if (line != FRUCTUS_USB_NOTHING)
@@ -554,13 +811,7 @@ watch (struct device *d, uint16_t now)
         }
       return;
     case RECOVER:
-      if (reached (now, d->due))
-        {
-          if (++tries[k] > 3)
-            d->state = DEAD;
-          else
-            enumerate (d, GET_DEVICE, now);
-        }
+      recover (d, now);
       return;
     default:
       if (reached (now, d->live + 3))
@@ -590,15 +841,23 @@ usb (struct event *e, void *context)
     }
   watch (&devices[0], now);
   watch (&devices[1], now);
-  tick (&devices[0], now);
-  tick (&devices[1], now);
+  for (struct device *d = devices + 2; d < devices + DEVICES; d++)
+    recover (d, now);
+  for (struct device *d = devices; d < devices + DEVICES; d++)
+    tick (d, now);
   if (busy < 0)
     {
-      int k = last ^ 1;
-      if (wants (&devices[k], now))
-        start (&devices[k], now);
-      else if (wants (&devices[k ^ 1], now))
-        start (&devices[k ^ 1], now);
+      uint8_t i = last;
+      for (int j = 0; j < DEVICES; j++)
+        {
+          if (++i == DEVICES)
+            i = 0;
+          if (wants (&devices[i], now))
+            {
+              start (&devices[i], now);
+              break;
+            }
+        }
     }
 }
 
@@ -607,6 +866,9 @@ usb_class_on (const struct usb_class *c)
 {
   uint16_t now = ms;
   classes[c->protocol] = c;
+  for (int i = 0; i < DEVICES; i++)
+    devices[i].slot = i;
+  devices[1].port = 1;
   forget (&devices[0], now);
   forget (&devices[1], now);
   events_on (EVENT_USB, usb, 0);
