@@ -155,7 +155,12 @@ const show = (r) => (r ? r.map((b) => b.toString(16)).join(' ') : 'null');
   check('hub: which takes its address', fast.address === 3);
   control([0x23, 3, 4, 0, 2, 0, 0, 0], 5, 200);
   hub.transaction([token(PID.IN, 5, 1)], 200 + 11 * MS);
-  check('hub: port 2 enabled, but a low-speed device hears nothing', status(2)?.[0] === 3 && inp(0, 0, 0) === null);
+  check('hub: port 2 enabled, but a low-speed device hears nothing without a PRE',
+        status(2)?.[0] === 3 && inp(0, 0, 0) === null);
+  const lowSetup = hub.transaction([token(PID.SETUP, 0, 0), data(PID.DATA0, [0x80, 6, 0, 1, 0, 0, 18, 0])], 0, { pre: true });
+  check('hub: after a PRE, the low-speed one alone', show(lowSetup) === 'd2' && slow.log.length === 1 && fast.log.length === 2,
+        `${show(lowSetup)} ${slow.log.length} ${fast.log.length}`);
+  check('hub: and not the hub itself', hub.transaction([token(PID.IN, 5, 1)], 0, { pre: true }) === null);
   hub.busReset();
   check('hub: a bus reset unpowers its ports', status(1, 0)?.join() === '0,0,0,0');
 }
@@ -238,13 +243,17 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
                                           '--usb-unplug', '405,505'], [TEXT, ''], [2]);
   // Behind a full-speed hub, tools/usb-hub.js, on connector 0: devices 2
   // and 3, its ports 1 and 2 in the order they were found; a low-speed one
-  // there left alone, as it needs a PRE; with noise; the keyboard unplugged
-  // from the hub, and the hub from the connector, which takes its keyboard
-  // with it.
+  // there beside a full-speed one, its packets after a PRE; both low speed,
+  // with noise; the keyboard unplugged from the hub, and the hub
+  // from the connector, which takes its keyboard with it.
   drive('behind a hub', ['--usb-hub', '--usb-full-speed', '01', '--usb-keyboard', 'build/_kin.txt',
                          '--usb-keyboard1', 'build/_kin1.txt'], ['', '', TEXT, TEXT1], [1, 1]);
   drive('behind a hub, beside a low-speed one', ['--usb-hub', '--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt',
-                                                 '--usb-keyboard1', 'build/_kin1.txt'], ['', '', TEXT], [1, 0]);
+                                                 '--usb-keyboard1', 'build/_kin1.txt'], ['', '', TEXT, TEXT1], [1, 1]);
+  drive('behind a hub, both low speed, noise 1 in 3', ['--usb-hub', '--usb-keyboard', 'build/_kin.txt', '--usb-keyboard1',
+                                                       'build/_kin1.txt', '--usb-noise', '3'], ['', '', TEXT, TEXT1], [1, 1]);
+  drive('behind a hub at low speed, unplugged 100 ms', ['--usb-hub', '--usb-keyboard', 'build/_kin.txt',
+                                                        '--usb-unplug', '405,505'], ['', '', TEXT], [2]);
   drive('behind a hub, noise 1 in 3', ['--usb-hub', '--usb-full-speed', '01', '--usb-keyboard', 'build/_kin.txt',
                                        '--usb-keyboard1', 'build/_kin1.txt', '--usb-noise', '3'], ['', '', TEXT, TEXT1], [1, 1]);
   drive('behind a hub, unplugged 100 ms', ['--usb-hub', '--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt',

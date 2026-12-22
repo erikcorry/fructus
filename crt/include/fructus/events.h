@@ -233,8 +233,9 @@ void events_run (void) __attribute__ ((noreturn));
    events_usb_mouse: EVENT_MOUSE, a mouse moved, its wheel turned or a button
    pressed or released, the same way, crt/events-usb-mouse.c.  A program may
    have both, and either kind of device on either connector, or behind a
-   full-speed hub there - four of them at most behind hubs, full-speed
-   ones only; one it has not asked for is left alone.  */
+   full-speed hub there - four of them at most behind hubs, low-speed ones
+   only on rtl/usbfs.sv's port, which sends their PREs; one it has not
+   asked for is left alone.  */
 uint8_t events_uart_rx (void);
 uint8_t events_display_line (void);
 uint8_t events_usb_keyboard (void);

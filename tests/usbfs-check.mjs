@@ -19,6 +19,9 @@
 //     `error'; 64 bytes back, the whole count in the data word's high byte,
 //     the status's stopping at 15;
 //   - at low speed, on connector 1: an IN and its ACK;
+//   - low speed behind a hub on connector 0, control bit 12: an IN, its
+//     ACK, and SETUP and DATA0, each after a PRE at full speed and the
+//     hub's four bits of J, at low speed but with full speed's J;
 //   - the frames: an SOF on connector 0 a millisecond apart to 0.05%, with
 //     the frame number counting and its CRC5 right, and the low-speed
 //     keep-alive, two bits of SE0, on connector 1;
@@ -48,7 +51,8 @@ const check = (what, ok, why = '') => {
 const S = { busy: 0x001, eop: 0x002, crc_ok: 0x004, timeout: 0x008, frame: 0x010, error: 0x020,
             events: 0x03a };
 const C = { ie_eop: 0x001, ie_tmo: 0x002, ie_frame: 0x004, keepalive: 0x008, reset0: 0x010,
-            reset1: 0x020, port: 0x040, go: 0x080, ack: 0x100, clear: 0x200, fs0: 0x400, fs1: 0x800 };
+            reset1: 0x020, port: 0x040, go: 0x080, ack: 0x100, clear: 0x200, fs0: 0x400, fs1: 0x800,
+            lsh: 0x1000 };
 const h3 = (n) => `16'h${n.toString(16).padStart(3, '0')}`;
 
 // --- the device ------------------------------------------------------------------
@@ -56,12 +60,21 @@ const h3 = (n) => `16'h${n.toString(16).padStart(3, '0')}`;
 // bit as the device samples it, DP the device's own.  Every packet received is
 // printed as "P<id> bytes", and `gap' is the bits since the one before ended.
 const DEVICE = `
-module dev #(parameter real DEVF = 1.0, parameter int ID = 0, parameter bit FS = 0) (
+module dev #(parameter real DEVF = 1.0, parameter real DEVL = 1.0, parameter int ID = 0, parameter bit FS = 0) (
     input wire dp, dm, h_oe, output logic d_oe, d_dp, d_dm);
     localparam bit JDP = FS;                    // D+ in J
     initial begin d_oe = 0; d_dp = JDP; d_dm = !JDP; end
     real HP = 1e9 / (FS ? 12e6 : 1.5e6);
     real DP = HP / DEVF;
+    // Behind a hub at low speed, with lowhub: each packet the host sends comes
+    // after a PRE, SYNC and PID at full speed and J for at least four of its
+    // bits, pre_gap the least seen; the packets themselves, and the device's
+    // own, at low speed's rate, DEVL off, with full speed's J still.
+    integer lowhub = 0;
+    real FHP = 1e9 / 12e6, pre_gap = 1e9;
+    task automatic be_low(input integer on);
+        lowhub = on; HP = on ? 1e9 / 1.5e6 : 1e9 / (FS ? 12e6 : 1.5e6); DP = HP / (on ? DEVL : DEVF);
+    endtask
     integer fails = 0;
     task automatic check(input bit ok, input string what);
         if (!ok) begin $display("FAIL device %0d: %s", ID, what); fails++; end
@@ -73,6 +86,15 @@ module dev #(parameter real DEVF = 1.0, parameter int ID = 0, parameter bit FS =
         wait (dp === !JDP && dm === JDP);       // K: the SYNC's first bit
         p_start = $realtime;
         gap = (p_start - p_end) / HP;
+        if (lowhub) begin : pre
+            logic pv, bb; logic [15:0] w;
+            pv = JDP; #(FHP / 2);
+            for (int i = 0; i < 16; i++) begin bb = (dp == pv); pv = dp; w = {bb, w[15:1]}; #FHP; end
+            check(w == 16'h3c80, $sformatf("a PRE at full speed, not %04x", w));
+            check(dp === JDP && dm === !JDP, "J after the PRE");
+            wait (dp === !JDP && dm === JDP);   // the packet's SYNC
+            if (($realtime - p_start) / FHP - 16.5 < pre_gap) pre_gap = ($realtime - p_start) / FHP - 16.5;
+        end
         prev = JDP; ones = 0; nb = 0; nbit = 0;
         #(HP / 2);
         while (!(dp === 0 && dm === 0)) begin
@@ -200,7 +222,7 @@ module tb;
     usbfs u (.clk, .clk12, .rst, .wr_data, .wr_status, .wr_ctrl, .wword, .rd_data,
              .rx_word, .status, .irq, .dp_a(dpa), .dp_b(dpb), .dm_a(dma), .dm_b(dmb),
              .dp_out(h_dp), .dm_out(h_dm), .oe(h_oe));
-    dev #(.DEVF(${fsf}), .ID(0), .FS(1)) d0 (.dp(dp0), .dm(dm0), .h_oe(h_oe[0]), .d_oe(d0_oe), .d_dp(d0_dp), .d_dm(d0_dm));
+    dev #(.DEVF(${fsf}), .DEVL(${lsf}), .ID(0), .FS(1)) d0 (.dp(dp0), .dm(dm0), .h_oe(h_oe[0]), .d_oe(d0_oe), .d_dp(d0_dp), .d_dm(d0_dm));
     dev #(.DEVF(${lsf}), .ID(1), .FS(0)) d1 (.dp(dp1), .dm(dm1), .h_oe(h_oe[1]), .d_oe(d1_oe), .d_dp(d1_dp), .d_dm(d1_dm));
     real FB = 1e9 / 12e6, LB = 1e9 / 1.5e6;
     integer fails = 0;
@@ -366,6 +388,35 @@ ${SETUP.map((b, i) => `              && d0.got[${2 + i}] == 8'h${b.toString(16)}
         wait_idle;
         check(d0.npk == n0, "connector 0's hears nothing");
 
+        // 8b: low speed behind a hub on connector 0: an IN and its ACK, each
+        // after a PRE; then SETUP and DATA0 by one GO, a PRE before each.
+        d0.be_low(1);
+        token(8'h69);
+        n0 = d0.npk;
+        ctrl(FS0 | ${h3(C.lsh | C.go | C.ack | C.ie_eop)});
+        wait_irq;
+        take;
+        check(glen == 11 && got[0] == 8'h4b && got[1] == 8'hff, "behind a hub: the answer at low speed");
+        check(status[2], "behind a hub: its CRC good");
+        wait (d0.npk == n0 + 2);
+        check(d0.pk[1] == 8'hd2, "behind a hub: ACKed, after a PRE");
+        $display("HTURN %0.2f", (d0.p_start - d0.s_end) / LB);
+        check(d0.p_start - d0.s_end < 6.5 * LB, "behind a hub: the ACK's PRE inside the turnaround");
+        wait_idle;
+        ctrl(FS0 | ${h3(C.clear)});
+${SETUP_WORDS.map((w) => `        put(${h3(w)});`).join('\n')}
+        n0 = d0.npk;
+        ctrl(FS0 | ${h3(C.lsh | C.go | C.ie_eop)});
+        wait_irq;
+        take;
+        check(d0.npk == n0 + 2, "behind a hub: two packets from one GO");
+        check(d0.glen == 12 && d0.got[1] == 8'hc3 && d0.got[2] == 8'h80, "behind a hub: DATA0, after its own PRE");
+        check(glen == 1 && got[0] == 8'hd2, "behind a hub: the device's ACK received");
+        $display("PREGAP %0.2f", d0.pre_gap);
+        check(d0.pre_gap >= 3.95, $sformatf("behind a hub: the hub's four bits after a PRE: %0.2f", d0.pre_gap));
+        wait_idle;
+        d0.be_low(0);
+
         // 9: the frames: SOFs on 0, the keep-alive on 1.
         clear;
         n0 = d0.nsof;
@@ -409,7 +460,7 @@ ${SETUP.map((b, i) => `              && d0.got[${2 + i}] == 8'h${b.toString(16)}
 endmodule
 ${DEVICE}`;
 
-const turns = [], lturns = [], gaps = [], frames = [];
+const turns = [], lturns = [], hturns = [], pregaps = [], gaps = [], frames = [];
 for (const [fsf, lsf] of (process.env.USBFS_F ? [process.env.USBFS_F.split(',')] : process.env.USBFS_ONE ? [['1.0', '1.0']] : [['0.9975', '0.985'], ['1.0', '1.0'], ['1.0025', '1.015']])) {
   const tb = `build/usbfs-check-tb.sv`, out = `build/usbfs-check.vvp`;
   writeFileSync(tb, UNIT(fsf, lsf));
@@ -425,10 +476,11 @@ for (const [fsf, lsf] of (process.env.USBFS_F ? [process.env.USBFS_F.split(',')]
   const fails = /FAILS (\d+)/.exec(log);
   check(`the bench at ${fsf}/${lsf}`, fails && fails[1] === '0', fails ? `${fails[1]} failures` : 'no result');
   const grab = (re, a) => { const m = re.exec(log); if (m) a.push(m[1]); };
-  grab(/^TURN (\S+)/m, turns); grab(/^LTURN (\S+)/m, lturns); grab(/^GAP (\S+)/m, gaps); grab(/^FRAME (\S+)/m, frames);
+  grab(/^TURN (\S+)/m, turns); grab(/^LTURN (\S+)/m, lturns); grab(/^HTURN (\S+)/m, hturns); grab(/^PREGAP (\S+)/m, pregaps); grab(/^GAP (\S+)/m, gaps); grab(/^FRAME (\S+)/m, frames);
 }
 if (!process.env.USBFS_KEEP) { rmSync('build/usbfs-check-tb.sv', { force: true }); rmSync('build/usbfs-check.vvp', { force: true }); }
-console.log(`usbfs: ACK turnaround ${turns.join(' ')} bits (FS), ${lturns.join(' ')} (LS); `
+console.log(`usbfs: ACK turnaround ${turns.join(' ')} bits (FS), ${lturns.join(' ')} (LS), ${hturns.join(' ')} (LS behind a hub); `
+  + `hub setup after PRE ${pregaps.join(' ')} FS bits; `
   + `SETUP-DATA gap ${gaps.join(' ')}; frame ${frames.join(' ')} ms`);
 console.log(bad ? `FAIL  tests/usbfs-check.mjs: ${bad}` : 'ok    tests/usbfs-check.mjs');
 process.exit(bad ? 1 : 0);

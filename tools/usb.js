@@ -39,7 +39,10 @@
 //
 // WITH fullSpeed, rtl/usbfs.sv's host role instead, its registers a superset:
 // control bits 10 and 11 say connector 0's, 1's device is full speed, and a
-// transaction there goes at 12 Mbit/s; the buffers are 127 entries; a load
+// transaction there goes at 12 Mbit/s; bit 12 that it is for a low-speed
+// device behind a hub there, which takes low speed's rate and a PRE before
+// each packet out, and the device has transaction's third argument
+// { pre: true } - tools/usb-hub.js passes only that on to a low-speed one; the buffers are 127 entries; a load
 // of usb_data's high byte, DATA + 1, has the count received, and the
 // status's stops at 15; the frame is exactly 1 ms, 25200 cycles of the 25.2
 // MHz the HDMI builds run at.  A device with `fullSpeed' set idles in J
@@ -93,7 +96,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
   const DATA = io.usb_data, STAT = io.usb_status, CTRL = io.usb_ctrl;
   const N = fullSpeed ? 128 : 16;              // a buffer's entries; one fewer kept received
   const FRAME_AT = fullSpeed ? 25200 : FRAME;
-  const SETTINGS = fullSpeed ? 0xc7f : 0x07f;
+  const SETTINGS = fullSpeed ? 0x1c7f : 0x07f;
   const peek = m.peek.bind(m), poke = m.poke.bind(m);
   const now = () => m.cyc;
 
@@ -138,7 +141,11 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
 
   function go(ack, t) {
     const k = which(), d = devices[k];
-    const BIT = bitOf(k);
+    // Behind a hub at low speed, bit 12: low speed's rate, and before each
+    // packet out a PRE, its SYNC and PID and four bits of J at full speed.
+    const pre = fullSpeed && (ctrl & 0x1000) !== 0;
+    const BIT = pre ? HZ / 1.5e6 : bitOf(k);
+    const PRE = pre ? 21 * HZ / 12e6 : 0;
     const s = Math.max(t, doneAt + 2 * BIT);
     eopAt = tmoAt = replyAt = Infinity;
     // The packets: entries to one with `last'; the last run out is spoilt.
@@ -150,7 +157,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     }
     if (cur.length || !packets.length) { cur.spoilt = true; packets.push(cur); error = true; }
     let end = s;
-    packets.forEach((p, i) => { end += packetBits(p) * BIT + (i ? 2 * BIT : 0); });
+    packets.forEach((p, i) => { end += PRE + packetBits(p) * BIT + (i ? 2 * BIT : 0); });
     port.transactions++;
     for (let j = 0; j < 2; j++) suspendCheck(j, s);
     if (keepalive()) quietFrom[0] = quietFrom[1] = s;
@@ -159,7 +166,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     const fault = plugged(k, s) ? disturb() : null;
     if (plugged(k, s) && !(ctrl & (k ? 0x020 : 0x010)) && fault !== 'lost') {
       if (d.suspended) d.suspended = false;     // woken, and the packet missed
-      else reply = d.transaction(packets, s);
+      else reply = d.transaction(packets, s, { pre });
     }
     const replyData = reply && ((reply[0] & 0x0f) === 0x03 || (reply[0] & 0x0f) === 0x0b);
     if (reply && fault === 'unheard') {
@@ -185,7 +192,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     crcOk = crcGood(reply);
     const isData = (reply[0] & 0x0f) === 0x03 || (reply[0] & 0x0f) === 0x0b;
     if (ack && crcOk) {
-      doneAt = eopAt + 4 * BIT + packetBits([0xd2]) * BIT;
+      doneAt = eopAt + 4 * BIT + PRE + packetBits([0xd2]) * BIT;
       if (isData) d.endIn(fault !== 'unacked');
     } else {
       doneAt = eopAt + 2 * BIT;

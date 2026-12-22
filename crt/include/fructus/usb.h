@@ -92,6 +92,9 @@ extern volatile uint16_t __usb_ctrl;
 #define FRUCTUS_USB_CLEAR        0x200  /* empty what is stored */
 #define FRUCTUS_USB_FULL0        0x400  /* rtl/usbfs.sv: connector 0's device is full speed */
 #define FRUCTUS_USB_FULL1        0x800  /* and connector 1's */
+#define FRUCTUS_USB_PRE         0x1000  /* rtl/usbfs.sv: the transaction's device is
+                                           low speed behind that full-speed hub:
+                                           a PRE before each packet out */
 #define FRUCTUS_USB_COMMANDS     (FRUCTUS_USB_GO | FRUCTUS_USB_ACK_ANSWER \
                                   | FRUCTUS_USB_CLEAR)
 

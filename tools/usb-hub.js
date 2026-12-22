@@ -24,9 +24,10 @@
 // and the device has a bus reset.
 //
 // WHAT IT PASSES ON: a transaction not for its own address goes to the
-// devices on its enabled ports, full-speed ones only, and the first to
-// answer answers - a low-speed device would need a PRE first, which no
-// host here sends, so it hears nothing.  Its endIn is the answerer's.  So
+// devices on its enabled ports, and the first to answer answers: one after
+// a PRE, transaction's { pre: true }, to the low-speed ones alone, and one
+// without to the full-speed ones - as a hub has it, it is not for the hub
+// itself either.  Its endIn is the answerer's.  So
 // the address is the devices' own to check, and two at address 0 would
 // both answer: the host's business not to enable two.
 //
@@ -92,15 +93,15 @@ export class UsbHub extends UsbDevice {
     return [s & 0xff, s >> 8, p.change, 0];
   }
 
-  transaction(packets, now) {
+  transaction(packets, now, { pre = false } = {}) {
     this.scan(now);
     this.now = now;
     this.answerer = null;
-    const mine = super.transaction(packets, now);
+    const mine = pre ? null : super.transaction(packets, now);
     if (mine !== null) return mine;
     for (let i = 0; i < this.devices.length; i++) {
       const d = this.devices[i];
-      if (!this.ports[i].enabled || !d.fullSpeed) continue;
+      if (!this.ports[i].enabled || d.fullSpeed === pre) continue;
       const r = d.transaction(packets, now);
       if (r !== null) { this.answerer = d; return r; }
     }

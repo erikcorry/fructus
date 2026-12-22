@@ -920,7 +920,7 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
 | `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5263 cells, 20 block RAMs |
 | `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: a-terminal's hardware, with [the chooser](chooser/README.md) |
-| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | **ready**: 5260 cells, 21 block RAMs |
+| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | **ready**: 5277 cells, 21 block RAMs |
 
 - **`b-game`** is for games.
   - **Hardware:** HDMI with its sound (sound off is plain DVI), two USB
@@ -987,9 +987,8 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
     chooser has no use for sound. The USB host is `rtl/usbfs.sv`, which
     talks to full-speed devices as well as low-speed ones, and
     `crt/events-usb.c` drives both. It also drives a full-speed hub on
-    either connector, with up to four full-speed devices behind it; a
-    low-speed device behind a hub would need PRE packets, which the port
-    does not send yet.
+    either connector, with up to four devices behind it, of either speed:
+    the port sends the PRE packets a low-speed device behind a hub needs.
   - **The same program:** without a UART its registers are plain memory, so
     the chooser's UART lines go nowhere and nothing arrives.
   - **Room:** 204 cells and 10 block RAMs spare.

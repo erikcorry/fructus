@@ -107,8 +107,8 @@ jobs.push(async () => {
   check('beside a keyboard: the keys', lines('k').startsWith('k 0 k\nk 0 e\nk 0 y\nk 0 s'), r.out);
 });
 jobs.push(async () => {
-  // A keyboard and a mouse on one hub, devices 2 and 3.
-  const r = await run('_mouse', '--usb-hub', '--usb-full-speed', '01', '--usb-keyboard', 'build/_mtext',
+  // A full-speed keyboard and a low-speed mouse on one hub, devices 2 and 3.
+  const r = await run('_mouse', '--usb-hub', '--usb-full-speed', '0', '--usb-keyboard', 'build/_mtext',
                       '--usb-mouse1', 'build/_moves');
   const lines = (c) => r.out.split('\n').filter((l) => l[0] === c).join('\n');
   check('behind a hub: exits 0', r.status === 0, `exit ${r.status} ${r.err}`);

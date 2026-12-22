@@ -65,8 +65,8 @@ export const BUILDS = {
   // keyboard, SPI to read the flash, and J11's jumpers, of which pins 3-4
   // start the updater, bitstream 3.  The table predictor.  The USB host is
   // rtl/usbfs.sv, full speed too, so that any keyboard will do, and a
-  // full-speed hub with full-speed devices behind it: 5260 cells of 5280,
-  // 21 block RAMs.
+  // full-speed hub with devices of either speed behind it, PRE and all:
+  // 5277 cells of 5280, 21 block RAMs.
   'b-chooser': {
     board: 'Model B',
     summary: 'HDMI without sound, two USB connectors at full and low speed, SPI, J11; table predictor',

@@ -46,7 +46,7 @@
    for.  When it ends - its EVENT_USB, or the watchdog below - the devices
    after it are offered the engine first, in turn, so none starves another.
 
-   HUBS, FULL-SPEED DEVICES BEHIND THEM, ONE TIER.  A hub plugged into a
+   HUBS, FULL-SPEED ONES, ONE TIER.  A hub plugged into a
    connector is enumerated as any device is, then its descriptor read for
    its ports, 7 at most, and each port powered; in RUN its endpoint 1
    says which ports have news, and each is asked its status and has its
@@ -55,8 +55,11 @@
    then moves through EMPTY, DEBOUNCE and RESET in place of a wire, the
    reset being the hub's PORT_RESET.  One device on a connector at a time
    is at address 0, from its reset to its SET_ADDRESS.  A low-speed device
-   behind a hub is DEAD: it would need a PRE before each of its packets,
-   which rtl/usbfs.sv has not.  Nor is a hub behind a hub taken, and a port
+   behind a hub, as its port's status says after the reset, has its
+   transactions go with FRUCTUS_USB_PRE, so that the port puts a PRE before
+   each of its packets and talks to it at low speed: the hub passes on to
+   its low-speed ports only what follows a PRE.  A hub behind a hub is not
+   taken, and a port
    whose news came while 2 - 5 were all taken is found again only when it
    has more.  A device behind a hub that goes quiet is EMPTY, and its port
    asked again whether it is there.  The hub's going takes its devices.
@@ -162,6 +165,7 @@ struct device
   uint8_t fails;                /* transactions unanswered in a row */
   uint8_t in;                   /* the transfer has a data stage in */
   uint8_t full;                 /* the device is full speed */
+  uint8_t low;                  /* behind a hub at low speed: its packets after a PRE */
   uint8_t max0;                 /* endpoint 0's bMaxPacketSize0 */
   uint16_t length, got;         /* its wLength, and the bytes so far */
   uint16_t due;                 /* when it next wants something, in ms */
@@ -257,7 +261,7 @@ go (struct device *d, int ack, uint16_t now)
   busy = d->slot;
   went = now;
   __usb_ctrl = controls | (d->port ? FRUCTUS_USB_PORT1 : 0) | FRUCTUS_USB_GO
-               | (ack ? FRUCTUS_USB_ACK_ANSWER : 0);
+               | (ack ? FRUCTUS_USB_ACK_ANSWER : 0) | (d->low ? FRUCTUS_USB_PRE : 0);
 }
 
 /* The lowest of the bits, not all 0: a hub's port with news, or a change
@@ -517,7 +521,8 @@ port_status (struct device *h, uint16_t now)
             }
           else if (c->state == RESET && !(s & PORT_RESETTING) && (s & PORT_ENABLED))
             {
-              c->state = h->field[1] & PORT_LOW_SPEED ? DEAD : RECOVER;
+              c->state = RECOVER;
+              c->low = h->field[1] & PORT_LOW_SPEED;
               c->due = now + 10;
             }
         }
