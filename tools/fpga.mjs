@@ -14,6 +14,8 @@
 //   uart usb spi hdmi audio
 //              FRUCTUS_UART, _USB, _SPI, _HDMI, _AUDIO: tools/fpga-system.sv's
 //              header says what each adds
+//   usbfs      with usb and hdmi, FRUCTUS_USBFS: the USB host full speed too,
+//              rtl/usbfs.sv in place of rtl/usb.sv
 //   vga        with hdmi, FRUCTUS_VGA: the DACs' pins as well
 //   staticBp   FRUCTUS_STATIC_BP: branches guessed backward taken, no table
 //   jumpers    FRUCTUS_JUMPERS: Model B's J11, on pins 2 and 3
@@ -37,13 +39,13 @@ export const have = async (cmd) => {
 
 export function modules(o) {
   return ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare',
-    ...(o.uart ? ['uart'] : []), ...(o.usb ? ['usb'] : []), ...(o.spi ? ['spi'] : []), ...(o.audio ? ['audio'] : []),
+    ...(o.uart ? ['uart'] : []), ...(o.usb ? [o.usbfs ? 'usbfs' : 'usb'] : []), ...(o.spi ? ['spi'] : []), ...(o.audio ? ['audio'] : []),
     ...(o.hdmi ? ['video/tmds', 'video/tmds_rom'] : []), ...(o.hdmi && o.audio ? ['decimate', 'video/island'] : []),
     ...(o.system ? ['spiboot', 'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'] : [])];
 }
 
 export function defines(o) {
-  return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '')
+  return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '') + (o.usb && o.usbfs ? '-DFRUCTUS_USBFS ' : '')
     + (o.spi ? '-DFRUCTUS_SPI ' : '') + (o.hdmi ? '-DFRUCTUS_HDMI ' : '') + (o.audio ? '-DFRUCTUS_AUDIO ' : '')
     + (o.hdmi && o.vga ? '-DFRUCTUS_VGA ' : '') + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '')
     + (o.warmboot ? '-DFRUCTUS_WARMBOOT ' : '')

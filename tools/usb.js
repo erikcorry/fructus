@@ -37,6 +37,14 @@
 //   plugged(now) - optional: false while it is unplugged, when its wire
 //       is SE0 and nothing answers.
 //
+// WITH fullSpeed, rtl/usbfs.sv's host role instead, its registers a superset:
+// control bits 10 and 11 say connector 0's, 1's device is full speed, and a
+// transaction there goes at 12 Mbit/s; the buffers are 127 entries; a load
+// of usb_data's high byte, DATA + 1, has the count received, and the
+// status's stops at 15; the frame is exactly 1 ms, 25200 cycles of the 25.2
+// MHz the HDMI builds run at.  A device with `fullSpeed' set idles in J
+// with D+ high.
+//
 // A suspended device is woken by the next transaction, which it misses:
 // as near as this comes to a resume's ten milliseconds.
 //
@@ -80,13 +88,17 @@ export function crc16(bytes) {
 // A data packet's CRC16 is good, as the port's residue check finds it.
 const crcGood = (p) => p.length >= 3 && crc16(p.slice(1, -2)) === (p[p.length - 2] | p[p.length - 1] << 8);
 
-export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu.io, noise = 0 } = {}) {
+export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu.io, noise = 0,
+                                 fullSpeed = false } = {}) {
   const DATA = io.usb_data, STAT = io.usb_status, CTRL = io.usb_ctrl;
+  const N = fullSpeed ? 128 : 16;              // a buffer's entries; one fewer kept received
+  const FRAME_AT = fullSpeed ? 25200 : FRAME;
+  const SETTINGS = fullSpeed ? 0xc7f : 0x07f;
   const peek = m.peek.bind(m), poke = m.poke.bind(m);
   const now = () => m.cyc;
 
-  const txm = new Array(16).fill(0);           // {last, byte}, as 9 bits
-  const rxm = new Array(16).fill(0);
+  const txm = new Array(N).fill(0);            // {last, byte}, as 9 bits
+  const rxm = new Array(N).fill(0);
   let txw = 0, rxw = 0, rxr = 0;
   let ctrl = 0;                                // the settings, commands aside
   let doneAt = 0, eopAt = Infinity, tmoAt = Infinity, replyAt = Infinity;
@@ -113,6 +125,8 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
   const keepalive = () => (ctrl & 0x008) !== 0;
   const plugged = (k, t) => devices[k] !== null && (!devices[k].plugged || devices[k].plugged(t));
   const which = () => (ctrl & 0x040) ? 1 : 0;
+  // A bit on connector k, in cycles.
+  const bitOf = (k) => fullSpeed && (ctrl & (k ? 0x800 : 0x400)) ? HZ / 12e6 : BIT;
 
   // A wire with keep-alive on is never quiet; one without it has been
   // since its last packet or since keep-alive went off.
@@ -124,6 +138,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
 
   function go(ack, t) {
     const k = which(), d = devices[k];
+    const BIT = bitOf(k);
     const s = Math.max(t, doneAt + 2 * BIT);
     eopAt = tmoAt = replyAt = Infinity;
     // The packets: entries to one with `last'; the last run out is spoilt.
@@ -162,10 +177,10 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     }
     replyAt = end + 3 * BIT;
     eopAt = replyAt + (packetBits(reply) - 2) * BIT;
-    const n = Math.min(reply.length, 15);
+    const n = Math.min(reply.length, N - 1);
     for (let i = 0; i < n; i++) rxm[i] = reply[i];
     rxr = 0;                                    // read from the PID on
-    if (reply.length > 15) error = true;
+    if (reply.length > N - 1) error = true;
     pendingCount = n;
     crcOk = crcGood(reply);
     const isData = (reply[0] & 0x0f) === 0x03 || (reply[0] & 0x0f) === 0x0b;
@@ -182,7 +197,7 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
   // A control word: its low byte stored alone, by st8, is in both lanes.
   function control(v, t) {
     const was = ctrl;
-    ctrl = v & 0x07f;
+    ctrl = v & SETTINGS;
     for (let k = 0; k < 2; k++) {
       const bit = k ? 0x020 : 0x010;
       if (!(was & bit) && (ctrl & bit)) resetFrom[k] = t;
@@ -209,13 +224,13 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     const eop = t >= eopAt, tmo = t >= tmoAt;
     if (eop) crcShown = crcOk;
     if (t >= replyAt) rxw = pendingCount;
-    const frame = Math.floor(t / FRAME) > frameCleared;
+    const frame = Math.floor(t / FRAME_AT) > frameCleared;
     const line = (k) => {
       if (!plugged(k, t) || resetFrom[k] >= 0) return 0;
-      return 2;                                 // J: D- high, low speed
+      return devices[k].fullSpeed ? 1 : 2;      // J: D+ high at full speed, D- at low
     };
     return (busy ? 1 : 0) | (eop ? 0x002 : 0) | (crcShown ? 0x004 : 0) | (tmo ? 0x008 : 0)
-         | (frame ? 0x010 : 0) | (error ? 0x020 : 0) | line(0) << 6 | line(1) << 8 | (rxw & 15) << 10;
+         | (frame ? 0x010 : 0) | (error ? 0x020 : 0) | line(0) << 6 | line(1) << 8 | Math.min(rxw, 15) << 10;
   }
 
   m.poke = (a, v) => {
@@ -224,15 +239,15 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     const t = now();
     if (a === DATA) {
       txm[txw] = v & 0xff;
-      txw = (txw + 1) & 15;
+      txw = (txw + 1) % N;
       dataCount = m.count;
     } else if (a === DATA + 1) {
-      if (m.count === dataCount) txm[(txw - 1) & 15] |= (v & 1) << 8;
+      if (m.count === dataCount) txm[(txw + N - 1) % N] |= (v & 1) << 8;
     } else if (a === STAT) {
       const s = status(t);
       if ((v & 0x002) && (s & 0x002)) eopAt = Infinity;   // crc_ok stays
       if ((v & 0x008) && (s & 0x008)) tmoAt = Infinity;
-      if (v & 0x010) frameCleared = Math.floor(t / FRAME);
+      if (v & 0x010) frameCleared = Math.floor(t / FRAME_AT);
       if (v & 0x020) error = false;
     } else if (a === CTRL) {
       ctrlLo = v & 0xff;
@@ -256,8 +271,12 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     if (a === DATA) {
       if (t >= replyAt) rxw = pendingCount;
       const v = rxm[rxr];
-      rxr = (rxr + 1) & 15;
+      rxr = (rxr + 1) % N;
       return v;
+    }
+    if (fullSpeed) {                            // DATA + 1: the count received
+      if (t >= replyAt) rxw = pendingCount;
+      return rxw;
     }
     return 0;                                   // DATA + 1
   };

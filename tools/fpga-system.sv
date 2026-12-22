@@ -129,6 +129,11 @@
 // want 22 ohms in series and 15k to ground each; its words at 0x0430 -
 // 0x0435.  With either option or both.
 //
+// WITH FRUCTUS_USBFS AS WELL, THE HOST IS FULL SPEED TOO: rtl/usbfs.sv in
+// place of rtl/usb.sv, its registers a superset of that one's, on the same
+// ports and words; it sends on clk12, so only with FRUCTUS_HDMI, and samples
+// each wire twice a clock by its pad's DDR input registers.
+//
 // WITH FRUCTUS_SPI, AN SPI PORT: rtl/spi.sv, on the flash's pins, which
 // rtl/spiboot.sv has while it boots, and with ports spi_cs0_n and spi_cs1_n
 // for a header's devices; its words at 0x0438 - 0x043b.  The header's third
@@ -581,12 +586,38 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     localparam [15:0] B_DATA = `FRUCTUS_IO_USB_DATA, B_STAT = `FRUCTUS_IO_USB_STATUS,
                       B_CTRL = `FRUCTUS_IO_USB_CTRL;
     wire bw = we_w && mask_w[0];
-    wire [7:0] b_byte; wire [15:0] b_status;
+    wire [15:0] b_word, b_status;
     wire [1:0] b_dp_in, b_dm_in, b_dp_out, b_dm_out, b_oe;
     wire b_rd = rld && late_m && ra[15:1] == B_DATA[15:1];   // only in the window
     // Its frame, every 32 of the display's lines: 1.016 ms.
     logic [4:0] b_lines = 5'd0;
     always_ff @(posedge clk) if (line_end) b_lines <= b_lines + 5'd1;
+`ifdef FRUCTUS_USBFS
+`ifndef FRUCTUS_HDMI
+    initial $fatal(1, "FRUCTUS_USBFS sends on clk12, which only FRUCTUS_HDMI has");
+`endif
+    // Each wire sampled at the clock's rise, D_IN_0, and its fall, D_IN_1:
+    // the pads' DDR input registers.  Out on clk12, from the port's flops.
+    wire [1:0] b_dp_b, b_dm_b;
+    usbfs #(.CLK_KHZ(25200))
+          port (.clk, .clk12, .rst, .wr_data(bw && addr_w[15:1] == B_DATA[15:1]),
+                .wr_status(bw && addr_w[15:1] == B_STAT[15:1]),
+                .wr_ctrl(bw && addr_w[15:1] == B_CTRL[15:1]),
+                .wword({wword_w[15:9], wword_w[8] & mask_w[2], wword_w[7:0]}),
+                .rd_data(b_rd), .rx_word(b_word), .status(b_status), .irq(usb_irq),
+                .dp_a(b_dp_in), .dp_b(b_dp_b), .dm_a(b_dm_in), .dm_b(b_dm_b),
+                .dp_out(b_dp_out), .dm_out(b_dm_out), .oe(b_oe));
+    SB_IO #(.PIN_TYPE(6'b1010_00)) dp_pad (.PACKAGE_PIN(usb_dp), .OUTPUT_ENABLE(b_oe[0]), .INPUT_CLK(clk),
+                                           .D_OUT_0(b_dp_out[0]), .D_IN_0(b_dp_in[0]), .D_IN_1(b_dp_b[0]));
+    SB_IO #(.PIN_TYPE(6'b1010_00)) dm_pad (.PACKAGE_PIN(usb_dm), .OUTPUT_ENABLE(b_oe[0]), .INPUT_CLK(clk),
+                                           .D_OUT_0(b_dm_out[0]), .D_IN_0(b_dm_in[0]), .D_IN_1(b_dm_b[0]));
+    SB_IO #(.PIN_TYPE(6'b1010_00)) dp2_pad (.PACKAGE_PIN(usb_dp2), .OUTPUT_ENABLE(b_oe[1]), .INPUT_CLK(clk),
+                                            .D_OUT_0(b_dp_out[1]), .D_IN_0(b_dp_in[1]), .D_IN_1(b_dp_b[1]));
+    SB_IO #(.PIN_TYPE(6'b1010_00)) dm2_pad (.PACKAGE_PIN(usb_dm2), .OUTPUT_ENABLE(b_oe[1]), .INPUT_CLK(clk),
+                                            .D_OUT_0(b_dm_out[1]), .D_IN_0(b_dm_in[1]), .D_IN_1(b_dm_b[1]));
+`else
+    wire [7:0] b_byte;
+    assign b_word = {8'd0, b_byte};
     usb port (.clk, .rst, .frame_tick(line_end && b_lines == 5'd31), .wr_data(bw && addr_w[15:1] == B_DATA[15:1]),
               .wr_status(bw && addr_w[15:1] == B_STAT[15:1]),
               .wr_ctrl(bw && addr_w[15:1] == B_CTRL[15:1]),
@@ -601,6 +632,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                                             .D_OUT_0(b_dp_out[1]), .D_IN_0(b_dp_in[1]));
     SB_IO #(.PIN_TYPE(6'b1010_01)) dm2_pad (.PACKAGE_PIN(usb_dm2), .OUTPUT_ENABLE(b_oe[1]),
                                             .D_OUT_0(b_dm_out[1]), .D_IN_0(b_dm_in[1]));
+`endif
 `endif
 
     // --- the SPI port, with FRUCTUS_SPI: rtl/spi.sv ---------------------------------
@@ -682,7 +714,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // set, which picks it from the UART's and the USB port's.
     wire [15:0] spi_word = {s_busy, 7'd0, s_byte};
     `ifdef FRUCTUS_USB
-    wire [15:0] usb_word = ra[1] ? b_status : {8'd0, b_byte};
+    wire [15:0] usb_word = ra[1] ? b_status : b_word;
         `ifdef FRUCTUS_UART
     wire [15:0] dev_word = ra[4] ? usb_word : ra[1] ? u_status : {8'd0, u_byte};
     wire        dev_hit  = ra[15:5] == B_DATA[15:5] && ra[3:2] == B_DATA[3:2]
@@ -708,7 +740,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `elsif FRUCTUS_USB
     // The USB port's are the four bytes at B_DATA, the UART's with bit 4
     // set, so bit 4 picks between the two.
-    wire [15:0] usb_word = ra[1] ? b_status : {8'd0, b_byte};
+    wire [15:0] usb_word = ra[1] ? b_status : b_word;
     // One compare for both, bit 4 either way: two of 14 bits each made
     // mal -> io_q a third of the seeds' critical path, 13 cells.
     `ifdef FRUCTUS_UART

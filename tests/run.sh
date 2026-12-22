@@ -133,6 +133,7 @@ if node tests/uart-check.mjs; then :; else fail=1; fi
 # The display's line interrupt, in the RTL and in tools/gpu.js alike.
 if node tests/line-irq-check.mjs; then :; else fail=1; fi
 if node tests/usb-check.mjs; then :; else fail=1; fi
+if node tests/usbfs-check.mjs; then :; else fail=1; fi
 if node tests/spi-check.mjs; then :; else fail=1; fi
 if node tests/boot-check.mjs; then :; else fail=1; fi
 if node tests/boot-check.mjs --jumpers; then :; else fail=1; fi
