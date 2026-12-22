@@ -166,20 +166,35 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                 if (42 * k + 21 > 10 * c - 5 && 42 * k + 21 <= 10 * c + upto) middles[c] = 1'b1;
     endfunction
     localparam logic [31:0] MID_NONE = middles(15), MID_LATE = middles(10), MID_EARLY = middles(0);
-    logic [4:0] cnt = 5'd0;
-    logic tick = 1'b0, rp = 1'b0, rse0 = 1'b0;
-    wire  e_early = pl != p0, e_late = p0 != p1;
+    //
+    // ALL OF IT IS ONE BLOCK RAM, a state machine: its output register holds
+    // the count, and its address is the count with the step's samples and
+    // whether the line was idle; what it reads is the next count, the tick,
+    // the bit's level, and whether the count has stopped.
+    function automatic [7:0] next_state(input int a);
+        logic [4:0] c; logic idle, l, q0, q1, ee, el, t, r; logic [4:0] n;
+        c = a[4:0]; q1 = a[5]; q0 = a[6]; l = a[7]; idle = a[8];
+        ee = l != q0; el = q0 != q1;
+        t = (ee ? MID_EARLY[c] : el ? MID_LATE[c] : MID_NONE[c]) && !((ee || el) && idle);
+        r = ee ? l : el || MID_LATE[c] ? q0 : q1;
+        n = ee ? 5'd2 : el ? 5'd1 : c >= 5'd29 ? 5'd31 : c + 5'd2;
+        next_state = {n == 5'd31, r, t, n};
+    endfunction
+    (* ram_style = "block" *) logic [7:0] bitm [0:511];
+    initial for (int a = 0; a < 512; a++) bitm[a] = next_state(a);
+    logic [7:0] bq;                          // the RAM's own register
+`ifndef SYNTHESIS
+    initial bq = 8'd31;                      // the hardware's settles in 16 steps
+`endif
     logic [1:0] rs;
+    always_ff @(posedge clk) if (step) bq <= bitm[{rs == 2'd0, pl, p0, p1, bq[4:0]}];
+    logic stepped = 1'b0, rse0 = 1'b0;
     always_ff @(posedge clk) begin
-        tick <= 1'b0;
-        if (step) begin
-            tick <= (e_early ? MID_EARLY[cnt] : e_late ? MID_LATE[cnt] : MID_NONE[cnt])
-                    && !((e_early || e_late) && rs == 2'd0);
-            rp <= e_early ? pl : e_late || MID_LATE[cnt] ? p0 : p1;
-            rse0 <= !e_early && !e_late && se0_both;
-            cnt <= e_early ? 5'd2 : e_late ? 5'd1 : cnt >= 5'd29 ? 5'd31 : cnt + 5'd2;
-        end
+        stepped <= step;
+        if (step) rse0 <= pl == p0 && p0 == p1 && se0_both;
     end
+    wire [4:0] cnt = bq[4:0];
+    wire tick = stepped && bq[5], rp = bq[6], stopped = bq[7];
 
     // --- the buffers -------------------------------------------------------------
     logic [6:0] tx_w = 7'd0, rx_w = 7'd0, rx_r = 7'd0;
@@ -280,7 +295,7 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                         end
                     end
                 R_EOP:                               // to its J, or 7.4 bits since an edge
-                    if (step && j_both || cnt == 5'd31) begin
+                    if (step && j_both || stopped) begin
                         rs <= R_IDLE; rxe_t <= !rxe_t;
                     end
                 default: rs <= R_IDLE;
