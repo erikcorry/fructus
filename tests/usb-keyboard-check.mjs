@@ -161,6 +161,20 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
   for (const n of [3, 5])
     drive(`both, noise 1 in ${n}`, ['--usb-keyboard', 'build/_kin.txt', '--usb-keyboard1', 'build/_kin1.txt',
                                     '--usb-noise', String(n)], [TEXT, TEXT1], [1, 1]);
+  // Full speed, on rtl/usbfs.sv's port: a low-speed keyboard there as
+  // before; full-speed ones, endpoint 0's packets 64 bytes, so that the
+  // configuration comes in one answer of 37, or 16, in three; one of each
+  // speed; and both, with noise.
+  drive('low speed on usbfs', ['--usbfs', '--usb-keyboard', 'build/_kin.txt'], [TEXT, ''], [1]);
+  drive('full speed', ['--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt'], [TEXT, ''], [1]);
+  drive('full speed, 16-byte packets', ['--usb-full-speed', '0', '--usb-max0', '16', '--usb-keyboard', 'build/_kin.txt'],
+        [TEXT, ''], [1]);
+  drive('full speed beside low', ['--usb-full-speed', '1', '--usb-keyboard', 'build/_kin.txt',
+                                  '--usb-keyboard1', 'build/_kin1.txt'], [TEXT, TEXT1], [1, 1]);
+  drive('both full speed, noise 1 in 3', ['--usb-full-speed', '01', '--usb-keyboard', 'build/_kin.txt',
+                                           '--usb-keyboard1', 'build/_kin1.txt', '--usb-noise', '3'], [TEXT, TEXT1], [1, 1]);
+  drive('full speed, unplugged 100 ms', ['--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt',
+                                          '--usb-unplug', '405,505'], [TEXT, ''], [2]);
   drive('unplugged 100 ms', ['--usb-keyboard', 'build/_kin.txt', '--usb-unplug', '405,505'], [TEXT, ''], [2]);
   drive('unplugged 1 ms', ['--usb-keyboard', 'build/_kin.txt', '--usb-unplug', '300,301'], [TEXT, ''], [2]);
 
@@ -196,7 +210,7 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
 if (bad === 0)
   console.log(`ok    tools/usb-keyboard.js and x11-keys.js: what it ignores, STALL, NAK, toggles and retries; `
             + (ran ? `tests/usb-keyboard.c enumerates it and reads a line in ${cycles} cycles; `
-                   + `crt/events-usb.c on either connector, both with noise, unplugged, UK, DK, repeat, Caps Lock and Num Lock: the line in ${driverCycles}`
+                   + `crt/events-usb.c on either connector, both with noise, unplugged, at full speed too, UK, DK, repeat, Caps Lock and Num Lock: the line in ${driverCycles}`
                    : 'tests/usb-keyboard.c and crt/events-usb.c skipped, no compiler'));
 else {
   console.log(`FAIL  tools/usb-keyboard.js: ${bad} checks failed`);

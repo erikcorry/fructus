@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -70,7 +70,11 @@
 // --usb-mouse-kind's mouse does, wheel without it.  Without any of them
 // nothing is plugged in.  --usb-unplug FROM,TO unplugs each device from
 // FROM ms to TO ms of the machine's time, and --usb-noise N disturbs one
-// transaction in N, as tools/usb.js says.  --usb-hold MS holds each key
+// transaction in N, as tools/usb.js says.  --usbfs makes the port
+// rtl/usbfs.sv's, which talks full speed too, and --usb-full-speed (which
+// implies it) makes the devices on CONNECTORS full speed - 0, 1 or 01 -
+// endpoint 0's packets 64 bytes, or --usb-max0's.
+// --usb-hold MS holds each key
 // down that long, for the driver's repeat.  FILE is UTF-8, and typed in the
 // keyboard's layout, which a \0 in it - control-space - moves on, as the
 // driver's does.  Its interrupt is [cpu.irq] usb.
@@ -134,7 +138,7 @@ import { UsbKeyboard } from './usb-keyboard.js';
 import { UsbMouse, MOUSE_KINDS } from './usb-mouse.js';
 
 const args = process.argv.slice(2);
-let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0;
+let flashFile = null, flashSave = null, unplug = null, noise = 0, hold = 0, usbfs = false, fullSpeed = '', max0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
 let mouseKind = 'wheel', liveMouse = false, staticBp = false;
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
@@ -168,6 +172,9 @@ for (let i = 0; i < args.length; i++) {
   }
   else if (args[i] === '--usb-unplug') unplug = args[++i].split(',').map(Number);
   else if (args[i] === '--usb-noise') noise = number(args[i], args[++i]);
+  else if (args[i] === '--usbfs') usbfs = true;
+  else if (args[i] === '--usb-full-speed') { usbfs = true; fullSpeed = args[++i]; }
+  else if (args[i] === '--usb-max0') max0 = number(args[i], args[++i]);
   else if (args[i] === '--usb-hold') hold = number(args[i], args[++i]);
   else if (args[i] === '--frames') frames = args[++i];
   else if (args[i] === '--x11') x11 = true;
@@ -184,7 +191,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
@@ -342,10 +349,10 @@ m.step = (t) => {
   return step(t);
 };
 for (let k = 0; k < 2; k++) {
-  if (mice[k] !== null) keyboards[k] = new UsbMouse({ text: mice[k], kind: liveMouse ? 'wide' : mouseKind, unplug });
-  if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug, ...(hold ? { hold, every: hold + 30 } : {}) });
+  if (mice[k] !== null) keyboards[k] = new UsbMouse({ text: mice[k], kind: liveMouse ? 'wide' : mouseKind, unplug, fullSpeed: fullSpeed.includes(k), max0 });
+  if (texts[k] !== null) keyboards[k] = new UsbKeyboard({ text: texts[k], unplug, fullSpeed: fullSpeed.includes(k), max0, ...(hold ? { hold, every: hold + 30 } : {}) });
 }
-const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.cpu.io, noise });
+const usb = attachUsb(m, { late: () => gpu.late(), devices: keyboards, io: spec.cpu.io, noise, fullSpeed: usbfs });
 
 const T0 = Date.now();
 const note = trace ? (what) => console.error(`fcc-run: ${String(Date.now() - T0).padStart(7)} ms, machine `

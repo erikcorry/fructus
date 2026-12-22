@@ -1,5 +1,5 @@
 // =============================================================================
-// usb-device.js - a low-speed USB HID device, for tools/usb.js's connectors
+// usb-device.js - a USB HID device, low or full speed, for tools/usb.js's connectors
 // =============================================================================
 //
 // UsbDevice is what tools/usb-keyboard.js and tools/usb-mouse.js are made
@@ -18,6 +18,10 @@
 // which it keeps in `leds'.  Anything else STALLs until the next SETUP, and
 // so does the report descriptor if there is none.  A DATA stage goes 8 bytes
 // a packet, DATA1 first; a SETUP always ACKs and starts over.
+//
+// FULL SPEED, with `fullSpeed': its idle line is D+ high, which tools/usb.js
+// reads, and endpoint 0's packets are `max0' bytes, 64 unless said, which
+// the device descriptor's bMaxPacketSize0 says too.
 //
 // ENDPOINT 1, interrupt IN, 10 ms: NAK until a report is due, then the
 // report with the endpoint's toggle, which flips when the host ACKs - and
@@ -69,8 +73,12 @@ export class UsbDevice {
   // before any other; output whether it takes a SET_REPORT; refuses the
   // requests it STALLs, by number.
   constructor({ descriptors, start = 20, unplug = null, idleRate = 0, rest = [], output = false,
-                refuses = [] }) {
-    this.descriptors = descriptors;
+                refuses = [], fullSpeed = false, max0 = fullSpeed ? 64 : 8 }) {
+    this.fullSpeed = fullSpeed;
+    this.max0 = max0;
+    const DEVICE = [...descriptors.DEVICE];
+    DEVICE[7] = max0;
+    this.descriptors = { ...descriptors, DEVICE };
     this.schedule = [];
     this.start = start * MS;
     this.unplug = unplug && unplug.map((ms) => ms * MS);
@@ -182,7 +190,7 @@ export class UsbDevice {
     const e = this.ep0;
     if (e.stall) return [PID.STALL];
     if (e.stage === 'in') {
-      const chunk = e.data.slice(e.pos, e.pos + 8);
+      const chunk = e.data.slice(e.pos, e.pos + this.max0);
       this.inFlight = { ep: 0, n: chunk.length };
       return UsbDevice.data(e.toggle, chunk);
     }
@@ -251,7 +259,7 @@ export class UsbDevice {
       if (f.status) { this.finish(f.now); return; }
       e.pos += f.n;
       e.toggle ^= 1;
-      if (f.n < 8 || e.pos >= e.length) e.stage = 'status-out';
+      if (f.n < this.max0 || e.pos >= e.length) e.stage = 'status-out';
       return;
     }
     this.toggle1 ^= 1;

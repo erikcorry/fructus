@@ -97,13 +97,13 @@ KINDS.stubborn = { ...KINDS.wheel, refuses: [0x0a, 0x0b] };
 export const MOUSE_KINDS = Object.keys(KINDS);
 
 export class UsbMouse extends UsbDevice {
-  constructor({ text = '', kind = 'wheel', start = 20, every = 20, unplug = null } = {}) {
+  constructor({ text = '', kind = 'wheel', start = 20, every = 20, unplug = null, fullSpeed = false, max0 } = {}) {
     const k = KINDS[kind];
     if (!k) throw new Error(`no kind of mouse '${kind}': ${MOUSE_KINDS.join(', ')}`);
     const descriptors = describe({ protocol: 2, report: k.report, size: k.size, product: 2 });
     if (k.device) Object.assign(descriptors, { DEVICE: k.device, CONFIG: k.config, HID: k.config.slice(18, 27) });
     super({ descriptors, start, unplug,
-            refuses: k.refuses });
+            refuses: k.refuses, fullSpeed, max0 });
     this.kind = k;
     this.liveButtons = 0;
     let at = start * MS, n = 0;

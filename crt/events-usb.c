@@ -22,8 +22,9 @@
    interrupts on, and works out from the time and the port what to do next.
 
    EACH CONNECTOR'S DEVICE GOES THROUGH
-       EMPTY      nothing, or nothing low speed, on the wire
-       DEBOUNCE   a low-speed device seen: 100 ms of it before touching it
+       EMPTY      nothing on the wire
+       DEBOUNCE   a device seen: 100 ms of it, at the one speed, before
+                  touching it
        RESET      the wire held at SE0, 15 ms: a bus reset
        RECOVER    10 ms for the device to come to
        ENUMERATE  the control transfers, `steps' below, one at a time
@@ -59,7 +60,16 @@
    not the port's number: &devices[k] was computed afresh at every use,
    13 times in answer alone.  And parse stays out of answer, whose
    registers it would otherwise take.  With the clock, these took the
-   code from 2,601 bytes to 2,076.  */
+   code from 2,601 bytes to 2,076.
+
+   FULL SPEED, with rtl/usbfs.sv: a device whose idle line has D+ high has
+   its connector's FRUCTUS_USB_FULL bit set from its reset until it goes,
+   and the port does the rest - the bit rate, the SOF in place of the bare
+   keep-alive.  What is the driver's is the size of a packet: endpoint 0's
+   is the device descriptor's bMaxPacketSize0, 8 to 64, and an answer may
+   be 67 bytes, the count of which is in the first byte's load.  No hubs,
+   so a device is on its connector's wire alone.  On rtl/usb.sv a
+   full-speed device never answers, and is DEAD after its three tries.  */
 #include <fructus/events.h>
 #include <fructus/usb.h>
 #include "usb-class.h"
@@ -119,6 +129,8 @@ struct device
   uint8_t address;
   uint8_t fails;                /* transactions unanswered in a row */
   uint8_t in;                   /* the transfer has a data stage in */
+  uint8_t full;                 /* the device is full speed */
+  uint8_t max0;                 /* endpoint 0's bMaxPacketSize0 */
   uint16_t length, got;         /* its wLength, and the bytes so far */
   uint16_t due;                 /* when it next wants something, in ms */
   uint16_t live;                /* when its wire was last seen not SE0 */
@@ -292,13 +304,12 @@ forget (struct device *d, uint16_t now)
   if (d->class)
     d->class->gone (d->port, now);
   int k = d->port;
-  uint8_t was = d->state;
-  *d = (struct device) { .port = k, .state = EMPTY, .live = now };
-  if (was == RESET)
-    {
-      controls &= ~(k ? FRUCTUS_USB_RESET1 : FRUCTUS_USB_RESET0);
-      __usb_ctrl = controls;
-    }
+  *d = (struct device) { .port = k, .state = EMPTY, .max0 = 8, .live = now };
+  uint16_t was = controls;
+  controls &= ~(k ? FRUCTUS_USB_RESET1 | FRUCTUS_USB_FULL1
+                  : FRUCTUS_USB_RESET0 | FRUCTUS_USB_FULL0);
+  if (controls != was)
+    __usb_ctrl = controls;
 }
 
 static void
@@ -384,7 +395,7 @@ advance (struct device *d, uint16_t now)
 static void
 answer (struct device *d, uint16_t s, uint16_t now)
 {
-  uint8_t a[16];
+  uint8_t a[FRUCTUS_USB_PACKET];
   unsigned n = 0;
   busy = -1;
   last = d->port;
@@ -392,9 +403,18 @@ answer (struct device *d, uint16_t s, uint16_t now)
     ;
   if (s & FRUCTUS_USB_EOP)
     {
+      /* The status's count stops at 15; then the first byte's load has
+         the whole count.  */
       n = (s >> FRUCTUS_USB_COUNT_SHIFT) & 15;
-      for (unsigned i = 0; i < n; i++)
-        a[i] = fructus_usb_getc ();
+      if (n)
+        {
+          uint16_t w = fructus_usb_getw ();
+          a[0] = w;
+          if (n == 15 && (w >> 8))
+            n = (w >> 8) < FRUCTUS_USB_PACKET ? w >> 8 : FRUCTUS_USB_PACKET;
+          for (unsigned i = 1; i < n; i++)
+            a[i] = fructus_usb_getc ();
+        }
     }
   if (d->state != ENUMERATE && d->state != RUN)
     return;
@@ -470,7 +490,10 @@ answer (struct device *d, uint16_t s, uint16_t now)
           parse (d, a[i]);
         else if (d->step == GET_REPORT && d->class->describe)
           d->protocol = d->class->describe (d->port, a[i]);
-      if (n - 3 < 8 || d->got >= d->length)
+        else if (d->step == GET_DEVICE && d->got == 7 && a[i] >= 8)
+          d->max0 = a[i];
+      /* A packet short of endpoint 0's size ends the stage.  */
+      if (n - 3 < d->max0 || d->got >= d->length)
         advance (d, now);
       else
         d->due = now;
@@ -510,18 +533,21 @@ watch (struct device *d, uint16_t now)
     case EMPTY:
       if (line == FRUCTUS_USB_NOTHING)
         tries[k] = 0;
-      if (line == FRUCTUS_USB_LOW_SPEED)
+      else
         {
           d->state = DEBOUNCE;
+          d->full = line == FRUCTUS_USB_FULL_SPEED;
           d->due = now + 100;
         }
       return;
     case DEBOUNCE:
-      if (line != FRUCTUS_USB_LOW_SPEED)
+      if (line != (d->full ? FRUCTUS_USB_FULL_SPEED : FRUCTUS_USB_LOW_SPEED))
         d->state = EMPTY;
       else if (reached (now, d->due))
         {
           controls |= k ? FRUCTUS_USB_RESET1 : FRUCTUS_USB_RESET0;
+          if (d->full)
+            controls |= k ? FRUCTUS_USB_FULL1 : FRUCTUS_USB_FULL0;
           __usb_ctrl = controls;
           d->state = RESET;
           d->due = now + 15;

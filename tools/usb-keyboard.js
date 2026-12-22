@@ -98,8 +98,9 @@ export const keyOf = (c) => keysOf(0, c)?.[0];
 const report = (mods, usage) => [mods, 0, usage, 0, 0, 0, 0, 0];
 
 export class UsbKeyboard extends UsbDevice {
-  constructor({ text = '', start = 20, hold = 15, every = 30, unplug = null } = {}) {
-    super({ descriptors: DESCRIPTORS, start, unplug, idleRate: 125, rest: report(0, 0), output: true });
+  constructor({ text = '', start = 20, hold = 15, every = 30, unplug = null, fullSpeed = false, max0 } = {}) {
+    super({ descriptors: DESCRIPTORS, start, unplug, idleRate: 125, rest: report(0, 0), output: true,
+            fullSpeed, max0 });
     let at = start * MS;
     let l = 0;                            // the layout, as control-space moves it
     for (const c of text) {

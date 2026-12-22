@@ -1,8 +1,10 @@
-/* fructus/usb.h - the low-speed USB host port, on two connectors.
+/* fructus/usb.h - the USB host port, on two connectors.
 
-   An option of the system's, rtl/usb.sv, built with FRUCTUS_USB; [cpu.io]
-   in isa/fructus.toml has the register map, and rtl/usb.sv's header the
-   whole of how it behaves.  The words are symbols in the linker scripts,
+   An option of the system's, rtl/usb.sv, built with FRUCTUS_USB, which is
+   low speed only; or rtl/usbfs.sv, with FRUCTUS_USBFS too, which has the
+   same registers and more, and talks to full-speed devices as well.
+   [cpu.io] in isa/fructus.toml has the register map, and the RTL's headers
+   the whole of how they behave.  The words are symbols in the linker scripts,
    for the reason fructus/display.h gives.
 
    THE PORT DOES PACKETS AND YOU DO TRANSACTIONS.  The port does NRZI, bit
@@ -57,6 +59,7 @@ extern volatile uint16_t __usb_ctrl;
    next byte received.  */
 #define FRUCTUS_USB_LAST       0x100  /* with a byte stored: a packet's last */
 #define FRUCTUS_USB_ENTRIES    15     /* bytes to send, or received, at most */
+#define FRUCTUS_USB_PACKET     67     /* rtl/usbfs.sv's most, PID to CRC16 */
 
 /* __usb_status.  EOP, TIMEOUT, FRAME and ERROR stay set until a 1 is
    written to them there, fructus_usb_clear; GO clears EOP and TIMEOUT.  */
@@ -87,6 +90,8 @@ extern volatile uint16_t __usb_ctrl;
 #define FRUCTUS_USB_GO           0x080  /* send what is stored, await an answer */
 #define FRUCTUS_USB_ACK_ANSWER   0x100  /* with GO: ACK an answer with a good CRC */
 #define FRUCTUS_USB_CLEAR        0x200  /* empty what is stored */
+#define FRUCTUS_USB_FULL0        0x400  /* rtl/usbfs.sv: connector 0's device is full speed */
+#define FRUCTUS_USB_FULL1        0x800  /* and connector 1's */
 #define FRUCTUS_USB_COMMANDS     (FRUCTUS_USB_GO | FRUCTUS_USB_ACK_ANSWER \
                                   | FRUCTUS_USB_CLEAR)
 
@@ -129,8 +134,9 @@ fructus_usb_clear (uint16_t events)
 }
 
 /* What is on the end of connector k's wire, from the pull-up a device has:
-   on D- a low-speed device, which this port speaks to; on D+ a full-speed
-   one, which it does not.  Neither: nothing, or a bus reset in progress.  */
+   on D- a low-speed device; on D+ a full-speed one, which only rtl/usbfs.sv
+   speaks to, with FRUCTUS_USB_FULL0 or 1 set.  Neither: nothing, or a bus
+   reset in progress.  */
 #define FRUCTUS_USB_NOTHING     0
 #define FRUCTUS_USB_LOW_SPEED   1
 #define FRUCTUS_USB_FULL_SPEED  2
@@ -192,6 +198,16 @@ static inline uint8_t
 fructus_usb_getc (void)
 {
   return (uint8_t) fructus_io_load (&__usb_data);
+}
+
+/* The next byte received, in bits 7:0, and with rtl/usbfs.sv the whole
+   count received, 0 - 127, in bits 14:8: its packets go to 67 bytes, and
+   the status's count stops at 15.  rtl/usb.sv's bits 14:8 are 0, and its
+   count never passes 15.  */
+static inline uint16_t
+fructus_usb_getw (void)
+{
+  return fructus_io_load (&__usb_data);
 }
 
 /* THE CRCS, which software makes for what it sends.  Both run over the

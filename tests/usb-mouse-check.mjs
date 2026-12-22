@@ -92,6 +92,9 @@ const same = (what, r, want) => {
 const jobs = [];
 for (const kind of MOUSE_KINDS)
   jobs.push(async () => same(`a ${kind} mouse`, await run('_mouse', '--usb-mouse', 'build/_moves', '--usb-mouse-kind', kind), events(kind, 0)));
+for (const kind of MOUSE_KINDS)
+  jobs.push(async () => same(`a full-speed ${kind} mouse`, await run('_mouse', '--usb-full-speed', '0', '--usb-mouse', 'build/_moves',
+                                                                    '--usb-mouse-kind', kind), events(kind, 0)));
 for (const n of [3, 5])
   jobs.push(async () => {
     const r = await run('_mouse', '--usb-mouse1', 'build/_moves', '--usb-mouse-kind', 'id', '--usb-noise', String(n));
@@ -128,5 +131,5 @@ await Promise.all([...Array(4)].map(async () => { while (jobs.length) await jobs
 for (const f of FILES) rmSync(`build/${f}`, { force: true });
 
 if (bad) { console.log(`FAIL  the mouse driver: ${bad} checks failed`); process.exit(1); }
-console.log(`ok    crt/events-usb-mouse.c: ${MOUSE_KINDS.join(', ')} mice, with noise, beside a keyboard, unplugged, `
+console.log(`ok    crt/events-usb-mouse.c: ${MOUSE_KINDS.join(', ')} mice, at both speeds, with noise, beside a keyboard, unplugged, `
           + 'with the ring full, and left alone; tools/x11-mouse.js');
