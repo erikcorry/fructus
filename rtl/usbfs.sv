@@ -38,10 +38,9 @@
 // levels that are steady by the time the other side looks.  The buffer to
 // send is a block RAM written on the one clock and read on the other.
 //
-// THE RECEIVER FOLLOWS THE DEVICE'S CLOCK, as rtl/usb.sv's does: a phase
-// accumulator, a bit 4096, adds INC_FS or INC_LS a clock and samples where
-// it carries, in a bit's middle; an edge on D+ sets it to half a bit, plus
-// the time since the edge, which of the two samples it came between tells.
+// THE RECEIVER STARTS AGAIN AT EVERY EDGE: it counts samples since the last
+// edge on D+, and tables say where in the count the bits' middles fall.
+// The edge's place, between which two samples it came, is in the count.
 // No more than seven bits go without an edge, so a device off by its 0.25%,
 // or a low-speed one by 1.5%, is a small part of a bit out by the next.
 // It listens only while an answer is awaited, so its own packets are not
@@ -108,57 +107,78 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
          frame_e = frame_s[2] ^ frame_s[1];
 
     // --- the lines -------------------------------------------------------------
-    // A flop after the pad's for each sample, then the pair the receiver uses.
-    logic [1:0] dpa1 = 2'b00, dpb1 = 2'b00, dma1 = 2'b00, dmb1 = 2'b00;
-    logic [1:0] dpa  = 2'b00, dpb  = 2'b00, dma  = 2'b00, dmb  = 2'b00;
-    always_ff @(posedge clk) begin
-        dpa1 <= dp_a; dpb1 <= dp_b; dma1 <= dm_a; dmb1 <= dm_b;
-        dpa <= dpa1; dpb <= dpb1; dma <= dma1; dmb <= dmb1;
-    end
-    // The connector talked to: its two samples, the earlier `0' and the later `1'.
-    wire p0 = dpa[port], p1 = dpb[port], m0 = dma[port], m1 = dmb[port];
-    logic pl = 1'b0;                         // the clock before's later D+
-    always_ff @(posedge clk) pl <= p1;
+    // A flop after the pad's for each sample, the pad's being the first of
+    // the two a synchroniser wants.
+    logic [1:0] dpa = 2'b00, dpb = 2'b00, dma = 2'b00, dmb = 2'b00;
+    always_ff @(posedge clk) begin dpa <= dp_a; dpb <= dp_b; dma <= dm_a; dmb <= dm_b; end
     wire rfs = fs[port];
+
+    // THE RECEIVER'S SAMPLES, two a step.  At full speed a step is a clock,
+    // and its samples the pad's two, at the rise and the fall after: 4.2 a
+    // bit.  Low speed ignores the DDR registers: a step is eight clocks, and
+    // its samples the later of every fourth clock's, so that its bit is 4.2
+    // samples too, and all that follows is the same.
+    logic [2:0] pre = 3'd0;
+    logic       hp = 1'b0, hm = 1'b0;        // low speed's first sample of a step
+    always_ff @(posedge clk) begin
+        pre <= pre + 3'd1;
+        if (pre == 3'd3) begin hp <= dpb[port]; hm <= dmb[port]; end
+    end
+    wire step = rfs || pre == 3'd7;
+    // The step's samples, the earlier `0' and the later `1'.
+    wire p0 = rfs ? dpa[port] : hp, m0 = rfs ? dma[port] : hm;
+    wire p1 = dpb[port], m1 = dmb[port];
+    logic pl = 1'b0;                         // the step before's later D+
+    always_ff @(posedge clk) if (step) pl <= p1;
     // J and K by speed: full speed's J is D+ high, low speed's D- high.
     wire se0_both = !p0 && !m0 && !p1 && !m1;
     wire k_both = rfs ? !p0 && m0 && !p1 && m1 : p0 && !m0 && p1 && !m1;
     wire j_both = rfs ? p0 && !m0 && p1 && !m1 : !p0 && m0 && !p1 && m1;
 
     // --- the bit clock ---------------------------------------------------------
-    // A bit is 4096.  INC a clock; an edge between the last clock's later
-    // sample and this one's earlier is three quarters of a clock old by the
-    // later, one between this clock's two a quarter.
-    localparam int INC_FS = (12000 * 4096 + CLK_KHZ / 2) / CLK_KHZ;
-    localparam int INC_LS = (1500 * 4096 + CLK_KHZ / 2) / CLK_KHZ;
-    localparam logic [12:0] EARLY_FS = 13'(2048 + (3 * INC_FS) / 4), LATE_FS = 13'(2048 + INC_FS / 4),
-                            EARLY_LS = 13'(2048 + (3 * INC_LS) / 4), LATE_LS = 13'(2048 + INC_LS / 4);
-    wire [12:0] inc = rfs ? 13'(INC_FS) : 13'(INC_LS);
-    logic [12:0] ph = 13'd0;
-    logic tick = 1'b0;
-    wire [12:0] ph_next = {1'b0, ph[11:0]} + inc;
-    // The tick, a clock on, with what it sampled: the level of D+ - the
-    // earlier sample if the middle passed more than a quarter of a clock ago,
-    // as that one was nearer it - and whether the line was SE0.  A bit's
-    // middle can fall in the clock that sees the next edge, half a bit on,
-    // when the edge's sample is the next one: the tick is still the bit's,
-    // and its level the one before the edge - if the middle came before the
-    // edge, as what is left of the accumulator past its carry tells: an
-    // edge seen late can leave it past the middle of a bit that never was.
-    // Not at a packet's first edge, after an idle line, which has left the
-    // accumulator anywhere.
-    logic rp = 1'b0, rse0 = 1'b0;
+    // A COUNT OF SAMPLES SINCE THE LAST EDGE ON D+, and tables of where in it
+    // the bits' middles fall: the k-th's at 4.2k + 2.1 samples after the edge,
+    // as the device's clock may be off by only 0.25% (1.5% at low speed),
+    // which over the seven bits at most between edges is a small part of a
+    // sample.  An edge between the last step's later sample and this one's
+    // earlier, `early', is half a sample before the earlier; one between this
+    // step's two, `late', half a sample before the later.  So by this step's
+    // later sample the count is 2 after an early edge, 1 after a late one,
+    // and two more each step with none.  It stops at 31, past the longest
+    // run, seven bits, and a run and an EOP's SE0: an idle line, or a long SE0,
+    // where no middle is.
+    //
+    // A step's tick says a bit's middle came in it, for the bit before the
+    // edge if it saw one: by the count the step began with, c, half a sample
+    // before which the last step ended, the next middle m (in samples since
+    // the edge, half a sample before the first one counted) is
+    //   with no edge:   at most c + 1.5, at the later sample; the earlier, at
+    //                   c + 0.5, the nearer if m < c + 1, and so the level's;
+    //   a late edge:    at most c + 1, where the edge is - the level the
+    //                   earlier sample's, from before it;
+    //   an early edge:  at most c - the level the last step's later sample's.
+    // Otherwise the bit before the edge had no middle left, and the step no
+    // tick.  Not at a packet's first edge, after an idle line.
+    function automatic [31:0] middles(input int upto);     // tenths past c
+        middles = 32'd0;
+        for (int c = 0; c < 31; c++)
+            for (int k = 0; k < 16; k++)
+                if (42 * k + 21 > 10 * c - 5 && 42 * k + 21 <= 10 * c + upto) middles[c] = 1'b1;
+    endfunction
+    localparam logic [31:0] MID_NONE = middles(15), MID_LATE = middles(10), MID_EARLY = middles(0);
+    logic [4:0] cnt = 5'd0;
+    logic tick = 1'b0, rp = 1'b0, rse0 = 1'b0;
     wire  e_early = pl != p0, e_late = p0 != p1;
-    wire [11:0] past = ph_next[11:0];        // since the middle, a clock INC
-    wire  in_bit = e_early ? past >= 12'((3 * inc) >> 2) : !e_late || past >= 12'(inc >> 2);
     logic [1:0] rs;
     always_ff @(posedge clk) begin
-        tick <= ph_next[12] && in_bit && !((e_early || e_late) && rs == 2'd0);
-        if (e_early)     ph <= rfs ? EARLY_FS : EARLY_LS;
-        else if (e_late) ph <= rfs ? LATE_FS : LATE_LS;
-        else             ph <= ph_next;
-        rp <= e_early ? pl : e_late ? p0 : past >= 12'(inc >> 2) ? p0 : p1;
-        rse0 <= !e_early && !e_late && se0_both;
+        tick <= 1'b0;
+        if (step) begin
+            tick <= (e_early ? MID_EARLY[cnt] : e_late ? MID_LATE[cnt] : MID_NONE[cnt])
+                    && !((e_early || e_late) && rs == 2'd0);
+            rp <= e_early ? pl : e_late || MID_LATE[cnt] ? p0 : p1;
+            rse0 <= !e_early && !e_late && se0_both;
+            cnt <= e_early ? 5'd2 : e_late ? 5'd1 : cnt >= 5'd29 ? 5'd31 : cnt + 5'd2;
+        end
     end
 
     // --- the buffers -------------------------------------------------------------
@@ -223,7 +243,7 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
 
             case (rs)
                 R_IDLE:
-                    if (listen && k_both) begin
+                    if (step && listen && k_both) begin
                         rs <= R_SYNC; lvl <= rfs;   // the J before it, D+'s
                         rx_w <= 7'd0; rx_r <= 7'd0; rxs_t <= !rxs_t;
                     end
@@ -239,7 +259,7 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                 R_DATA:
                     if (tick) begin
                         if (rse0) begin
-                            rs <= R_EOP; eop <= 1'b1; bc <= 3'd0;
+                            rs <= R_EOP; eop <= 1'b1;
                             crc_ok <= crc == 16'h800d;
                             ack_flag <= ack_want && crc == 16'h800d;
                         end else begin
@@ -259,10 +279,10 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                             end
                         end
                     end
-                R_EOP:                               // to its J, or four bits
-                    if (j_both || tick && bc == 3'd3) begin
+                R_EOP:                               // to its J, or 7.4 bits since an edge
+                    if (step && j_both || cnt == 5'd31) begin
                         rs <= R_IDLE; rxe_t <= !rxe_t;
-                    end else if (tick) bc <= bc + 3'd1;
+                    end
                 default: rs <= R_IDLE;
             endcase
         end
@@ -277,30 +297,30 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
     // CLK12'S SIDE: the transmitter, the transaction, the frame
     // =========================================================================
 
-    // What it takes from the other side: the toggles, and the control word's
-    // levels, which change only between transactions.
+    // What it takes from the other side: the toggles, through two flops; and
+    // the control word's levels and the ACK's flag, through one, as each
+    // changes only clocks before it is looked at - a flop gone metastable
+    // has settled by then.  The resets' too, which go to the pins.
     logic [2:0] go_s = 3'd0, rxs_s = 3'd0, rxe_s = 3'd0;
-    logic [1:0] rst_s = 2'b11, ackf_s = 2'd0, ka_s = 2'd0, port_s = 2'd0;
-    logic [1:0] fs_s0 = 2'd0, fs_s = 2'd0, f0_s0 = 2'd0, force12 = 2'd0;
+    logic [1:0] rst_s = 2'b11;
+    logic       ackf12 = 1'b0, ka12 = 1'b0, tport = 1'b0;
+    logic [1:0] fs12 = 2'd0, force12 = 2'd0;
     always_ff @(posedge clk12) begin
         rst_s <= {rst_s[0], rst};
         go_s <= {go_s[1:0], go_t}; rxs_s <= {rxs_s[1:0], rxs_t}; rxe_s <= {rxe_s[1:0], rxe_t};
-        ackf_s <= {ackf_s[0], ack_flag}; ka_s <= {ka_s[0], ka_en}; port_s <= {port_s[0], port};
-        fs_s0 <= fs; fs_s <= fs_s0; f0_s0 <= force_se0; force12 <= f0_s0;
+        ackf12 <= ack_flag; ka12 <= ka_en; tport <= port; fs12 <= fs; force12 <= force_se0;
     end
     wire rst12 = rst_s[1];
     wire go_e = go_s[2] ^ go_s[1], rxs_e = rxs_s[2] ^ rxs_s[1], rxe_e = rxe_s[2] ^ rxe_s[1];
-    wire tport = port_s[1];
 
-    // --- the frame: 12000 clocks, and its number ---------------------------------
-    function automatic [4:0] crc5(input [10:0] d);
-        logic [4:0] c; c = 5'h1f;
-        for (int i = 0; i < 11; i++) c = (c[0] ^ d[i]) ? (c >> 1) ^ 5'h14 : c >> 1;
-        crc5 = c ^ 5'h1f;
-    endfunction
-    logic [13:0] fcnt = 14'd0;
+    // --- the frame: 12000 clocks, 1500 of `div', and its number ------------------
+    // An SOF's eleven bits after its PID go out of `fnum' by their index, not
+    // through the shift register, and its CRC5 is made as they go, in `c5',
+    // which then goes out itself, inverted: as fructus_usb_crc5 makes it.
+    logic [10:0] fcnt = 11'd0;
     logic [10:0] fnum = 11'd0;
-    wire  fwrap = fcnt == 14'd11999;
+    logic [2:0]  div = 3'd0;
+    wire  fwrap = fcnt == 11'd1499 && div == 3'd7;
 
     // --- the transmitter -----------------------------------------------------------
     localparam int T_IDLE = 0, T_DATA = 1, T_SE0A = 2, T_SE0B = 3, T_J = 4;
@@ -310,16 +330,21 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
     logic [1:0]  src = S_BUF, sofb = 2'd0, tmask = 2'b00, gap = 2'd0;
     logic        tfs = 1'b0, tlvl = 1'b0, tlast = 1'b0, ending = 1'b0;
     logic [7:0]  tsh = 8'd0;
-    logic [2:0]  tbc = 3'd0, tones = 3'd0, div = 3'd0;
-    logic [4:0]  wcount = 5'd0;
-    logic [6:0]  tx_end = 7'd0;
+    logic [4:0]  c5 = 5'h1f;
+    logic [2:0]  tbc = 3'd0, tones = 3'd0;
     logic        go_req = 1'b0;
     logic [1:0]  job_ka = 2'b00, job_sof = 2'b00;   // the frame's, still to go
     initial begin done_t = 1'b0; err_t = 1'b0; frame_t = 1'b0; tmo12 = 1'b0; arm12 = 1'b0; tx_r = 7'd0; end
 
     wire be = tfs || div == 3'd7;            // a bit, at the packet's speed
+    // The bit going out: an SOF's from `fnum' and `c5' after its PID.
+    wire [3:0] si = {sofb[0], tbc};          // which of the SOF's sixteen
+    wire sof_bits = src == S_SOF && sofb[1];
+    wire sof_bit = si < 4'd11 ? fnum[si] : !c5[0];
+    wire tbit = sof_bits ? sof_bit : tsh[0];
     wire txing = ts != T_IDLE;
-    wire more = tx_r != tx_end;
+    // tx_w is the other clock's, and steady while a transaction is in hand.
+    wire more = tx_r != tx_w;
     wire free = xs == X_IDLE && !txing && gap == 2'd0;
     wire [1:0] sof_next = job_sof[0] ? 2'b01 : 2'b10;
 
@@ -337,7 +362,7 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
         st_src = S_BUF; st_mask = tmask; st_fs = tfs;
         if (go_ka) begin st_src = S_KA; st_mask = job_ka; st_fs = 1'b0; end
         else if (go_sof) begin st_src = S_SOF; st_mask = sof_next; st_fs = 1'b1; end
-        else if (go_buf) begin st_mask = tport ? 2'b10 : 2'b01; st_fs = fs_s[tport]; end
+        else if (go_buf) begin st_mask = tport ? 2'b10 : 2'b01; st_fs = fs12[tport]; end
         else if (go_ack) st_src = S_ACK;
     end
     wire st = go_ka || go_sof || go_buf || go_ack || go_next;
@@ -346,13 +371,13 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
         div <= div + 3'd1;
         if (rst12) begin
             ts <= T_IDLE; xs <= X_IDLE; gap <= 2'd0; go_req <= 1'b0; job_ka <= 2'b00;
-            job_sof <= 2'b00; tmo12 <= 1'b0; arm12 <= 1'b0; fcnt <= 14'd0; tx_r <= 7'd0;
+            job_sof <= 2'b00; tmo12 <= 1'b0; arm12 <= 1'b0; fcnt <= 11'd0; tx_r <= 7'd0;
         end else begin
             if (go_e) go_req <= 1'b1;
-            fcnt <= fwrap ? 14'd0 : fcnt + 14'd1;
+            if (div == 3'd7) fcnt <= fwrap ? 11'd0 : fcnt + 11'd1;
             if (fwrap) begin
                 frame_t <= !frame_t; fnum <= fnum + 11'd1;
-                if (ka_s[1]) begin job_ka <= ~fs_s & ~force12; job_sof <= fs_s & ~force12; end
+                if (ka12) begin job_ka <= ~fs12 & ~force12; job_sof <= fs12 & ~force12; end
             end
             if (be && gap != 2'd0) gap <= gap - 2'd1;
 
@@ -361,30 +386,28 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                 src <= st_src; tmask <= st_mask; tfs <= st_fs; sofb <= 2'd0;
                 ts <= st_src == S_KA ? T_SE0A : T_DATA;
                 tlvl <= 1'b0; tsh <= 8'h80; tlast <= 1'b0; tbc <= 3'd0; tones <= 3'd0;
-                ending <= 1'b0;
+                ending <= 1'b0; c5 <= 5'h1f;
                 if (go_ka) job_ka <= 2'b00;
                 if (go_sof) job_sof <= job_sof & ~sof_next;
                 if (go_buf) begin
-                    go_req <= 1'b0; xs <= X_SEND; tx_r <= 7'd0; tx_end <= tx_w; tmo12 <= 1'b0;
+                    go_req <= 1'b0; xs <= X_SEND; tx_r <= 7'd0; tmo12 <= 1'b0;
                 end
             end else if (be) case (ts)
                 T_DATA:
                     if (tones == 3'd6) begin tlvl <= !tlvl; tones <= 3'd0; end
                     else if (ending) ts <= T_SE0A;
                     else begin
-                        if (!tsh[0]) begin tlvl <= !tlvl; tones <= 3'd0; end
+                        if (!tbit) begin tlvl <= !tlvl; tones <= 3'd0; end
                         else tones <= tones + 3'd1;
                         tsh <= {1'b0, tsh[7:1]};
+                        if (sof_bits) c5 <= si < 4'd11 && (c5[0] ^ sof_bit) ? (c5 >> 1) ^ 5'h14 : c5 >> 1;
                         tbc <= tbc + 3'd1;
                         if (tbc == 3'd7) begin
                             if (tlast) ending <= 1'b1;
                             else case (src)
                                 S_ACK: begin tsh <= 8'hd2; tlast <= 1'b1; end
-                                S_SOF: begin
-                                    sofb <= sofb + 2'd1;
-                                    tsh <= sofb == 2'd0 ? 8'ha5 : sofb == 2'd1 ? fnum[7:0]
-                                                               : {crc5(fnum), fnum[10:8]};
-                                    tlast <= sofb == 2'd2;
+                                S_SOF: begin            // the PID, then two bytes' time
+                                    sofb <= sofb + 2'd1; tsh <= 8'ha5; tlast <= sofb == 2'd2;
                                 end
                                 default:
                                     if (more) begin
@@ -403,7 +426,7 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                     ts <= T_IDLE;
                     if (xs == X_SEND && src == S_BUF) begin
                         if (more) gap <= 2'd1;       // the next packet two bits on
-                        else begin xs <= X_WAIT; wcount <= 5'd0; end
+                        else begin xs <= X_WAIT; {tones, tbc} <= 6'd0; end
                     end else if (xs == X_ACK) xs <= X_DONE;
                 end
                 default: ts <= T_IDLE;
@@ -414,15 +437,16 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                 X_WAIT:
                     if (rxs_e) begin xs <= X_RX; arm12 <= 1'b0; end
                     else if (be) begin
-                        // 17 bits from the J's end.
-                        if (wcount == 5'd17) begin xs <= X_DONE; tmo12 <= 1'b1; arm12 <= 1'b0; end
-                        else wcount <= wcount + 5'd1;
+                        // 17 bits from the J's end, in the transmitter's
+                        // counters, idle until the ACK.
+                        if ({tones, tbc} == 6'd17) begin xs <= X_DONE; tmo12 <= 1'b1; arm12 <= 1'b0; end
+                        else {tones, tbc} <= {tones, tbc} + 6'd1;
                     end
                 X_RX:
                     if (rxe_e) begin
                         // At full speed the crossing has taken two or three
                         // bits of the 7.5 an ACK may take: no more.
-                        if (ackf_s[1]) begin xs <= X_ACK; gap <= tfs ? 2'd0 : 2'd2; end
+                        if (ackf12) begin xs <= X_ACK; gap <= tfs ? 2'd0 : 2'd2; end
                         else xs <= X_DONE;
                     end
                 X_DONE: begin xs <= X_IDLE; done_t <= !done_t; end
