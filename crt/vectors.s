@@ -60,7 +60,6 @@ __irq_line:
 __irq_uart_tx:
 __irq_usb:
 __irq_pin:
-__vectors_stop:
-        cli
-        halt
+__vectors_stop:                 ; interrupts are off, from the entry: no cli, which
+        halt                    ; would lose r5 to the debugger
         jmp     __vectors_stop

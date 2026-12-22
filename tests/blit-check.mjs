@@ -173,6 +173,7 @@ loop:   ld   r4, [r1]
         mov  r5, #0x${spec.cpu.io.irq_pin.toString(16)}
         st   r0, [r5, #0]          ; the irq pin may interrupt
         st   r0, [r4, #44]         ; the test bench pulls irq low when it sees this
+        mov  r5, #1
         sei
 irqw:   ld   r0, [r4, #40]         ; until the handler has run twice
         add  r0, r0, #-2

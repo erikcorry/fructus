@@ -1667,6 +1667,7 @@ module cpu (
             mu  <= mu + 3'd1;
             if (aphase) begin mar <= mar + {14'd0, mal, ~mal}; mlane <= maddr[0]; end
             if (mcap)   ldq <= mcv;
+            else if (uLQ == 3'd5) ldq <= {15'd0, ie};     // cli's
             else if (uLQ != 3'd0) ldq <= lqsrc;
             wsel <= khalf;
             weq <= uWE;
@@ -1686,6 +1687,15 @@ module cpu (
     localparam [15:0] IVECTOR = `FRUCTUS_VECTOR_IRQ0;
     logic        ie, ieo;
     assign ieq   = ieo;
+    // ie AND r5: cli's step 1 puts the old ie in ldq as it clears it, which
+    // step 2 writes to r5 as a load's word is written.  sei's r5, plus a
+    // block's step, is in ldq in its step 1 - ptrv, taken in the ALU cycle -
+    // and the step is even, so bit 0 is r5's.
+    //
+    // HOW THIS IS WRITTEN MATTERS TO THE MAPPER, b-game's above all: seven
+    // ways of saying it came to between 5255 and 5342 cells there, of 5280.
+    // This one - an arm of its own on ldq, not of lqsrc, and ie and ieo each
+    // choosing for itself - was the smallest or within 3 of it in every build.
     // THE PRODUCT OF aq AND bq, worked on every cycle and a cycle late: the ALU
     // takes it as op 14 in a mul's second, held cycle.  e_lsel, which op 14
     // has no other use for, says which half - see rtl/alu.sv's mul.  (clz and popcount chosen
@@ -1730,9 +1740,10 @@ module cpu (
         if (rst)                ie <= 1'b0;
         else if (uIE == 2'd1)   ie <= 1'b0;
         else if (uIE == 2'd2)   ie <= 1'b1;
+        else if (uIE == 2'd3)   ie <= ldq[0];
         // ie as it will be, unless a store is in its ALU cycle or its
         // routine next cycle: one in decode now, starting, or not done.
-        ieo <= ~rst & (uIE == 2'd1 ? 1'b0 : uIE == 2'd2 ? 1'b1 : ie)
+        ieo <= ~rst & (uIE == 2'd1 ? 1'b0 : uIE == 2'd2 ? 1'b1 : uIE == 2'd3 ? ldq[0] : ie)
              & ~(keep & d_useq & d_mst) & ~(mstart & e_mst) & ~(mact & mst & ~mdone);
     end
 

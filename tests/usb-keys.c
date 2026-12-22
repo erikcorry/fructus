@@ -66,11 +66,11 @@ keys (struct event *e, void *context)
     {
       /* Full at once: a transaction the driver has just started ends
          about 100 us on, and its event must find no room.  */
-      events_cli ();
+      uint16_t was = events_cli ();
       for (uint8_t n = 255; n; n >>= 1)
         while (event_put (EVENT_TYPES, n))
           ;
-      events_sei ();
+      events_sei (was);
     }
   uint32_t t = fructus_cycles ();
   while (fructus_cycles () - t < 5 * 25175ul)

@@ -49,7 +49,7 @@
 //     r1        add/r1_r0_r1, or/mov_r1_r0, mov/r1_zero, ldm
 //     r2        pop/r2, or/mov_r2_r0, mov/r2_zero
 //     r3        mov/r3_zero
-//     r5        stm
+//     r5        cli, stm
 //     sp (r6)   brk, rti, push, pop
 //     lr (r7)   brk, call, rti, pop/lr
 //

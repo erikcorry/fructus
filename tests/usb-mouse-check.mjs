@@ -72,12 +72,16 @@ const events = (kind, port) => {
     .map((m) => `m ${port} ${m.join(' ')}`).join('\n');
 };
 
-const FILES = ['_mouse', '_mouse.bin', '_mfull', '_mfull.bin', '_mkeys', '_mkeys.bin', '_moves', '_held', '_mtext'];
+// Whether a report comes while the ring is full, to be merged with the next,
+// turns on some tens of cycles: about one wait in four has none.  So four
+// waits, of which one must.
+const WAITS = [29900, 30000, 30100, 30200];
+const FILES = ['_mouse', '_mouse.bin', ...WAITS.flatMap((w) => [`_mfull${w}`, `_mfull${w}.bin`]), '_mkeys', '_mkeys.bin', '_moves', '_held', '_mtext'];
 writeFileSync('build/_moves', '# buttons dx dy wheel\n' + MOVES.map((m) => m.join(' ')).join('\n') + '\n');
 writeFileSync('build/_held', '1 3 4\n1 5 6\n' + '1 0 0\n'.repeat(10) + '7 0 0\n');
 writeFileSync('build/_mtext', 'keys\n');
 execFileSync('tools/fcc', ['-O2', 'tests/usb-mouse.c', '-o', 'build/_mouse']);
-execFileSync('tools/fcc', ['-O2', '-DFULL', 'tests/usb-mouse.c', '-o', 'build/_mfull']);
+for (const w of WAITS) execFileSync('tools/fcc', ['-O2', '-DFULL', `-DWAIT=${w}`, 'tests/usb-mouse.c', '-o', `build/_mfull${w}`]);
 execFileSync('tools/fcc', ['-O2', 'tests/usb-keys.c', '-o', 'build/_mkeys']);
 
 const run = (prog, ...args) => new Promise((done) => {
@@ -122,13 +126,16 @@ jobs.push(async () => {
   same('unplugged with a button down', r, 'm 0 1 3 4 0\nm 0 1 5 6 0\nm 0 0 0 0 0\nm 0 1 0 0 0\nm 0 7 0 0 0');
 });
 jobs.push(async () => {
-  const r = await run('_mfull', '--usb-mouse', 'build/_moves', '--usb-mouse-kind', 'wide');
-  const [, n, ...sums] = r.out.split(' ').map(Number);
   // int is 16 bits there.
   const want = [1, 2, 3].map((i) => made('wide').reduce((a, m) => a + m[i], 0) << 16 >> 16);
-  check('the ring full: exits 0', r.status === 0, `exit ${r.status} ${r.err}`);
-  check('the ring full: the sums', sums.join() === want.join(), `${r.out} where ${want.join(' ')} was made`);
-  check('the ring full: events merged', n < events('wide', 0).split('\n').length, r.out);
+  const rs = await Promise.all(WAITS.map((w) => run(`_mfull${w}`, '--usb-mouse', 'build/_moves', '--usb-mouse-kind', 'wide')));
+  const ns = rs.map((r) => {
+    const [, n, ...sums] = r.out.split(' ').map(Number);
+    check('the ring full: exits 0', r.status === 0, `exit ${r.status} ${r.err}`);
+    check('the ring full: the sums', sums.join() === want.join(), `${r.out} where ${want.join(' ')} was made`);
+    return n;
+  });
+  check('the ring full: events merged', Math.min(...ns) < events('wide', 0).split('\n').length, `${ns.join(' ')} events`);
 });
 jobs.push(async () => {
   const r = await run('_mkeys', '--usb-keyboard', 'build/_mtext', '--usb-mouse1', 'build/_moves');

@@ -252,6 +252,7 @@ const mix = {
   ldPtr:  keepIf(loads, (d) => noPtrWrite(d) && addrOf(d).every((r) => PTR.has(r))),
   ldAny:  keepIf(loads, noPtrWrite),
   st:     keepIf(stores, (d) => addrOf(d).every((r) => PTR.has(r))),
+  excs:   excs.filter((f) => f !== excs[2]),       // cli writes r5
   jumps:  jumps.filter((j) => !PTR.has(j.pinned)).map((j) =>
             j.jump === 'reg' && j.pinned === undefined
               ? { ...j, regs: [0, 2, 3, 4, ...(j.call ? [] : [7])] } : j),
@@ -323,6 +324,44 @@ const SOURCES = [
           stm  r3, r4
           ld   r0, [r5, #-5]
           ld   r2, [r5, #-1]
+          halt`,
+  // cli's r5 AND sei's: ie into r5 and back, nested as a critical section in
+  // a critical section is, and with r5 written just before the sei - by an
+  // ALU instruction, a load and cli itself - and read just after the cli, by
+  // an ALU instruction, a store and a branch.  Only bit 0 counts: a sei from
+  // 0xfffe leaves interrupts off, and from 0x8001 turns them on.  r0 - r4
+  // gather what each cli found.
+  `       mov  r1, #0x3000
+          mov  r5, #1
+          sei
+          cli
+          add  r0, r5, #0
+          cli
+          st   r5, [r1, #0]
+          sei
+          cli
+          add  r2, r5, r5
+          mov  r5, #0x8001
+          sei
+          cli
+          br   eq, r5, #1, on
+          mov  r4, #0xbad
+  on:     add  r3, r5, #0
+          mov  r5, #0xfffe
+          sei
+          cli
+          st8  r5, [r1, #2]
+          st   r0, [r1, #4]
+          ld   r5, [r1, #4]
+          sei
+          cli
+          sei
+          cli
+          add  r2, r2, r5
+          ld8  r5, [r1, #4]
+          sei
+          nop
+          nop
           halt`,
   // THE CYCLE COUNTER, [cpu.io] cycles: by word, by byte, by an odd word a
   // byte at a time, by ldm a word a cycle, and after a loop with taken
@@ -796,7 +835,7 @@ for (let p = 0; p < PROGRAMS; p++) {
     const picks = Array.from({ length: 40 }, () => {
       const r = rnd() % 20;
       return r < 5 ? pick(mix.ldPtr) : r < 6 ? pick(mix.ldAny) : r < 10 ? pick(mix.st)
-           : r < 13 ? pick(brs) : r < 15 ? pick(mix.jumps) : r < 16 ? pick(excs) : pick(mix.alu);
+           : r < 13 ? pick(brs) : r < 15 ? pick(mix.jumps) : r < 16 ? pick(mix.excs) : pick(mix.alu);
     });
     bytes = layout(picks).concat([HALT]);
     const w = safe(), near = () => w + (rnd() % 8);
@@ -1132,9 +1171,10 @@ const finalOf = ({ bytes, reg, io }, exact, blit = false) => {
   let cli = false;
   const alog = logAccesses(m);
   for (let guard = 0; !m.halted && guard < 5000; guard++) {
-    if (m.mem[m.pc] === excs[2].op) cli = true;
+    const flag = m.mem[m.pc] === excs[1].op || m.mem[m.pc] === excs[2].op;
     const at = m.guardAt, a0 = alog.length;
     m.step();
+    if (flag && !m.ie) cli = true;                 // a cli, or a sei from an even r5
     alog.push(...upward(alog.splice(a0)));
     if (exact && m.guardPending && m.guardAt !== at) m.guardAt -= 1;
   }

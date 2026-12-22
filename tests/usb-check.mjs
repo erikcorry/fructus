@@ -449,6 +449,7 @@ w1:     ld   r0, [r1, #${STAT}]
         st   r0, [r1]              ; the IN token, its last byte with bit 8
         mov  r0, #${C.go | C.ack | C.ie_eop}
         st   r0, [r1, #${CTRL}]
+        mov  r5, #1
         sei
 wd:     ld   r0, [r4, #14]
         br   eq, r0, #0, wd

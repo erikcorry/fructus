@@ -80,8 +80,8 @@
 #   pc                see below                          in `endian` order
 #   halted            set by `halt`
 #
-#   ie                the interrupt-enable flag, set by `sei` and cleared by
-#                     `cli`.  Write-only: nothing reads it back.
+#   ie                the interrupt-enable flag, 0 or 1: `cli` clears it and
+#                     leaves what it was in r5, and `sei` sets it from r5
 #   shadow_sp         where an exception parks the interrupted code's sp
 #   shadow_isp        where regular code parks the INTERRUPT stack pointer
 #   shadow_lr         where an exception parks the interrupted code's lr
@@ -1184,8 +1184,8 @@ values = [15, 0, 1, 2, 3, 4, 6, 8]
 #   0000_0111                st   r0, [sp, #0]          1 byte
 #   0000_1000                ret                        1 byte
 #   0000_1001                rti                        1 byte
-#   0000_1010                sei                        1 byte, ie = 1
-#   0000_1011                cli                        1 byte, ie = 0
+#   0000_1010                sei                        1 byte, ie = r5 & 1
+#   0000_1011                cli                        1 byte, r5 = ie; ie = 0
 #   0000_1100                push lr                    1 byte
 #   0000_1101                pop  lr                    1 byte
 #   0000_1110                push r0                    1 byte
@@ -3683,13 +3683,27 @@ semantics = "pc = R[a]"
 
 
 # --- sei / cli --------------------------------------------------------------
-# THE INTERRUPT-ENABLE FLAG IS WRITE-ONLY, and deliberately so.  There is no
-# instruction that reads it and no way to save and restore it, so a critical
-# section is `cli` ... `sei` and the code is expected to know which state it was
-# in.  A readable flag invites the save-and-restore idiom, which needs a
-# register to hold it and a conditional to act on it - and on a machine with
-# eight registers that is a real cost paid at every critical section, to buy
-# nesting that hand-written kernel code can simply not do.
+# cli LEAVES THE OLD FLAG IN r5, AND sei TAKES IT FROM THERE, so that a
+# critical section puts interrupts back as it found them: one inside another,
+# or in an interrupt handler, leaves them off.
+#
+#       cli                     ; r5 = 1 if they were on, 0 if off
+#       ...
+#       sei                     ; and back
+#
+# Nothing tests the flag, and the pair is two bytes and eight cycles, as when
+# neither touched a register; what it costs is r5 held across the section,
+# or saved if something in it needs r5 - a call may change it.  Before this
+# the flag could not be read at all, and a sei in a handler let the next
+# interrupt in, over the first one's shadows.
+#
+# TO TURN THEM ON, FOR THE FIRST TIME SAY, `mov r5, #1` before the sei.  Only
+# bit 0 counts.  To turn them off for good, cli, and r5 is lost.  rti sets the
+# flag whatever it was: a brk inside a critical section ends it.
+#
+# r5 because every caller gives it up already, and because the two have no
+# byte to name another in.  rtl/cpu.sv moves the bit through ldq, which takes
+# every routine's left-hand register as it starts, so it cost no cells.
 #
 # THEY ARE ONE BYTE, AT 0x0a AND 0x0b, among the one-byte instructions that
 # take more than a cycle.  They used to be in the control row, at the price of
@@ -3698,10 +3712,10 @@ semantics = "pc = R[a]"
 # long.
 [[insn]]
 mnemonic = "sei"
-summary  = "enable interrupts"
+summary  = "restore the interrupt enable from r5"
 operands = []
 syntax   = ""
-semantics = "ie = 1"
+semantics = "ie = r5 & 1"
 
   [[insn.form]]
   encoding = "0000_1010"
@@ -3709,10 +3723,10 @@ semantics = "ie = 1"
 
 [[insn]]
 mnemonic = "cli"
-summary  = "disable interrupts"
+summary  = "disable interrupts, the old enable in r5"
 operands = []
 syntax   = ""
-semantics = "ie = 0"
+semantics = "r5 = ie; ie = 0"
 
   [[insn.form]]
   encoding = "0000_1011"

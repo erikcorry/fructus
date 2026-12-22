@@ -133,12 +133,12 @@ int
 event_append (uint8_t type, const void *data, uint8_t n)
 {
   const uint8_t *s = data;
-  events_cli ();
+  uint16_t was = events_cli ();
   uint8_t *p = event_put (type, n);
   if (p)
     for (uint8_t i = 0; i < n; i++)
       p[i] = s[i];
-  events_sei ();
+  events_sei (was);
   return p != 0;
 }
 
@@ -146,7 +146,7 @@ struct event *
 event_next (void)
 {
   struct event *e = 0;
-  events_cli ();
+  uint16_t was = events_cli ();
   uint16_t t = E.tail;
   while (t != E.head)
     {
@@ -163,7 +163,7 @@ event_next (void)
         t = 0;
       E.tail = t;
     }
-  events_sei ();
+  events_sei (was);
   return e;
 }
 
@@ -214,7 +214,7 @@ events_start (void)
   if (!E.ring)
     events_init (default_ring, sizeof default_ring);
   __shadow_isp = (uint16_t) (uintptr_t) (interrupt_stack + sizeof interrupt_stack);
-  events_sei ();
+  events_sei (1);               /* on, whatever they were: they are off from reset */
 }
 
 /* IT SPINS WHEN THERE IS NOTHING TO DO, rather than halting.  `sei; halt'

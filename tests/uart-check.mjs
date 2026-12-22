@@ -129,6 +129,7 @@ ${ask(4, 'mb4')}
         st   r0, [r4, #18]         ; 0x3c
         mov  r0, #0x10
         st   r0, [r1, #${STAT}]    ; the interrupt on
+        mov  r5, #1
         sei
         mov  r0, #5
         st   r0, [r4, #${MB}]

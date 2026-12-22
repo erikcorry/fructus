@@ -639,7 +639,7 @@ export class Machine {
   classify(insn) {
     const sem = insn.semantics ?? '';
     return {
-      fixed:  /shadow_lr|shadow_sp/.test(sem) ? 7 : /^ie = [01]$/.test(sem) ? 4 : 0,
+      fixed:  /shadow_lr|shadow_sp/.test(sem) ? 7 : /\bie = /.test(sem) ? 4 : 0,
       memory: /M(8|16)\[/.test(sem),
       stores: sem.split(';').some((s) => /^\s*M(8|16)\[/.test(s.trim())),
       extra:  insn.extra_cycles ?? 0,

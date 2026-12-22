@@ -59,6 +59,7 @@ const src = `
         mov  r4, #${RESULT}
         mov  r0, #1
         st   r0, [r1, #6]          ; the line interrupt on, its flag cleared
+        mov  r5, #1
         sei
         mov  r2, #${ENTRIES}
 wait:   ld   r0, [r4, #0]

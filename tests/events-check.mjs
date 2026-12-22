@@ -55,9 +55,11 @@ const rx = /^rx events (\d+) bytes (\d+) lost (\d+)$/m.exec(out);
 check('every byte in an EVENT_RX, none lost to a full ring',
       rx && +rx[2] === input.length && rx[3] === '0', rx?.[0]);
 check('bytes coalesced behind the event held', rx && +rx[1] < input.length, rx?.[0]);
-const walk = Array.from({ length: 12 }, (_, k) => [-32, 96, 304, 488][k % 4]).join(' ');
+// From -32 or from 96, the two lines asked for first, whichever the beam was
+// before when the program got there.
+const walks = [0, 1].map((from) => Array.from({ length: 12 }, (_, k) => [-32, 96, 304, 488][(from + k) % 4]).join(' '));
 const lines = /^lines (.*)$/m.exec(out)?.[1];
-check('the line events walked round four lines on two words', lines === walk, lines);
+check('the line events walked round four lines on two words', walks.includes(lines), lines);
 const cost = /^cost (\d+)\/1000$/m.exec(out);
 check('the cost printed', cost);
 

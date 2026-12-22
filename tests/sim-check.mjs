@@ -323,7 +323,7 @@ const m = machine();
   const SRC = 0x2000;
   const run = (sei) => {
     writeFileSync('build/_irq.s', `start:  mov  r0, #0\n        mov  r1, #0\n        mov  r4, #20\n` +
-      (sei ? '        sei\n' : '') +
+      (sei ? '        mov  r5, #1\n        sei\n' : '') +
       'loop:   add  r0, r0, #1\n        br   ne, r0, r4, loop\ndone:   halt\n' +
       `handler: add r1, r1, #1\n        mov  r2, #${SRC}\n        st8  r1, [r2, #0]\n` +
       '        st   lr, [r2, #2]\n        st   sp, [r2, #4]\n        rti\n');

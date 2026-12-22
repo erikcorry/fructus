@@ -68,6 +68,9 @@ export function lhsOf(insn, form) {
   if (portB) reads.delete(portB);
   if (sp) return { kind: 'microcode', reg: regIndex(walked) };
   if (pcNamed) return { kind: 'microcode', reg: regIndex(pcNamed) };
+  // sei names its register too: ie = r5 & 1.
+  const flag = /^ie = ([a-z]\w*) & 1$/.exec(insn.semantics ?? '');
+  if (flag) return { kind: 'microcode', reg: regIndex(flag[1]) };
   if (reads.size > 1)
     throw new Error(`${insn.mnemonic}/${form.name}: port A would need ${[...reads].join(' and ')}`);
   if (reads.size === 0) return null;
@@ -224,9 +227,10 @@ export const ALU_ELSEWHERE = [
   [/^M(8|16)\[R\[a\] \+ (off|R\[b\])\] = R\[s\]$/,       'the address unit and the bus'],
   [/^pc = (lr|R\[a\]|target|pc \+ target)$/,             'the pc and its own adder'],
   [/^if \(/,                                            'rtl/compare.sv'],
-  // sei and cli move nothing at all: there is no operand, no result and no
-  // register write, only a flag that lives in the byte-serial core's ucode.sv.
-  [/^ie = [01]$/,                                       'no datapath'],
+  // sei and cli move one bit between ie and r5: tools/ucode.js's routines,
+  // through the sequencer's own paths.
+  [/^ie = r5 & 1$/,                                     'the sequencer, through ldq'],
+  [/^r5 = ie; ie = 0$/,                                 'the sequencer, through ldq'],
 ];
 export const ALU_LATER = new Set([]);
 

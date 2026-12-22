@@ -32,9 +32,9 @@ export const FIELDS = [
   ['KS',  8, 2, 'the register read this step: 0 .. 2 of the list, 3 a literal'],
   ['KH', 10, 1, "which half of it a store's next byte is - or, when KS is 3, lr and not sp"],
   ['SH', 11, 2, 'a shadow takes aq, the register read the step before: 1 shadow_sp, 2 shadow_lr, 3 shadow_isp'],
-  ['LQ', 13, 3, 'ldq takes: 1 the pc, 2 shadow_sp, 3 shadow_lr, 4 shadow_isp'],
+  ['LQ', 13, 3, 'ldq takes: 1 the pc, 2 shadow_sp, 3 shadow_lr, 4 shadow_isp, 5 ie'],
   ['WX', 16, 2, 'a register is written from ldq, through the ALU: 1 sp, 2 lr'],
-  ['IE', 18, 2, 'ie: 1 cleared, 2 set'],
+  ['IE', 18, 2, 'ie: 1 cleared, 2 set, 3 takes bit 0 of ldq'],
   ['RJ', 20, 2, 'the fetch goes to: 1 the vector, 2 aq, the register read the step before'],
   ['L',  22, 1, "C's byte is on mem_late, the word from two edges ago: blit mode"],
   ['M',  23, 1, "W's register takes the word arriving now, not the ALU's result"],
@@ -123,8 +123,14 @@ const EXCEPTIONS = {
   rti: [{ ...LR, LQ: 3, IE: 2 },
         { RJ: 2, WX: 2, ...SP, LQ: 2 },
         { SH: 3, WX: 1, D: 1 }],
-  sei: [{ IE: 2, R: 1, D: 1 }],
-  cli: [{ IE: 1, R: 1, D: 1 }],
+  //  ie = r5 & 1.  r5 is the row's left-hand register, in aq in the ALU cycle,
+  //  when ldq takes aq plus a block's step, for any routine.  The step is
+  //  even, so bit 0 of ldq is r5's in step 1.
+  sei: [{ IE: 3, R: 1, D: 1 }],
+  //  r5 = ie; ie = 0.  ldq takes the old ie as it clears, and r5, the row's
+  //  destination, is written as a loaded one is, a step before the next
+  //  instruction can read it.
+  cli: [{ LQ: 5, IE: 1, R: 1 }, { W: 1, D: 1 }],
   // mul, clz and popcount ran routines here once, taking their results into
   // ldq; the ALU stage holds them a second cycle now - rtl/cpu.sv.
 };

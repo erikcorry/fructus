@@ -268,16 +268,29 @@ uint8_t events_usb_mouse (void);
            "        rti\n"                                                    \
            "        .text\n")
 
-static inline void
+/* INTERRUPTS OFF, AND BACK AS THEY WERE: events_cli returns whether they
+   were on, which events_sei puts back, so that a section inside another -
+   or in a handler - leaves them off:
+
+       uint16_t was = events_cli ();
+       ...
+       events_sei (was);
+
+   events_sei (1) turns them on.  The value is in r5 at both instructions,
+   and wherever the compiler puts it in between.  */
+static inline uint16_t
 events_cli (void)
 {
-  __asm__ volatile ("cli" ::: "memory");
+  register uint16_t was __asm__ ("r5");
+  __asm__ volatile ("cli" : "=r" (was) : : "memory");
+  return was;
 }
 
 static inline void
-events_sei (void)
+events_sei (uint16_t was)
 {
-  __asm__ volatile ("sei" ::: "memory");
+  register uint16_t r5 __asm__ ("r5") = was;
+  __asm__ volatile ("sei" : : "r" (r5) : "memory");
 }
 
 #ifdef __cplusplus

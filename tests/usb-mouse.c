@@ -26,7 +26,7 @@ static int fillers;
 static void
 fill (void)
 {
-  events_cli ();
+  uint16_t was = events_cli ();
   for (uint8_t n = 255;; n >>= 1)
     {
       while (event_put (EVENT_USER, n))
@@ -34,7 +34,7 @@ fill (void)
       if (!n)
         break;
     }
-  events_sei ();
+  events_sei (was);
 }
 
 static void
@@ -45,7 +45,7 @@ filler (struct event *e, void *context)
   if (--fillers || (int32_t) (fructus_cycles () - until) > 0)
     return;
   uint32_t t = fructus_cycles ();
-  while (fructus_cycles () - t < 30000)         /* a frame is 25175 */
+  while (fructus_cycles () - t < WAIT)          /* 30000 or so: a frame is 25175 */
     ;
   fill ();
 }

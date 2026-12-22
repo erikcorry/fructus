@@ -70,9 +70,9 @@ check_ring (uint16_t size)
         {
           uint8_t c = rnd (256);
           uint16_t lost = fructus_events.lost;
-          events_cli ();
+          uint16_t was = events_cli ();
           event_rx (c);
-          events_sei ();
+          events_sei (was);
           if (fructus_events.lost == lost)
             model[m_head++ % 400] = (struct item) { EVENT_RX, 1, c };
         }
@@ -217,7 +217,7 @@ main (void)
      tools/fcc-run.mjs's input.  */
   uint32_t off = count_frame ();
   DISPLAY_LINE_IRQ_WORD = DISPLAY_LINE_IRQ_ON;
-  events_sei ();
+  events_sei (1);
   uint32_t on = count_frame ();
   events_cli ();
   if (event_next ())

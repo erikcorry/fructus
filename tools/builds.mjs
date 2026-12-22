@@ -31,7 +31,7 @@ export const BUILDS = {
   // backward taken, with no table, which is what makes it fit (5228 cells of
   // 5280 against 5486) and makes a program's cycles a property of its code:
   // a frame's budget can be counted.  On Model A too, which has the same pins.
-  // Warm-booted from the chooser: 5264 cells, with the palette RAM doing
+  // Warm-booted from the chooser: 5255 cells, with the palette RAM doing
   // the direct colours too (ideas/lut-savings.md 2).
   'b-game': {
     board: 'Model B, and Model A',
@@ -66,7 +66,7 @@ export const BUILDS = {
   // start the updater, bitstream 3.  The table predictor.  The USB host is
   // rtl/usbfs.sv, full speed too, so that any keyboard will do, and a
   // full-speed hub with devices of either speed behind it, PRE and all:
-  // 5277 cells of 5280, 21 block RAMs.
+  // 5257 cells of 5280, 21 block RAMs.
   'b-chooser': {
     board: 'Model B',
     summary: 'HDMI without sound, two USB connectors at full and low speed, SPI, J11; table predictor',
@@ -79,7 +79,7 @@ export const BUILDS = {
   // at once.  No sound - a buzzer for BEL perhaps, later.  The table
   // predictor, and no jmp ra table: the terminal has no dynamic dispatch.
   // Both screens are FRUCTUS_VGA beside FRUCTUS_HDMI, from the PLL's 25.2 MHz:
-  // 5243 cells of 5280, 20 block RAMs.
+  // 5230 cells of 5280, 20 block RAMs.
   'a-terminal': {
     board: 'Model A',
     summary: 'UART, USB, SPI; VGA and HDMI at once; table predictor',

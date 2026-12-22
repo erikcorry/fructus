@@ -37,7 +37,7 @@
 //     entry 28  pop/ldm 3 al late 6 bytes
 //     entry 29  sei          1 step
 //     entry 30  push/stm 3 al 6 bytes
-//     entry 31  cli          1 step
+//     entry 31  cli          2 steps
 //
 // THE WORD
 //
@@ -51,9 +51,9 @@
 //     9:8    KS  the register read this step: 0 .. 2 of the list, 3 a literal
 //     10     KH  which half of it a store's next byte is - or, when KS is 3, lr and not sp
 //     12:11  SH  a shadow takes aq, the register read the step before: 1 shadow_sp, 2 shadow_lr, 3 shadow_isp
-//     15:13  LQ  ldq takes: 1 the pc, 2 shadow_sp, 3 shadow_lr, 4 shadow_isp
+//     15:13  LQ  ldq takes: 1 the pc, 2 shadow_sp, 3 shadow_lr, 4 shadow_isp, 5 ie
 //     17:16  WX  a register is written from ldq, through the ALU: 1 sp, 2 lr
-//     19:18  IE  ie: 1 cleared, 2 set
+//     19:18  IE  ie: 1 cleared, 2 set, 3 takes bit 0 of ldq
 //     21:20  RJ  the fetch goes to: 1 the vector, 2 aq, the register read the step before
 //     22     L   C's byte is on mem_late, the word from two edges ago: blit mode
 //     23     M   W's register takes the word arriving now, not the ALU's result
@@ -227,7 +227,7 @@ module ucode (
         rom[8'hc5] = 32'h00000000;
         rom[8'hc6] = 32'h00000000;
         rom[8'hc7] = 32'h00000000;
-        rom[8'he8] = 32'h0008000c;
+        rom[8'he8] = 32'h000c000c;
         rom[8'he9] = 32'h00000000;
         rom[8'hea] = 32'h00000000;
         rom[8'heb] = 32'h00000000;
@@ -243,8 +243,8 @@ module ucode (
         rom[8'hf5] = 32'h00000000;
         rom[8'hf6] = 32'h00000000;
         rom[8'hf7] = 32'h00000000;
-        rom[8'hf8] = 32'h0004000c;
-        rom[8'hf9] = 32'h00000000;
+        rom[8'hf8] = 32'h0004a004;
+        rom[8'hf9] = 32'h00000018;
         rom[8'hfa] = 32'h00000000;
         rom[8'hfb] = 32'h00000000;
         rom[8'hfc] = 32'h00000000;

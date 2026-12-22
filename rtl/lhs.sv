@@ -53,7 +53,7 @@
 //               xor/r0_not, or/mov_r1_r0, or/mov_r2_r0, add/inc_r0,
 //               add/dec_r0, add/inc2_r0, shl/r0_dbl
 //     r1        or/mov_r0_r1, ldm
-//     r5        stm
+//     r5        sei, stm
 //     sp (r6)   ld/r0_sp, st/r0_sp, push, pop
 //     lr (r7)   ret, rti
 //
