@@ -911,7 +911,7 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
 | `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5263 cells, 20 block RAMs |
 | `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: a-terminal's hardware, with [the chooser](chooser/README.md) |
-| `b-chooser` | Model B | HDMI | none | USB ×2, SPI | the table | 25.2 MHz | **ready**: 5076 cells, 20 block RAMs |
+| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | **ready**: 5260 cells, 21 block RAMs |
 
 - **`b-game`** is for games.
   - **Hardware:** HDMI with its sound (sound off is plain DVI), two USB
@@ -975,7 +975,10 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 - **`b-chooser`** is Model B's bitstream 0, with the same chooser program.
   - **Hardware:** HDMI without sound, both USB connectors and the SPI port.
     Model B has no DACs or FT2232H, so there is no VGA and no UART, and the
-    chooser has no use for sound.
+    chooser has no use for sound. The USB host is `rtl/usbfs.sv`, which
+    talks to full-speed devices as well as low-speed ones.
+  - **Still needed:** full speed in the USB driver, `crt/events-usb.c`;
+    until then only low-speed keyboards work.
   - **The same program:** without a UART its registers are plain memory, so
     the chooser's UART lines go nowhere and nothing arrives.
   - **Room:** 204 cells and 10 block RAMs spare.
