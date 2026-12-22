@@ -115,6 +115,12 @@ export function pinFile(o, out) {
 // and on most where it did not; 30.80 MHz against 29.87 on the same tree,
 // main's 30.62 against 30.73.  So map_luts is spelled out here, with that one
 // change - the rest is synth_ice40's own script.
+//
+// TIMING=1 FOR THE MODELS.  From yosys 0.72 abc9_model.v keeps its cells'
+// timing behind `ifdef TIMING, and synth_ice40 reads it with -DTIMING=1;
+// without it abc9 stops at the carry wrapper, "has no timing".  0.70's file
+// has no TIMING in it, so the define changes nothing there: both make the
+// same netlist they did.
 const ABC9 = '&scorr;&sweep;&dc2;&dch,-r;&ps;&if,-W,250,-v;&mfs';
 
 // Writes out/top.json and out/top.stat; returns count(cell), the whole
@@ -125,7 +131,7 @@ export async function synthesize(o, out) {
   await run('yosys', ['-q', '-p',
     `read_verilog -sv ${defines(o)}${files.join(' ')}; `
     + `synth_ice40 -top top -run :map_luts; `
-    + `read_verilog -D ICE40_HX -icells -lib -specify +/ice40/abc9_model.v; abc9 -W 250 -script +${ABC9}; `
+    + `read_verilog -D ICE40_HX -DTIMING=1 -icells -lib -specify +/ice40/abc9_model.v; abc9 -W 250 -script +${ABC9}; `
     + `ice40_wrapcarry -unwrap; techmap -map +/ice40/ff_map.v; clean; opt_lut -tech ice40; `
     + `synth_ice40 -top top -run map_cells:; write_json ${out}/top.json; `
     + `tee -o ${out}/top.stat stat`]);
