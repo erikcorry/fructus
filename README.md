@@ -976,9 +976,8 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
   - **Hardware:** HDMI without sound, both USB connectors and the SPI port.
     Model B has no DACs or FT2232H, so there is no VGA and no UART, and the
     chooser has no use for sound. The USB host is `rtl/usbfs.sv`, which
-    talks to full-speed devices as well as low-speed ones.
-  - **Still needed:** full speed in the USB driver, `crt/events-usb.c`;
-    until then only low-speed keyboards work.
+    talks to full-speed devices as well as low-speed ones, and
+    `crt/events-usb.c` drives both, with no hub between.
   - **The same program:** without a UART its registers are plain memory, so
     the chooser's UART lines go nowhere and nothing arrives.
   - **Room:** 204 cells and 10 block RAMs spare.
