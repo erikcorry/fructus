@@ -31,12 +31,14 @@ B=$root/build
 # include paths and the runtime library together, because on this target none
 # of the three is found by default.
 #
-# THE TWO LIBRARY PATHS ARE BOTH REQUIRED.  GCC was configured to look for its
+# THE LIBRARY PATHS ARE ALL REQUIRED.  GCC was configured to look for its
 # C++ headers under $HOME/fructus-tools, which build-gcc.sh never installs to,
 # so xg++ finds NOTHING on its own - `xg++ -E -v' reports only gcc/include and
 # gcc/include-fixed.  The first path is the library's headers; the second holds
 # bits/c++config.h, which is generated per target, and <type_traits> does not
-# compile without it.
+# compile without it.  And a third for <new>, <initializer_list>, <compare>
+# and <typeinfo>, which are libsupc++'s own and stay in its source directory
+# until an install: <atomic> and <memory> want <new>.
 #
 # AND THEY ARE -isystem, BEHIND crt/include, NOT -I.  Every -I directory is
 # searched before every -isystem one, wherever it stands on the command line,
@@ -99,7 +101,8 @@ if [ -x $B/gcc/gcc/xgcc ]; then
     L3=$B/gcc/fructus-elf/libstdc++-v3
     CCC="$B/gcc/gcc/xgcc -B$B/gcc/gcc/ -B$X/ -isystem $root/crt/include"
     CXXC="$B/gcc/gcc/xg++ -B$B/gcc/gcc/ -B$X/ -isystem $root/crt/include \
-          -isystem $L3/include -isystem $L3/include/fructus-elf $CXXF"
+          -isystem $L3/include -isystem $L3/include/fructus-elf \
+          -isystem $root/vendor/gcc/libstdc++-v3/libsupc++ $CXXF"
     LSUPCXX=-L$L3/libsupc++/.libs
     LGCC=-L$B/gcc/fructus-elf/libgcc
     crtbase=$B/crt

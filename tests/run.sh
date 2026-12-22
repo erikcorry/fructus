@@ -153,6 +153,9 @@ if node tests/display-check.mjs; then :; else fail=1; fi
 # crt/events.c, the event queue, with the UART's and the line interrupts;
 # skips without the compiler.
 if node tests/events-check.mjs; then :; else fail=1; fi
+# GCC's atomic operations, with an interrupt at every instruction; skips
+# without the compiler.
+if node tests/atomic-check.mjs; then :; else fail=1; fi
 # teletext/rx.h's protocol, through the event queue; skips without the compiler.
 if node teletext/rx-check.mjs; then :; else fail=1; fi
 # terminal/terminal.cc, bytes to cells, on the host and on Fructus.

@@ -266,13 +266,14 @@ the case against.
 - r6: sp, stack pointer
 - r7: lr, return address
 
-Atomic operations - `__atomic_*`, C's `_Atomic`, C++'s `std::atomic` - are
-`cli`, the operation, `sei`: inline for a byte or a word, and in
+Atomic operations - `__atomic_*` and the older `__sync_*`, C's `_Atomic`,
+C++'s `std::atomic` - are `cli`, the operation, `sei`: inline for a byte or a
+word, and in
 `libgcc/config/fructus/atomic.c` for anything wider. A byte's or word's load
-or store needs neither, being one access. Nothing can read the interrupt
-flag, so the `sei` is unconditional: an atomic between a program's own `cli`
-and `sei` ends that section early, and **one in an interrupt handler is not
-safe yet**, since it lets another interrupt in on top of the first.
+or store needs neither, being one access. `cli` leaves the old interrupt flag
+in r5 and `sei` puts it back, so an atomic between a program's own `cli` and
+`sei`, or in an interrupt handler, leaves interrupts off, as it found them.
+For anything longer, `fructus/atomic.h` has avr-libc's `ATOMIC_BLOCK`.
 `tests/atomic-check.mjs` interrupts each operation at every instruction.
 
 ### The C library and the drivers in it
@@ -312,6 +313,7 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 | Header | The device | Its code |
 |---|---|---|
 | `uart.h` | the serial line: send, receive, baud rate | inline in the header; `putchar`, and so `printf`, is in `libc.a` |
+| `atomic.h` | none: `ATOMIC_BLOCK`, a block with interrupts off | inline |
 | `events.h` | the event queue and event loop, and the drivers that feed it: UART bytes and display lines | `libc.a`: `crt/events.c` and a member per driver |
 | `display.h` | the display's registers and frame buffers | inline |
 | `pointer.h` | a mouse pointer in sprite 0, moved by the mouse's events | `libc.a`: `crt/pointer.c` |
