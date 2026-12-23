@@ -69,8 +69,8 @@ with a magic value would be safer but costs more flops; this is to decide.
   by then address 0 holds the program's code.
 - Measured: 10 LUT4, 14 cells in b-game.  A first version with a 3-bit
   counter of its own, holding rst, boot, n and sh, needed 23 and did not
-  place (5283).  The one built counts in spiboot's own `n`: the first boot
-  runs with the flash deselected and restarts at cycle 7.
+  place (5283).  The one built counts in spiboot's own `n`: it
+  samples in cycle 7 of the pass that wakes the flash, before the read.
 - An option, so the chooser's bitstream doesn't pay for it: FRUCTUS_WARMBOOT
   or a parameter on spiboot, set per build in tools/builds.mjs.
 

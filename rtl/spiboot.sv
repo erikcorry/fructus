@@ -12,6 +12,15 @@
 // place.  A chooser, or anything else bigger than one image, is a program
 // that image runs.
 //
+// THE FLASH IS WOKEN FIRST.  The FPGA's own configuration ends by putting it
+// in deep power-down, unless icepack is told -s, and there it hears nothing
+// but 0xab; a program may have left it so too.  So every boot begins with a
+// pass of the count, `wake', that sends 0xab - selected for 128 cycles, the
+// flash answering its ID, which nothing reads - and then leaves it deselected
+// for 128, some 5 us, where a W25Q32JV wants 3.  The count then starts again
+// for the read, and the cycles below are counted from there.  One awake
+// already takes 0xab as nothing.  tests/reboot-check.mjs.
+//
 // ONE READ COMMAND, 0x03 and a 24-bit address, and then the flash streams for
 // as long as it is clocked.  SINGLE SPI AT THE PROCESSOR'S CLOCK: `sck_en` is
 // the second half of a DDR output - tools/fpga-system.sv's SB_IO - so the
@@ -41,12 +50,12 @@
 // whatever drives `go' need hold nothing for the 32 cycles of the command.
 //
 // WARM, A BITSTREAM STARTED BY SB_WARMBOOT from the chooser's, bitstream 0
-// (tools/builds.mjs's `warmboot').  Its first boot after configuration
-// starts with the flash deselected, and in cycle 7 takes the memory's word 0,
-// which is there under reset since the processor's address is 0.  The
-// chooser left {~page, page} there: a good one boots again at its page, and
-// any other word sets `home', which goes back to bitstream 0.  Only the first
-// boot looks, as by the next address 0 is the program's.  ideas/warmboot.md.
+// (tools/builds.mjs's `warmboot').  In cycle 7 of its first wake after
+// configuration it takes the memory's word 0, which is there under reset
+// since the processor's address is 0.  The chooser left {~page, page} there:
+// a good one is the page to read, and any other word sets `home', which goes
+// back to bitstream 0.  Only the first boot looks, as by the next address 0
+// is the program's.  ideas/warmboot.md.
 //
 // THE END IS A RESET.  The processor's last byte is written in cycle
 // T0 + 8 BYTES - 3, and it is reset in cycle T0 + 8 BYTES, before mar - which
@@ -89,10 +98,12 @@ module spiboot #(
     // simulation an unknown `go' in the first cycle, before the system's
     // write path has settled, starts nothing.
     wire          go_ok = go & done;
-    // WARM: the first boot after configuration starts with the flash
-    // deselected, and in its cycle 7 the memory's word 0, there under reset,
-    // is read as {~page, page}.  A good one boots again at its page; any
-    // other goes home, to bitstream 0.
+    // The first pass of a boot, waking the flash; `turn' ends it.
+    logic         wake = 1'b1;
+    wire          turn = wake & n[8];
+    // WARM: in cycle 7 of the first wake after configuration the memory's
+    // word 0, there under reset, is read as {~page, page}.  A good one is the
+    // page to read; any other goes home, to bitstream 0.
     logic         first = WARM;
     wire          rec = WARM & first & (n[2:0] == 3'd7);
     wire          rec_ok = rec & (word0[15:8] == ~word0[7:0]);
@@ -101,12 +112,14 @@ module spiboot #(
         if (rec) first <= 1'b0;
         home <= home | (rec & ~rec_ok);
     end
-    wire          again = start | go_ok | rec_ok;
-    // The page as it will be: the command is loaded on `again''s own edge,
-    // which is the one that sets the page, and a `go' lasts only that cycle.
+    wire          fresh = start | go_ok;
+    wire          again = fresh | turn;
+    // The page is set as the wake begins, or during it, and the read's
+    // command is loaded as it ends: 0xab and 0x03 differ in three bits, and
+    // what follows 0xab is nothing to the flash.
     wire  [7:0]   next_page = start ? HOME : go_ok ? go_page : rec_ok ? word0[7:0] : page;
-    wire  [31:0]  cmd = {8'h03, next_page, 16'h0000};
-    logic [31:0]  sh = {8'h03, HOME, 16'h0000};
+    wire  [31:0]  cmd = {fresh ? 8'hab : 8'h03, page, 16'h0000};
+    logic [31:0]  sh = {8'hab, HOME, 16'h0000};
     logic [7:0]   sr;
     initial begin rst = 1'b1; boot = 1'b1; on = 1'b0; mosi = 1'b0; end
 
@@ -114,12 +127,13 @@ module spiboot #(
         page <= next_page;
         if (again)     begin n <= '0; done <= 1'b0; end
         else if (!done) begin n <= n + 1'b1; if (n == W'(END + 3)) done <= 1'b1; end
-        on   <= ~again & ~(WARM & first) & ~done & (n < W'(SPI));
-        sh   <= (again | done) ? cmd : {sh[30:0], 1'b0};
+        wake <= fresh | (wake & ~turn);
+        on   <= ~again & ~(wake & n[7]) & ~done & (n < W'(SPI));
+        sh   <= again ? cmd : {sh[30:0], 1'b0};
         mosi <= sh[31];
         sr   <= {sr[6:0], miso};
         if (n[2:0] == 3'd1) byte_q <= sr;  // cycles 41 + 8m
-        rst  <= again | (~done & (n < W'(T0 - 1) | n >= W'(END - 1)));
+        rst  <= again | wake | (~done & (n < W'(T0 - 1) | n >= W'(END - 1)));
         boot <= again | (~done & (n < W'(END)));
     end
 endmodule

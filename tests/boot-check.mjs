@@ -14,7 +14,8 @@
 // of it, rtl/cpu.sv's boot loop stores it, and the processor is reset and
 // runs it.  What is checked:
 //
-//   - the flash saw one read command, 0x03 and the image's offset;
+//   - the flash was selected twice, for the 0xab that wakes it and for one
+//     read command, 0x03 and the image's offset;
 //   - the processor's two SPRAMs hold all 64 KB of the image, byte for byte,
 //     once the processor is out of its boot loop - so not a byte was skipped,
 //     doubled or shifted, and the last did not wrap round onto the first;
@@ -26,18 +27,18 @@
 //
 // With --spi, A SOFT BOOT as well: the first image's program, having summed,
 // stores page 0x20 to [cpu.io] spi_boot, the chooser's way to start an
-// entry.  The flash then sees a second read command, at 0x200000; the
+// entry.  The flash is then woken and read again, at 0x200000; the
 // second image, different bytes, is all in place, with the first's I/O-page
 // bytes again setting no mode; and its program sums, stores 0x0121 to
 // spi_boot - a warm boot into bitstream 1 at page 0x21 - and halts.
 // SB_WARMBOOT's BOOT is then high with S1:S0 = 01, and the flash saw no
-// third command: the warm boot leaves spiboot alone.
+// third read: the warm boot leaves spiboot alone.
 //
 //   node tests/boot-check.mjs --warm [--bad]
 //
 // A BITSTREAM STARTED BY SB_WARMBOOT, built with FRUCTUS_WARMBOOT: the
 // processor's SPRAM comes up holding the chooser's record at word 0,
-// {~0x20, 0x20}, and spiboot's one command reads page 0x20's image, which
+// {~0x20, 0x20}, and spiboot's one read command is page 0x20's image, which
 // is all in place and runs.  With --bad the word is no record, and BOOT
 // rises with S1:S0 = 00: back to bitstream 0.
 //
@@ -258,7 +259,7 @@ if (!booted || !bad || !mode || !end) {
   process.exit(1);
 }
 const want = (0x03000000 | (WARM ? PAGE2 << 16 : OFFSET)).toString(16).padStart(8, '0');
-if (booted[1] !== '1') fails.push(`the flash was selected ${booted[1]} times, not once`);
+if (booted[1] !== '2') fails.push(`the flash was selected ${booted[1]} times, not twice, to wake and to read`);
 if (booted[2] !== want) fails.push(`the flash's command was ${booted[2]}, not ${want}`);
 if (bad[0] !== '0') fails.push(`${bad[0]} words of the 32768 differ from the image:\n` +
   out.split('\n').filter((l) => l.startsWith('WORD ')).map((l) => `        ${l}`).join('\n'));
@@ -279,16 +280,16 @@ if (SPI && !WARM) {
   else {
     if (parseInt(first[1], 16) !== sum) fails.push(`the first program's sum was ${first[1]}, not ${hex4(sum)}`);
     if (+first[0] >= 20000) fails.push('the store to spi_boot started no boot');
-    if (again[1] !== '2') fails.push(`the flash was selected ${again[1]} times by the second boot's end, not twice`);
+    if (again[1] !== '4') fails.push(`the flash was selected ${again[1]} times by the second boot's end, not four`);
     if (again[2] !== want2) fails.push(`the soft boot's command was ${again[2]}, not ${want2}`);
     if (bad2[0] !== '0') fails.push(`${bad2[0]} words of the 32768 differ from the second image`);
     if (mode2.join('') !== '0000') fails.push(`the second image's bytes set a mode: ${mode2.join(' ')}`);
     if (parseInt(end[3], 16) !== sum2) fails.push(`the second program's sum was ${end[3]}, not ${hex4(sum2)}`);
   }
   const warm = line('WARM');
-  if (!warm || warm.slice(0, 3).join('') !== '101' || warm[3] !== '2' || warm[4] !== '0')
+  if (!warm || warm.slice(0, 3).join('') !== '101' || warm[3] !== '4' || warm[4] !== '0')
     fails.push(`after the store of 0x0121, SB_WARMBOOT's BOOT S1 S0, the flash's commands and boot were `
-             + `${warm?.join(' ')}, not 1 0 1 2 0`);
+             + `${warm?.join(' ')}, not 1 0 1 4 0`);
 }
 
 if (fails.length) {

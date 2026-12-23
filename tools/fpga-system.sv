@@ -483,14 +483,21 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     wire pal_we  = rw && addr_w[7:0] == 8'ha2;
     wire pat_we  = rw && addr_w[7:0] == 8'ha6;
     wire attr_we = rw && addr_w[7:0] == 8'haa;
-    always_ff @(posedge clk) if (rw) begin
-        if (addr_w[7:0] == 8'h80) begin
+    // THE MODE IS CLEARED BY RESET, as at power-up, and the soft boot's reset
+    // comes before its first byte: left in BLIT or WRITETHRU, `fb_st' kept the
+    // image's top half out of ram_hi, and the program booted found a mode it
+    // had not chosen.  The palette, the font's address and the timing stay
+    // as they were.  tests/reboot-check.mjs.
+    always_ff @(posedge clk)
+        if (rst) {want_a, copy, blit, fb_st, late_m} <= 5'd0;
+        else if (rw && addr_w[7:0] == 8'h80) begin
             want_a <= wword_w[2];
             fb_st <= wword_w[1];
             {blit, copy} <= wword_w[1:0] == 2'd1 ? {1'b0, wword_w[2]}
                           : wword_w[1:0] == 2'd2 ? 2'b10 : 2'b00;
             late_m <= wword_w[3] || wword_w[1:0] == 2'd2;
         end
+    always_ff @(posedge clk) if (rw) begin
         if (addr_w[7:0] == 8'h82) font <= wword_w[14:0];
         if (addr_w[7:0] == 8'ha0) pal_i  <= wword_w[8:0];
         if (addr_w[7:0] == 8'ha4) pat_i  <= wword_w[9:0];
