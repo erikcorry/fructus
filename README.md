@@ -916,13 +916,16 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 `b-chooser`. The builds for the other slots are started from it by
 `SB_WARMBOOT` ([`ideas/warmboot.md`](ideas/warmboot.md)):
 
-| Build | Board | Display | Sound | I/O | Branch prediction | Clock | State |
-|---|---|---|---|---|---|---|---|
-| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5239 cells of 5280, 29 block RAMs of 30 |
-| `a-game` | Model A | VGA and HDMI at once | the jack | USB ×2 at full and low speed, SPI | backward taken | 25.2 MHz | **ready**: 5186 cells, 28 block RAMs |
-| `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
-| `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5233 cells, 20 block RAMs |
-| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | **ready**: 5254 cells, 21 block RAMs |
+| Build | Board | Display | Sound | I/O | Branch prediction | Clock | Logic cells | Block RAMs |
+| --- | --- | --- | --- | --- | --- | --- | ---: | ---: |
+| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | 5239 (**99.2%**) | 29 (97%) |
+| `a-game` | Model A | VGA and HDMI at once | the jack | USB ×2 at full and low speed, SPI | backward taken | 25.2 MHz | 5186 (**98.2%**) | 28 (93%) |
+| `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not ready yet | - |
+| `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | 5233 (**99.1%**) | 20 (67%) |
+| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | 5254 (**99.5%**) | 21 (70%) |
+
+The UP5K has 5280 logic cells and 30 block RAMs. Every build with a display uses all
+four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
 
 - **`b-game`** is for games.
   - **Hardware:** HDMI with its sound (sound off is plain DVI), two USB
