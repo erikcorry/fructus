@@ -134,6 +134,11 @@
 // ports and words; it sends on clk12, so only with FRUCTUS_HDMI, and samples
 // each wire twice a clock by its pad's DDR input registers.
 //
+// AND WITH FRUCTUS_USBDEV, A DEVICE AND NOT A HOST: the same module's other
+// role, on Model B's USB-C, ports usbd_dp and usbd_dm, for a PC to write the
+// flash through; usbd_pu is the 1.5k to D+, driven high to attach.  The
+// USB-A sockets have no ports.  The same three words, with other meanings.
+//
 // WITH FRUCTUS_SPI, AN SPI PORT: rtl/spi.sv, on the flash's pins, which
 // rtl/spiboot.sv has while it boots, and with ports spi_cs0_n and spi_cs1_n
 // for a header's devices; its words at 0x0438 - 0x043b.  The header's third
@@ -204,7 +209,11 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             , input logic uart_rx, output logic uart_tx, inout wire uart_cts_n
 `endif
 `ifdef FRUCTUS_USB
+`ifdef FRUCTUS_USBDEV
+            , inout wire usbd_dp, usbd_dm, output wire usbd_pu
+`else
             , inout wire usb_dp, usb_dm, usb_dp2, usb_dm2
+`endif
 `endif
 `ifdef FRUCTUS_SPI
             , output wire spi_cs0_n, spi_cs1_n
@@ -627,14 +636,29 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // Each wire sampled at the clock's rise, D_IN_0, and its fall, D_IN_1:
     // the pads' DDR input registers.  Out on clk12, from the port's flops.
     wire [1:0] b_dp_b, b_dm_b;
-    usbfs #(.CLK_KHZ(25200))
+    wire b_attach;
+`ifdef FRUCTUS_USBDEV
+    localparam int B_ROLE = 1;
+`else
+    localparam int B_ROLE = 0;
+`endif
+    usbfs #(.ROLE(B_ROLE), .CLK_KHZ(25200))
           port (.clk, .clk12, .rst, .wr_data(bw && addr_w[15:1] == B_DATA[15:1]),
                 .wr_status(bw && addr_w[15:1] == B_STAT[15:1]),
                 .wr_ctrl(bw && addr_w[15:1] == B_CTRL[15:1]),
                 .wword({wword_w[15:9], wword_w[8] & mask_w[2], wword_w[7:0]}),
                 .rd_data(b_rd), .rx_word(b_word), .status(b_status), .irq(usb_irq),
                 .dp_a(b_dp_in), .dp_b(b_dp_b), .dm_a(b_dm_in), .dm_b(b_dm_b),
-                .dp_out(b_dp_out), .dm_out(b_dm_out), .oe(b_oe));
+                .dp_out(b_dp_out), .dm_out(b_dm_out), .oe(b_oe), .attach(b_attach));
+`ifdef FRUCTUS_USBDEV
+    // Model B's USB-C, and pin 10, the 1.5k to D+: high to attach, else let go.
+    assign b_dp_in[1] = 1'b0, b_dm_in[1] = 1'b0, b_dp_b[1] = 1'b0, b_dm_b[1] = 1'b0;
+    SB_IO #(.PIN_TYPE(6'b1010_00)) ddp_pad (.PACKAGE_PIN(usbd_dp), .OUTPUT_ENABLE(b_oe[0]), .INPUT_CLK(clk),
+                                            .D_OUT_0(b_dp_out[0]), .D_IN_0(b_dp_in[0]), .D_IN_1(b_dp_b[0]));
+    SB_IO #(.PIN_TYPE(6'b1010_00)) ddm_pad (.PACKAGE_PIN(usbd_dm), .OUTPUT_ENABLE(b_oe[0]), .INPUT_CLK(clk),
+                                            .D_OUT_0(b_dm_out[0]), .D_IN_0(b_dm_in[0]), .D_IN_1(b_dm_b[0]));
+    SB_IO #(.PIN_TYPE(6'b1010_01)) dpu_pad (.PACKAGE_PIN(usbd_pu), .OUTPUT_ENABLE(b_attach), .D_OUT_0(1'b1));
+`else
     SB_IO #(.PIN_TYPE(6'b1010_00)) dp_pad (.PACKAGE_PIN(usb_dp), .OUTPUT_ENABLE(b_oe[0]), .INPUT_CLK(clk),
                                            .D_OUT_0(b_dp_out[0]), .D_IN_0(b_dp_in[0]), .D_IN_1(b_dp_b[0]));
     SB_IO #(.PIN_TYPE(6'b1010_00)) dm_pad (.PACKAGE_PIN(usb_dm), .OUTPUT_ENABLE(b_oe[0]), .INPUT_CLK(clk),
@@ -643,6 +667,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
                                             .D_OUT_0(b_dp_out[1]), .D_IN_0(b_dp_in[1]), .D_IN_1(b_dp_b[1]));
     SB_IO #(.PIN_TYPE(6'b1010_00)) dm2_pad (.PACKAGE_PIN(usb_dm2), .OUTPUT_ENABLE(b_oe[1]), .INPUT_CLK(clk),
                                             .D_OUT_0(b_dm_out[1]), .D_IN_0(b_dm_in[1]), .D_IN_1(b_dm_b[1]));
+`endif
 `else
     wire [7:0] b_byte;
     assign b_word = {8'd0, b_byte};

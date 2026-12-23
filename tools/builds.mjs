@@ -2,7 +2,7 @@
 // builds.mjs - the ready-made bitstreams: what each one has
 // =============================================================================
 //
-// Five builds, each named for the board it is for.  A bitstream has a clock
+// Six builds, each named for the board it is for.  A bitstream has a clock
 // of its own - the board's 12 MHz oscillator through the UP5K's one PLL,
 // whose settings are in the bitstream - and the board only has to have the
 // pins.  tools/bitstream.mjs builds one, tools/flash-image.mjs puts it and a
@@ -47,7 +47,7 @@ export const BUILDS = {
   // No table predictor, so that a game runs the same on both boards, though
   // it would fit in place of full speed: 5225 cells.  What the islands and
   // their filter took goes to rtl/usbfs.sv, full-speed USB, which most
-  // controllers are and b-game has no room for: 5186 cells of 5280, 28 block
+  // controllers are and b-game has no room for: 5187 cells of 5280, 28 block
   // RAMs, against 4977 and 27 with rtl/usb.sv.
   'a-game': {
     board: 'Model A',
@@ -82,13 +82,32 @@ export const BUILDS = {
   // start the updater, bitstream 3.  The table predictor.  The USB host is
   // rtl/usbfs.sv, full speed too, so that any keyboard will do, and a
   // full-speed hub with devices of either speed behind it, PRE and all:
-  // 5254 cells of 5280, 21 block RAMs.
+  // 5252 cells of 5280, 21 block RAMs.
   'b-chooser': {
     board: 'Model B',
     summary: 'HDMI without sound, two USB connectors at full and low speed, SPI, J11; table predictor',
     fpga: { system: true, hdmi: true, usb: true, usbfs: true, spi: true, jumpers: true },
     mhz: 25.2, serial: 126,
     ready: true,
+  },
+  // MODEL B'S UPDATER, its bitstream 3: a PC on the USB-C writes the flash
+  // through it, bitstreams and all, with dfu-util.  ideas/updater.md.  The
+  // chooser starts it when J11's pins 3-4 are fitted, with its program from
+  // 0x080000, CHOOSER_UPDATER, and it writes slot 0, the chooser's, only
+  // with pins 1-2.  rtl/usbfs.sv as a device, full speed, and so no host on
+  // the USB-A sockets: the PC does the driving.  HDMI, as Model B has no
+  // VGA, no sound, and no predictor's table: 4939 cells of 5280, 20 block
+  // RAMs.
+  'b-updater': {
+    board: 'Model B',
+    summary: 'HDMI without sound, a full-speed USB device on the USB-C, SPI, J11; static branch prediction',
+    fpga: { system: true, hdmi: true, usb: true, usbfs: true, usbdev: true, spi: true, jumpers: true, staticBp: true, warmboot: true },
+    mhz: 25.2, serial: 126,
+    ready: false,
+    missing: [
+      'its program: descriptors, DFU on endpoint 0, and the flash\'s erases and writes',
+      'a USB vendor and product ID, from pid.codes',
+    ],
   },
   // MODEL A'S CHOOSER, its bitstream 0, AND THE DEFAULT FOR PROGRAMS: an entry
   // that names no other bitstream runs on this one, soft-booted, as the

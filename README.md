@@ -911,7 +911,7 @@ Each bitstream sets its own clock, using the board's 12 MHz oscillator and the
 UP5K's one PLL, whose settings are part of the bitstream. So one board can run
 a 30 MHz program and a 25.2 MHz game from the same flash. The UP5K has only
 one PLL, so a build with a display runs the processor at the pixel clock.
-[`tools/builds.mjs`](tools/builds.mjs) defines five builds. Each is named for
+[`tools/builds.mjs`](tools/builds.mjs) defines six builds. Each is named for
 the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 `b-chooser`. The builds for the other slots are started from it by
 `SB_WARMBOOT` ([`ideas/warmboot.md`](ideas/warmboot.md)):
@@ -919,10 +919,11 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 | Build | Board | Display | Sound | I/O | Branch prediction | Clock | Logic cells | Block RAMs |
 | --- | --- | --- | --- | --- | --- | --- | ---: | ---: |
 | `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | 5239 (**99.2%**) | 29 (97%) |
-| `a-game` | Model A | VGA and HDMI at once | the jack | USB ×2 at full and low speed, SPI | backward taken | 25.2 MHz | 5186 (**98.2%**) | 28 (93%) |
+| `a-game` | Model A | VGA and HDMI at once | the jack | USB ×2 at full and low speed, SPI | backward taken | 25.2 MHz | 5187 (**98.2%**) | 28 (93%) |
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not ready yet | - |
 | `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | 5233 (**99.1%**) | 20 (67%) |
-| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | 5254 (**99.5%**) | 21 (70%) |
+| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | 5252 (**99.5%**) | 21 (70%) |
+| `b-updater` | Model B | HDMI | none | USB-C as a full-speed device, SPI | backward taken | 25.2 MHz | 4939 (**93.5%**), no program yet | 20 (67%) |
 
 The UP5K has 5280 logic cells and 30 block RAMs. Every build with a display uses all
 four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
@@ -953,7 +954,7 @@ four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
   - **Full-speed USB:** `rtl/usbfs.sv`, as in `b-chooser`, for controllers.
     `b-game` has no room for it, so a game meant for both boards can count on
     low-speed devices only.
-  - **Room:** 94 cells and 2 block RAMs spare.
+  - **Room:** 93 cells and 2 block RAMs spare.
 - **`a-embedded`** has no display.
   - **Clock:** the PLL is free for 30 MHz (12 × 80 / 32), the processor's own
     speed, or more. 30 MHz is a floor: `tools/bitstream.mjs` clocks it at the
@@ -1006,7 +1007,15 @@ four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
     the port sends the PRE packets a low-speed device behind a hub needs.
   - **The same program:** without a UART its registers are plain memory, so
     the chooser's UART lines go nowhere and nothing arrives.
-  - **Room:** 26 cells and 9 block RAMs spare.
+  - **Room:** 28 cells and 9 block RAMs spare.
+- **`b-updater`** is Model B's bitstream 3, for writing the flash from a PC on
+  the USB-C with `dfu-util`: [`ideas/updater.md`](ideas/updater.md).
+  - **Hardware:** the same `rtl/usbfs.sv`, as a device instead of a host, so
+    the USB-A sockets do nothing. The chooser starts it when J11's pins 3-4
+    are fitted.
+  - **Not ready:** the hardware is done and simulated; its program is not
+    written.
+  - **Room:** 341 cells and 10 block RAMs spare.
 
 `just bitstream --list` shows which builds are ready, and what the others still
 need. To build one:

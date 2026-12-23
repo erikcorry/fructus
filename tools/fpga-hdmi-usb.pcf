@@ -11,3 +11,8 @@ set_io usb_dm2 23
 # Model B's J11 only: on Model A these pins are the sound's.
 set_io jmp_slot0_n 2
 set_io jmp_updater_n 3
+# With FRUCTUS_USBDEV: Model B's USB-C, and the 1.5k to its D+.  On Model A
+# these are the serial line's and VGA's vsync.
+set_io usbd_dp 12
+set_io usbd_dm 13
+set_io usbd_pu 10

@@ -1,14 +1,14 @@
 // =============================================================================
-// usbfs.sv - a full- and low-speed USB engine, two connectors, host role
+// usbfs.sv - a full- and low-speed USB engine: a two-connector host, or a device
 // =============================================================================
 //
 // AN OPTION OF THE SYSTEM'S, built with FRUCTUS_USBFS: tools/fpga-system.sv
 // instantiates it in place of rtl/usb.sv, which stays the low-speed-only host,
 // and maps its three words into the I/O page.  Written by hand.
 //
-// ROLE: 0 the host, which is what is written; 1 the device, a full-speed
-// function for Model B's USB-C, to come.  A build names one, and gets only
-// its logic.
+// ROLE: 0 the host; 1 the device, a full-speed function for Model B's USB-C,
+// FRUCTUS_USBDEV.  A build names one, and gets only its logic: the lines, the
+// bit clock, the buffers and the transmitter are both's.
 //
 // THE HOST'S REGISTERS ARE rtl/usb.sv'S, AND MORE, so crt/events-usb.c drives
 // either: the same three words, the same buffers of {last, byte} to send and
@@ -55,9 +55,44 @@
 // no EOP, then J for four bits, the hub's setup - at low speed, but with
 // full speed's J, D+ high, as the wire to the hub has it; and the answer
 // comes back so.
+//
+// THE DEVICE, ROLE 1: ENDPOINT 0 AND NO OTHER, on connector 0 at full speed,
+// which is all DFU needs.  The host speaks first and wants its answer within
+// 6.5 bits, 13 clocks, so the answers are the hardware's: it reads each
+// token, and to one for `addr' and endpoint 0 with a good CRC5
+//
+//   SETUP  takes the data packet into the buffer whatever is there, and ACKs;
+//   OUT    takes it if software has let go of the last, and ACKs, else NAKs;
+//   IN     sends the packet software has made ready, again and again until
+//          the host's ACK, or NAKs if there is none;
+//
+// and STALLs OUT and IN once told to, until the next SETUP.  A packet with a
+// bad CRC gets no answer.  THE TOGGLES ARE SOFTWARE'S: the packet to send is
+// written whole, PID and CRC16 too, as the host's are, and one received has
+// its PID first.  A host that missed our ACK sends its packet again, which is
+// ACKed again, as it must be, and software drops it by its PID.
+//
+// Its words, on the host's addresses:
+//
+//   data     written: bits 7:0 a byte to send, bit 8 the last.  Read: a byte
+//            received, PID first, and in 14:8 the count, CRC and PID in it.
+//   status   0 `ready', the packet to send is not yet taken; 1 `out' and
+//            2 `setup', a packet is in the buffer; 3 `sent', the host has
+//            ACKed ours; 4 `reset', the host has reset the bus; 5 a packet to
+//            send ran dry; 6 D+, 7 D-, as they are.  1s written clear 1 - 5,
+//            and clearing `out' or `setup' lets go of the buffer.
+//   control  the interrupts' enables, 0 out and setup, 1 sent, 2 reset;
+//            3 attach, the 1.5k pull-up on D+; 14:8 the address.  Commands: 4
+//            STALL, 5 CLEAR, forgets the packet to send, and 7 GO, it is ready.
+//
+// WHILE `setup' IS SET, GO AND STALL DO NOTHING: they would be answers to the
+// transfer the SETUP has ended.  So software reads the eight bytes, clears
+// `setup', and only then answers.  A bus reset, 2.5 us of SE0, clears the
+// address, the packets and the STALL.  It hears nothing it sends itself:
+// `busy' is set from its decision to answer until the answer's J.
 // =============================================================================
 
-module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not yet
+module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device
                parameter int CLK_KHZ = 25200)  // the system's clock
              (
     input  logic        clk,
@@ -74,11 +109,10 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
     // Each wire twice a clock: [0] at the clock's rise, [1] at its fall
     // after, from an SB_IO's D_IN_0 and D_IN_1; bit c of each is connector c.
     input  logic  [1:0] dp_a, dp_b, dm_a, dm_b,
-    output logic  [1:0] dp_out, dm_out, oe   // on clk12
+    output logic  [1:0] dp_out, dm_out, oe,  // on clk12
+    output logic        attach        // the device's: pull D+ up
 );
-    if (ROLE != 0) begin : device_role
-        usbfs_device_role_is_not_written_yet nope ();
-    end
+    localparam bit DEV = ROLE == 1;
 
     // =========================================================================
     // THE SYSTEM CLOCK'S SIDE: the registers, the receiver
@@ -116,8 +150,8 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
     // the two a synchroniser wants.
     logic [1:0] dpa = 2'b00, dpb = 2'b00, dma = 2'b00, dmb = 2'b00;
     always_ff @(posedge clk) begin dpa <= dp_a; dpb <= dp_b; dma <= dm_a; dmb <= dm_b; end
-    wire rfs = fs[port];                     // full speed's J
-    wire rfast = rfs && !lsh;                // and its rate
+    wire rfs = DEV || fs[port];              // full speed's J
+    wire rfast = DEV || rfs && !lsh;         // and its rate
 
     // THE RECEIVER'S SAMPLES, two a step.  At full speed a step is a clock,
     // and its samples the pad's two, at the rise and the fall after: 4.2 a
@@ -229,7 +263,28 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
     logic        busy = 1'b0, ack_want = 1'b0, ack_flag = 1'b0;
     logic        eop = 1'b0, crc_ok = 1'b0, timeout = 1'b0, frame = 1'b0, error = 1'b0;
     wire  rbit = rp == lvl;
-    wire  listen = arm_s[1];
+    wire  listen = DEV ? attach && !busy : arm_s[1];
+
+    // --- the device's: the token, and what to answer ------------------------------
+    localparam int A_NONE = 0, A_ACK = 1, A_NAK = 2, A_STALL = 3, A_DATA = 4;
+    localparam logic [3:0] P_OUT = 4'h1, P_ACK = 4'h2, P_DATA0 = 4'h3, P_IN = 4'h9,
+                           P_DATA1 = 4'hb, P_SETUP = 4'hd;
+    logic [6:0]  addr = 7'd0;
+    logic        out = 1'b0, setup = 1'b0, sent = 1'b0, breset = 1'b0;
+    logic        ready = 1'b0, stall = 1'b0;
+    logic [2:0]  ans = A_NONE;               // steady when `rxe_t' says to look
+    logic        t_out = 1'b0, t_setup = 1'b0; // the packet before was this token, ours
+    logic        t_in = 1'b0;                // the packet before was our answer to IN
+    logic        take = 1'b0;                // this packet goes into the buffer
+    logic [3:0]  pid = 4'd0;                 // its PID, 0 if spoilt
+    logic [15:0] tok = 16'd0;                // its last 16 bits: a token's 7 of address,
+                                             // 4 of endpoint and 5 of CRC
+    logic [4:0]  crc5 = 5'h1f;
+    logic [6:0]  se0n = 7'd0;                // clocks of SE0, to 64: 2.54 us
+    wire  ours = crc5 == 5'b01100 && tok[10:0] == {4'd0, addr};
+    wire  good = crc == 16'h800d;
+    wire  se0 = !dpb[0] && !dmb[0];
+    initial attach = 1'b0;
 
     always_ff @(posedge clk) begin
         rx_we <= 1'b0;
@@ -239,17 +294,22 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
             tx_w <= 7'd0; rx_w <= 7'd0; rx_r <= 7'd0;
             ie_eop <= 1'b0; ie_tmo <= 1'b0; ie_frame <= 1'b0; ka_en <= 1'b0;
             force_se0 <= 2'b00; port <= 1'b0; fs <= 2'b00; lsh <= 1'b0;
+            if (DEV) begin
+                attach <= 1'b0; addr <= 7'd0; ready <= 1'b0; stall <= 1'b0; ans <= A_NONE;
+                out <= 1'b0; setup <= 1'b0; sent <= 1'b0; breset <= 1'b0;
+                t_out <= 1'b0; t_setup <= 1'b0; t_in <= 1'b0; take <= 1'b0; se0n <= 7'd0;
+            end
         end else begin
             if (wr_data) tx_w <= tx_w + 7'd1;
             if (rd_data) rx_r <= rx_r + 7'd1;
             if (rx_we) rx_w <= rx_w + 7'd1;
-            if (wr_status) begin
+            if (!DEV && wr_status) begin
                 if (wword[1]) eop <= 1'b0;
                 if (wword[3]) timeout <= 1'b0;
                 if (wword[4]) frame <= 1'b0;
                 if (wword[5]) error <= 1'b0;
             end
-            if (wr_ctrl) begin
+            if (!DEV && wr_ctrl) begin
                 {port, force_se0, ka_en, ie_frame, ie_tmo, ie_eop} <= wword[6:0];
                 fs <= wword[11:10]; lsh <= wword[12];
                 if (wword[7]) begin
@@ -257,6 +317,22 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                     eop <= 1'b0; timeout <= 1'b0;
                 end
                 if (wword[9]) tx_w <= 7'd0;
+            end
+            if (DEV && wr_status) begin
+                if (wword[1]) out <= 1'b0;
+                if (wword[2]) setup <= 1'b0;
+                if (wword[3]) sent <= 1'b0;
+                if (wword[4]) breset <= 1'b0;
+                if (wword[5]) error <= 1'b0;
+            end
+            if (DEV && wr_ctrl) begin
+                {attach, ie_frame, ie_tmo, ie_eop} <= wword[3:0];
+                addr <= wword[14:8];
+                if (wword[5]) begin tx_w <= 7'd0; ready <= 1'b0; end
+                if (!setup) begin
+                    if (wword[4]) stall <= 1'b1;
+                    if (wword[7]) ready <= 1'b1;
+                end
             end
             if (done_e) begin busy <= 1'b0; if (tmo_s[1]) timeout <= 1'b1; end
             if (err_e) error <= 1'b1;
@@ -266,7 +342,14 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                 R_IDLE:
                     if (step && listen && k_both) begin
                         rs <= R_SYNC; lvl <= rfs;   // the J before it, D+'s
-                        rx_w <= 7'd0; rx_r <= 7'd0; rxs_t <= !rxs_t;
+                        if (!DEV) begin rx_w <= 7'd0; rx_r <= 7'd0; rxs_t <= !rxs_t; end
+                        else begin
+                            ans <= A_NONE; pid <= 4'd0; crc5 <= 5'h1f;
+                            take <= t_setup || t_out && !out && !setup;
+                            if (t_setup || t_out && !out && !setup) begin
+                                rx_w <= 7'd0; rx_r <= 7'd0;
+                            end
+                        end
                     end
                 R_SYNC:                              // to its last bit, a 1
                     if (tick) begin
@@ -278,11 +361,39 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                         end
                     end
                 R_DATA:
-                    if (tick) begin
+                    if (DEV && stopped) rs <= R_IDLE;   // a PRE, or a spoilt packet
+                    else if (tick) begin
                         if (rse0) begin
-                            rs <= R_EOP; eop <= 1'b1;
-                            crc_ok <= crc == 16'h800d;
-                            ack_flag <= ack_want && crc == 16'h800d;
+                            rs <= R_EOP;
+                            if (!DEV) begin
+                                eop <= 1'b1;
+                                crc_ok <= crc == 16'h800d;
+                                ack_flag <= ack_want && crc == 16'h800d;
+                            end else begin
+                                // Told at the SE0's first bit, not the J after it: the
+                                // crossing and the start take most of the 6.5 bits.
+                                rxe_t <= !rxe_t;
+                                t_out <= 1'b0; t_setup <= 1'b0; t_in <= 1'b0;
+                                case (pid)
+                                    P_SETUP: if (ours) begin t_setup <= 1'b1; out <= 1'b0; end
+                                    P_OUT:   if (ours) t_out <= 1'b1;
+                                    P_IN:    if (ours) begin
+                                        busy <= 1'b1; t_in <= !stall && ready;
+                                        ans <= stall ? A_STALL : ready ? A_DATA : A_NAK;
+                                    end
+                                    P_DATA0, P_DATA1:
+                                        if (good && t_setup) begin
+                                            busy <= 1'b1; ans <= A_ACK; setup <= 1'b1;
+                                            ready <= 1'b0; stall <= 1'b0;
+                                        end else if (good && t_out) begin
+                                            busy <= 1'b1;
+                                            ans <= stall ? A_STALL : take ? A_ACK : A_NAK;
+                                            if (!stall && take) out <= 1'b1;
+                                        end
+                                    P_ACK:   if (t_in) begin ready <= 1'b0; sent <= 1'b1; end
+                                    default: ;
+                                endcase
+                            end
                         end else begin
                             lvl <= rp;
                             if (ones == 3'd6) ones <= 3'd0;     // a stuffed 0
@@ -292,27 +403,44 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                                 bc <= bc + 3'd1;
                                 if (!first)
                                     crc <= {crc[14:0], 1'b0} ^ (rbit ^ crc[15] ? 16'h8005 : 16'h0);
+                                if (DEV) tok <= {rbit, tok[15:1]};
+                                if (DEV && !first)
+                                    crc5 <= {crc5[3:0], 1'b0} ^ (rbit ^ crc5[4] ? 5'h05 : 5'h0);
                                 if (bc == 3'd7) begin
                                     first <= 1'b0;
-                                    if (rx_w == 7'd127) error <= 1'b1;
-                                    else rx_we <= 1'b1;
+                                    if (DEV && first && sh[4:1] == ~{rbit, sh[7:5]}) pid <= sh[4:1];
+                                    if (rx_w == 7'd127) error <= !DEV || error;
+                                    else rx_we <= !DEV || take;
                                 end
                             end
                         end
                     end
                 R_EOP:                               // to its J, or 7.4 bits since an edge
                     if (step && j_both || stopped) begin
-                        rs <= R_IDLE; rxe_t <= !rxe_t;
+                        rs <= R_IDLE; if (!DEV) rxe_t <= !rxe_t;
                     end
                 default: rs <= R_IDLE;
             endcase
+
+            // The bus's reset, told once each; not before the pull-up, when
+            // the host's pull-downs hold SE0.
+            if (DEV) begin
+                if (!se0 || !attach) se0n <= 7'd0;
+                else if (!se0n[6]) se0n <= se0n + 7'd1;
+                if (se0n == 7'd63 && se0) begin
+                    breset <= 1'b1; addr <= 7'd0; ready <= 1'b0; stall <= 1'b0;
+                    out <= 1'b0; setup <= 1'b0; t_out <= 1'b0; t_setup <= 1'b0; t_in <= 1'b0;
+                end
+            end
         end
     end
 
-    assign status = {2'b0, rx_w[6:4] != 3'd0 ? 4'd15 : rx_w[3:0],
+    assign status = DEV ? {8'd0, dmb[0], dpb[0], error, breset, sent, setup, out, ready} :
+                    {2'b0, rx_w[6:4] != 3'd0 ? 4'd15 : rx_w[3:0],
                      dmb[1], dpb[1], dmb[0], dpb[0],
                      error, frame, timeout, crc_ok, eop, busy};
-    assign irq = ie_eop & eop | ie_tmo & timeout | ie_frame & frame;
+    assign irq = DEV ? ie_eop & (out | setup) | ie_tmo & sent | ie_frame & breset :
+                 ie_eop & eop | ie_tmo & timeout | ie_frame & frame;
 
     // =========================================================================
     // CLK12'S SIDE: the transmitter, the transaction, the frame
@@ -326,11 +454,12 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
     logic [1:0] rst_s = 2'b11;
     logic       ackf12 = 1'b0, ka12 = 1'b0, tport = 1'b0, lsh12 = 1'b0;
     logic [1:0] fs12 = 2'd0, force12 = 2'd0;
+    logic [2:0] ans12 = 3'd0;                // the device's answer
     always_ff @(posedge clk12) begin
         rst_s <= {rst_s[0], rst};
         go_s <= {go_s[1:0], go_t}; rxs_s <= {rxs_s[1:0], rxs_t}; rxe_s <= {rxe_s[1:0], rxe_t};
         ackf12 <= ack_flag; ka12 <= ka_en; tport <= port; fs12 <= fs; force12 <= force_se0;
-        lsh12 <= lsh;
+        lsh12 <= lsh; ans12 <= ans;
     end
     wire rst12 = rst_s[1];
     wire go_e = go_s[2] ^ go_s[1], rxs_e = rxs_s[2] ^ rxs_s[1], rxe_e = rxe_s[2] ^ rxe_s[1];
@@ -388,7 +517,8 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
         if (go_ka) begin st_src = S_KA; st_mask = job_ka; st_fs = 1'b0; end
         else if (go_sof) begin st_src = S_SOF; st_mask = sof_next; st_fs = 1'b1; end
         else if (go_buf) begin st_mask = tport ? 2'b10 : 2'b01; st_fs = fs12[tport]; end
-        else if (go_ack) st_src = S_ACK;
+        else if (go_ack) st_src = DEV && ans12 == A_DATA ? S_BUF : S_ACK;
+        if (DEV) begin st_mask = 2'b01; st_fs = 1'b1; end
     end
     wire st = go_ka || go_sof || go_buf || go_ack || go_next;
     // Behind a hub at low speed, GO's packets and the ACK each go as two: a
@@ -404,7 +534,7 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
         end else begin
             if (go_e) go_req <= 1'b1;
             if (div == 3'd7) fcnt <= fwrap ? 11'd0 : fcnt + 11'd1;
-            if (fwrap) begin
+            if (!DEV && fwrap) begin
                 frame_t <= !frame_t; fnum <= fnum + 11'd1;
                 if (ka12) begin job_ka <= ~fs12 & ~force12; job_sof <= fs12 & ~force12; end
             end
@@ -438,7 +568,10 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                             if (tlast) ending <= 1'b1;
                             else if (tp) begin tsh <= 8'h3c; tlast <= 1'b1; end
                             else case (src)
-                                S_ACK: begin tsh <= 8'hd2; tlast <= 1'b1; end
+                                S_ACK: begin
+                                    tsh <= !DEV || ans12 == A_ACK ? 8'hd2 : ans12 == A_NAK ? 8'h5a : 8'h1e;
+                                    tlast <= 1'b1;
+                                end
                                 S_SOF: begin            // the PID, then two bytes' time
                                     sofb <= sofb + 2'd1; tsh <= 8'ha5; tlast <= sofb == 2'd2;
                                 end
@@ -452,6 +585,9 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                 T_SE0A: ts <= T_SE0B;
                 T_SE0B: begin
                     ts <= T_J;
+                    // The device listens again from its J on: the host's ACK may
+                    // come two bits after.
+                    if (DEV) done_t <= !done_t;
                     // The last of GO's packets: listen from its J on.
                     if (xs == X_SEND && src == S_BUF && !more) arm12 <= 1'b1;
                 end
@@ -468,6 +604,8 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
 
             // --- the transaction, once its packets are out ---
             case (xs)
+                X_IDLE:                              // the device's answer
+                    if (DEV && rxe_e && ans12 != A_NONE) begin xs <= X_ACK; tx_r <= 7'd0; end
                 X_WAIT:
                     if (rxs_e) begin xs <= X_RX; arm12 <= 1'b0; end
                     else if (be) begin
@@ -483,7 +621,7 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device, not 
                         if (ackf12) begin xs <= X_ACK; gap <= trate ? 2'd0 : 2'd2; end
                         else xs <= X_DONE;
                     end
-                X_DONE: begin xs <= X_IDLE; done_t <= !done_t; end
+                X_DONE: begin xs <= X_IDLE; if (!DEV) done_t <= !done_t; end
                 default: ;
             endcase
         end

@@ -16,6 +16,8 @@
 //              header says what each adds
 //   usbfs      with usb and hdmi, FRUCTUS_USBFS: the USB host full speed too,
 //              rtl/usbfs.sv in place of rtl/usb.sv
+//   usbdev     with usbfs, FRUCTUS_USBDEV: a device on Model B's USB-C, and no
+//              host on the USB-A sockets
 //   vga        with hdmi, FRUCTUS_VGA: the DACs' pins as well
 //   staticBp   FRUCTUS_STATIC_BP: branches guessed backward taken, no table
 //   jumpers    FRUCTUS_JUMPERS: Model B's J11, on pins 2 and 3
@@ -45,7 +47,7 @@ export function modules(o) {
 }
 
 export function defines(o) {
-  return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '') + (o.usb && o.usbfs ? '-DFRUCTUS_USBFS ' : '')
+  return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '') + (o.usb && o.usbfs ? '-DFRUCTUS_USBFS ' : '') + (o.usb && o.usbfs && o.usbdev ? '-DFRUCTUS_USBDEV ' : '')
     + (o.spi ? '-DFRUCTUS_SPI ' : '') + (o.hdmi ? '-DFRUCTUS_HDMI ' : '') + (o.audio ? '-DFRUCTUS_AUDIO ' : '')
     + (o.hdmi && o.vga ? '-DFRUCTUS_VGA ' : '') + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '')
     + (o.warmboot ? '-DFRUCTUS_WARMBOOT ' : '')
@@ -101,7 +103,7 @@ export function pinFile(o, out) {
   const file = `${out}/pins.pcf`;
   writeFileSync(file, readFileSync('tools/fpga-hdmi.pcf', 'utf8')
     + readFileSync('tools/fpga-hdmi-usb.pcf', 'utf8').split('\n')
-      .filter((l) => (o.uart && l.includes(' uart_')) || (o.usb && l.includes(' usb_'))
+      .filter((l) => (o.uart && l.includes(' uart_')) || (o.usb && l.includes(o.usbdev ? ' usbd_' : ' usb_'))
                   || (o.spi && l.includes(' spi_')) || (o.jumpers && l.includes(' jmp_'))).join('\n') + '\n'
     + readFileSync('board/fructus.pcf', 'utf8').split('\n')
       .filter((l) => (o.vga && /^set_io (red|green|blue|hsync_n|vsync_n)\b/.test(l))
