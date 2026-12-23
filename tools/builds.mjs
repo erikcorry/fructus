@@ -2,7 +2,7 @@
 // builds.mjs - the ready-made bitstreams: what each one has
 // =============================================================================
 //
-// Five builds, each named for the board it is for.  A bitstream has a clock
+// Four builds, each named for the board it is for.  A bitstream has a clock
 // of its own - the board's 12 MHz oscillator through the UP5K's one PLL,
 // whose settings are in the bitstream - and the board only has to have the
 // pins.  tools/bitstream.mjs builds one, tools/flash-image.mjs puts it and a
@@ -19,9 +19,9 @@
 // BITSTREAM 0 IS A CHOOSER on both boards, a-chooser or b-chooser.  A build
 // for another slot is `warmboot': SB_WARMBOOT starts it, and rtl/spiboot.sv
 // takes the page of the program to load from the word the chooser left at
-// address 0.  Its boot button goes back to bitstream 0.  a-terminal is not:
-// it is a-chooser's hardware, whose entries the chooser soft-boots.
-// ideas/warmboot.md.
+// address 0.  Its boot button goes back to bitstream 0.  A program
+// that needs nothing else runs on bitstream 0 itself, soft-booted by the
+// chooser: the terminal does, on a-chooser.  ideas/warmboot.md.
 // =============================================================================
 
 export const BUILDS = {
@@ -31,7 +31,7 @@ export const BUILDS = {
   // backward taken, with no table, which is what makes it fit (5228 cells of
   // 5280 against 5486) and makes a program's cycles a property of its code:
   // a frame's budget can be counted.  On Model A too, which has the same pins.
-  // Warm-booted from the chooser: 5255 cells, with the palette RAM doing
+  // Warm-booted from the chooser: 5239 cells, with the palette RAM doing
   // the direct colours too (ideas/lut-savings.md 2).
   'b-game': {
     board: 'Model B, and Model A',
@@ -66,7 +66,7 @@ export const BUILDS = {
   // start the updater, bitstream 3.  The table predictor.  The USB host is
   // rtl/usbfs.sv, full speed too, so that any keyboard will do, and a
   // full-speed hub with devices of either speed behind it, PRE and all:
-  // 5257 cells of 5280, 21 block RAMs.
+  // 5254 cells of 5280, 21 block RAMs.
   'b-chooser': {
     board: 'Model B',
     summary: 'HDMI without sound, two USB connectors at full and low speed, SPI, J11; table predictor',
@@ -74,25 +74,16 @@ export const BUILDS = {
     mhz: 25.2, serial: 126,
     ready: true,
   },
-  // THE TERMINAL: crt and terminal/, a VT100 on the UART for a host on the
-  // USB-C, with a USB keyboard and mouse, and the screen on both connectors
-  // at once.  No sound engine, but a buzzer, for BEL.  The table
-  // predictor, and no jmp ra table: the terminal has no dynamic dispatch.
-  // Both screens are FRUCTUS_VGA beside FRUCTUS_HDMI, from the PLL's 25.2 MHz:
-  // 5233 cells of 5280, 20 block RAMs.
-  'a-terminal': {
-    board: 'Model A',
-    summary: 'UART, USB, SPI; VGA and HDMI at once; buzzer; table predictor',
-    fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true, buzzer: true },
-    mhz: 25.2, serial: 126,
-    ready: true,
-  },
-  // THE CHOOSER: the power-on image, bitstream 0 - crt/include/fructus/chooser.h,
-  // chooser/chooser.cc.  It shows what is in the flash on both screens and
-  // starts one, by the soft boot of [cpu.io] spi_boot; and it is to write new
-  // ones into the flash from the host on the USB-C, through the UART, which
-  // is its debugging line as well.  No sound.  The table predictor, which
-  // fits: the hardware is a-terminal's, and only the program differs.
+  // MODEL A'S CHOOSER, its bitstream 0, AND THE DEFAULT FOR PROGRAMS: an entry
+  // that names no other bitstream runs on this one, soft-booted, as the
+  // terminal does.  crt/include/fructus/chooser.h, chooser/chooser.cc: it
+  // shows what is in the flash on both screens and starts one, by the soft
+  // boot of [cpu.io] spi_boot; and it is to write new ones into the flash from
+  // the host on the USB-C, through the UART, which is its debugging line too.
+  // THE TERMINAL, terminal/, is why it has a buzzer, for BEL, and its UART
+  // the host at the other end.  No sound engine.  The table predictor, and
+  // no jmp ra table.  Both screens at once are FRUCTUS_VGA beside
+  // FRUCTUS_HDMI, from the PLL's 25.2 MHz: 5233 cells of 5280, 20 block RAMs.
   'a-chooser': {
     board: 'Model A',
     summary: 'UART, USB, SPI; VGA and HDMI at once; buzzer; table predictor',

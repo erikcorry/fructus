@@ -150,8 +150,8 @@
 // WITH FRUCTUS_HDMI AND FRUCTUS_VGA, ON BOTH: the DACs' pins as well, with
 // board/fructus.pcf's VGA pins, from the same pixel byte in the same cycle
 // as HDMI's, at the PLL's 25.2 MHz - 0.1% over VGA's 25.175, which a monitor
-// takes, as it does over HDMI.  Model A has both connectors; a-terminal and
-// a-chooser, tools/builds.mjs, use them so.
+// takes, as it does over HDMI.  Model A has both connectors, and
+// a-chooser, tools/builds.mjs, uses them so.
 //
 // WITH FRUCTUS_JUMPERS, MODEL B'S J11: ports jmp_slot0_n and jmp_updater_n,
 // read at [cpu.io] jumpers, 0x0436, a bit a jumper fitted.  Not on Model A,

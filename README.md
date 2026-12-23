@@ -911,18 +911,17 @@ Each bitstream sets its own clock, using the board's 12 MHz oscillator and the
 UP5K's one PLL, whose settings are part of the bitstream. So one board can run
 a 30 MHz program and a 25.2 MHz game from the same flash. The UP5K has only
 one PLL, so a build with a display runs the processor at the pixel clock.
-[`tools/builds.mjs`](tools/builds.mjs) defines five builds. Each is named for
+[`tools/builds.mjs`](tools/builds.mjs) defines four builds. Each is named for
 the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 `b-chooser`. The builds for the other slots are started from it by
 `SB_WARMBOOT` ([`ideas/warmboot.md`](ideas/warmboot.md)):
 
 | Build | Board | Display | Sound | I/O | Branch prediction | Clock | State |
 |---|---|---|---|---|---|---|---|
-| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5255 cells of 5280, 29 block RAMs of 30 |
+| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5239 cells of 5280, 29 block RAMs of 30 |
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
-| `a-terminal` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5233 cells, 20 block RAMs |
-| `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: a-terminal's hardware, with [the chooser](chooser/README.md) |
-| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | **ready**: 5257 cells, 21 block RAMs |
+| `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5233 cells, 20 block RAMs |
+| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | **ready**: 5254 cells, 21 block RAMs |
 
 - **`b-game`** is for games.
   - **Hardware:** HDMI with its sound (sound off is plain DVI), two USB
@@ -957,18 +956,9 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
     - its PLL;
     - the table back as an option;
     - Model A's pins.
-- **`a-terminal`** is the VT100 of `terminal/`.
-  - **Setup:** it talks to a host over the UART, through the USB-C, with a USB
-    keyboard and mouse. The screen goes to both connectors at once.
-  - **A buzzer**, for BEL, on the jack and the speaker: a 984 Hz square wave
-    at a quarter of full scale. No sound engine.
-  - **No `jmp ra` table:** the terminal has no dynamic dispatch.
-  - **Both screens:** `FRUCTUS_VGA` beside `FRUCTUS_HDMI` puts the same pixel
-    byte on the DACs and into HDMI's ROM in the same cycle, at the PLL's
-    25.2 MHz, 0.1% over VGA's 25.175. `tests/hdmi-check.mjs` holds both
-    outputs to the single-output builds, cycle for cycle.
 - **`a-chooser`** is the power-on image, bitstream 0, and its program is
-  [`chooser/`](chooser/README.md).
+  [`chooser/`](chooser/README.md). It is also the default bitstream for
+  programs: an entry that names no other one runs on it.
   - **What it does:** it shows the flash's entries
     (`crt/include/fructus/chooser.h`) on both screens: under the Fructus
     logo, a strip of icons with a sprite each, and the chosen one's
@@ -979,7 +969,14 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
     moves down it a line a frame, by flipping between the two frame
     buffers.
   - **The UART:** its debugging line, and the keys as a VT100 sends them.
-  - **Hardware:** `a-terminal`'s, which fits with the table predictor.
+  - **The terminal runs on it:** the VT100 of `terminal/`, which talks to a
+    host over the UART, through the USB-C, with a USB keyboard and mouse.
+  - **A buzzer**, for the terminal's BEL, on the jack and the speaker: a
+    984 Hz square wave at a quarter of full scale. No sound engine.
+  - **Both screens:** `FRUCTUS_VGA` beside `FRUCTUS_HDMI` puts the same pixel
+    byte on the DACs and into HDMI's ROM in the same cycle, at the PLL's
+    25.2 MHz, 0.1% over VGA's 25.175. `tests/hdmi-check.mjs` holds both
+    outputs to the single-output builds, cycle for cycle.
   - **Other bitstreams:** an entry for bitstream 1–3 starts with a warm
     boot: the chooser leaves the page at word 0 and stores the bitstream in
     `spi_boot`'s bits 9:8, and `SB_WARMBOOT` reconfigures the FPGA.
@@ -994,7 +991,7 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
     the port sends the PRE packets a low-speed device behind a hub needs.
   - **The same program:** without a UART its registers are plain memory, so
     the chooser's UART lines go nowhere and nothing arrives.
-  - **Room:** 204 cells and 10 block RAMs spare.
+  - **Room:** 26 cells and 9 block RAMs spare.
 
 `just bitstream --list` shows which builds are ready, and what the others still
 need. To build one:
@@ -1036,7 +1033,6 @@ build's cycles per iteration depend on the predictor, not on the clock:
 |---|---|---|---:|---:|---:|---:|
 | `b-game` | 25.2 MHz | backward taken | **35.96** | 1.427 | 30.83 | 1.223 |
 | `a-embedded` | 30 MHz or more | the table | **44.69** | 1.490 | 37.94 | 1.265 |
-| `a-terminal` | 25.2 MHz | the table | **37.54** | 1.490 | 31.87 | 1.265 |
 | `a-chooser` | 25.2 MHz | the table | **37.54** | 1.490 | 31.87 | 1.265 |
 
 - **`b-game`'s guess costs about 4%:** 700,697 cycles per iteration at

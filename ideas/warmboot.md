@@ -104,7 +104,7 @@ In bitstream 0 the button stays as it is: a restart of the chooser.
   so old stores are unchanged; 1-3 set S1:S0 and, a cycle later, BOOT.  A
   byte store has no high lane, so it is always a soft boot.  WARM builds
   leave it out and keep the soft boot, since b-game has 6 cells spare.
-  a-terminal shares bitstream 0's hardware, so it has it too.
+  The terminal runs on bitstream 0, so it has it too.
 - chooser.cc's `start()`, for `h.bitstream != 0`: `hand_over()`, the record
   `{~page, page}` to address 0, then the store.  A helper beside
   `fructus_spi_boot` in crt/include/fructus/spi.h, for example

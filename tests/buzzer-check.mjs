@@ -5,7 +5,7 @@
 //
 //   node tests/buzzer-check.mjs
 //
-// A program on the whole system, built with a-terminal's devices, stores 3 to
+// A program on the whole system, built with a-chooser's devices, stores 3 to
 // 0x043c, waits, stores 0, and then 3 again and halts.  What is checked:
 //
 //   - off, from reset and after the 0: amp_sd_n and audio_out low throughout;
