@@ -11,6 +11,7 @@
 #include <cstring>
 
 void terminal::send(const char *s) { fputs(s, stdout); }
+void terminal::bell() {}
 
 int main(int argc, char **argv) {
   if (argc < 2 || (argc - 2) % 5) return 2;

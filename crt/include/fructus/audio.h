@@ -203,6 +203,17 @@ fructus_audio_amp (int on)
   __audio_amp = on ? 1 : 0;
 }
 
+/* THE BUZZER, in a build with FRUCTUS_BUZZER and not the engine - a-terminal's
+   and a-chooser's: a square wave of 984 Hz at a quarter of full scale, on
+   the jack, and on the speaker, whose amplifier goes on with it.  It sounds
+   until it is turned off, or the machine is reset.  */
+#define FRUCTUS_BUZZER_ON 2      /* __audio_amp bit 1 */
+static inline void
+fructus_buzzer (int on)
+{
+  __audio_amp = on ? FRUCTUS_BUZZER_ON | 1 : 0;
+}
+
 /* A note: set the voice's wave and pitch, then its gate.  */
 static inline void
 fructus_audio_note_on (int v, uint16_t freq, uint16_t waves)

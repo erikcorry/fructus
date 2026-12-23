@@ -29,6 +29,7 @@
 using namespace terminal;
 
 void terminal::send(const char *) {}
+void terminal::bell() {}
 
 #ifdef TERMINAL_DENSE
 static Screen kept;

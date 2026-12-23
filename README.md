@@ -920,8 +920,8 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 |---|---|---|---|---|---|---|---|
 | `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5255 cells of 5280, 29 block RAMs of 30 |
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
-| `a-terminal` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5230 cells, 20 block RAMs |
-| `a-chooser` | Model A | VGA and HDMI at once | none | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: a-terminal's hardware, with [the chooser](chooser/README.md) |
+| `a-terminal` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5233 cells, 20 block RAMs |
+| `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: a-terminal's hardware, with [the chooser](chooser/README.md) |
 | `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | **ready**: 5257 cells, 21 block RAMs |
 
 - **`b-game`** is for games.
@@ -960,7 +960,8 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 - **`a-terminal`** is the VT100 of `terminal/`.
   - **Setup:** it talks to a host over the UART, through the USB-C, with a USB
     keyboard and mouse. The screen goes to both connectors at once.
-  - **No sound** (a buzzer for BEL later, perhaps).
+  - **A buzzer**, for BEL, on the jack and the speaker: a 984 Hz square wave
+    at a quarter of full scale. No sound engine.
   - **No `jmp ra` table:** the terminal has no dynamic dispatch.
   - **Both screens:** `FRUCTUS_VGA` beside `FRUCTUS_HDMI` puts the same pixel
     byte on the DACs and into HDMI's ROM in the same cycle, at the PLL's

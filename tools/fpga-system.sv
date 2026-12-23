@@ -162,6 +162,11 @@
 // blanking.  No audio_out, no amplifier: 0x043c bit 0, the amplifier's enable
 // on the DAC board, turns the data islands on at the next vsync, and clear
 // the stream is DVI.  ideas/hdmi-audio.md.
+//
+// WITH FRUCTUS_BUZZER, AND NO SOUND ENGINE, A BUZZER on Model A's audio_out,
+// the jack's and the speaker amplifier's: 0x043c bit 0 is the amplifier's
+// enable, as with the engine, and bit 1 the tone.  It needs FRUCTUS_USB, whose
+// frame counter is its pitch.
 // =============================================================================
 
 module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests do
@@ -195,6 +200,9 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `ifndef FRUCTUS_HDMI
             , output logic audio_out, output logic amp_sd_n
 `endif
+`endif
+`ifdef FRUCTUS_BUZZER
+            , output logic audio_out, output logic amp_sd_n
 `endif
 `ifdef FRUCTUS_JUMPERS
             , input wire jmp_slot0_n, jmp_updater_n
@@ -706,6 +714,24 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
 `endif
 `elsif FRUCTUS_HDMI
     assign isl_word = 30'd0;
+`endif
+
+`ifdef FRUCTUS_BUZZER
+    // --- the buzzer, with FRUCTUS_BUZZER ------------------------------------------
+    // A square wave between nothing and a quarter of full scale: the pin is
+    // high one clock in four, 6.3 MHz, which the board's filter makes a level
+    // of, in every other sixteen of the display's lines - 984 Hz, from the
+    // USB port's count of them, which runs on through the frame.  Low at rest,
+    // as the board's coupling capacitor takes any level.  Off at reset, so that
+    // the boot button silences it.
+    logic buzz = 1'b0; logic [1:0] buzz_c = 2'd0;
+    initial begin audio_out = 1'b0; amp_sd_n = 1'b0; end
+    always_ff @(posedge clk) begin
+        if (rst) {buzz, amp_sd_n} <= 2'b00;
+        else if (we_w && mask_w[0] && addr_w[15:1] == 15'h021e) {buzz, amp_sd_n} <= wword_w[1:0];
+        buzz_c    <= buzz_c + 2'd1;
+        audio_out <= buzz & b_lines[4] & (buzz_c == 2'd0);
+    end
 `endif
 
     // --- the registers the hardware changes, read -------------------------------

@@ -11,6 +11,7 @@
 #include <cstring>
 
 void terminal::send(const char *) {}
+void terminal::bell() {}
 
 int main(int argc, char **argv) {
   if (argc != 5) return 2;

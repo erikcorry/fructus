@@ -20,6 +20,7 @@
 using namespace terminal;
 
 void terminal::send(const char *) {}
+void terminal::bell() {}
 
 int main() {
   char line[256];

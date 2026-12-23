@@ -57,6 +57,8 @@ const cases = [
   ['insert line', `0\r\n1\r\n2\r\n3${CSI}2;1H${CSI}L`, ['0', '', '1', '2', '3'], [0, 1]],
   ['delete lines', `0\r\n1\r\n2\r\n3${CSI}2;1H${CSI}2M`, ['0', '3', ''], [0, 1]],
   ['reverse index', `a${CSI}1;1H${E}M`, ['', 'a'], [0, 0]],
+  // BEL rings, and doesn't move the cursor; one that ends a string is silent.
+  ['the bell', `a\x07b${E}]0;title\x07c`, ['abc'], [3, 0], ['\\a']],
   ['insert cells', `abcdef${CSI}1;3H${CSI}2@`, ['ab  cdef'], [2, 0]],
   ['delete cells', `abcdef${CSI}1;2H${CSI}2P`, ['adef'], [1, 0]],
   ['erase cells', `abcdef${CSI}1;2H${CSI}3X`, ['a   ef'], [1, 0]],
@@ -314,6 +316,19 @@ if (FRUCTUS) {
         [['the demo', execFileSync('node', ['terminal/demo.mjs', '--dense'])],
          ['200 lines scrolled', Buffer.from(wide)],
          ['the alternate screen and back', Buffer.from(alt)]]);
+
+  // BEL on the buzzer: a beep of 6 frames, less the part of the first gone by;
+  // two together are one, begun again, and it is off at the end.
+  writeFileSync('build/_terminal-bell.in', 'a\x07b\x07');
+  for (const name of ['_terminal-main', '_terminal-dense-main']) {
+    const run = spawnSync('node', ['tools/fcc-run.mjs', `build/${name}.bin`, '--input', 'build/_terminal-bell.in',
+                                   '--paced', '--stats', '--max', '2000000'], { encoding: 'utf8' });
+    const beep = run.stderr.match(/buzzer: (\d+) on, ([\d.]+) ms, now (on|off)/);
+    if (!beep || beep[1] !== '1' || beep[2] < 82 || beep[2] > 103 || beep[3] !== 'off') {
+      fails++;
+      console.log(`  FAIL ${name.includes('dense') ? 'dense ' : ''}main.cc, two BELs: ${beep ? beep[0] : `no beep\n${run.stderr}`}`);
+    }
+  }
 
   // Typed on the USB keyboard, and sent: Enter CR, Backspace DEL, control-C
   // ETX, Escape ESC; then control-space twice, to DK, and the driver's

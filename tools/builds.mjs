@@ -76,14 +76,14 @@ export const BUILDS = {
   },
   // THE TERMINAL: crt and terminal/, a VT100 on the UART for a host on the
   // USB-C, with a USB keyboard and mouse, and the screen on both connectors
-  // at once.  No sound - a buzzer for BEL perhaps, later.  The table
+  // at once.  No sound engine, but a buzzer, for BEL.  The table
   // predictor, and no jmp ra table: the terminal has no dynamic dispatch.
   // Both screens are FRUCTUS_VGA beside FRUCTUS_HDMI, from the PLL's 25.2 MHz:
-  // 5230 cells of 5280, 20 block RAMs.
+  // 5233 cells of 5280, 20 block RAMs.
   'a-terminal': {
     board: 'Model A',
-    summary: 'UART, USB, SPI; VGA and HDMI at once; table predictor',
-    fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true },
+    summary: 'UART, USB, SPI; VGA and HDMI at once; buzzer; table predictor',
+    fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true, buzzer: true },
     mhz: 25.2, serial: 126,
     ready: true,
   },
@@ -95,8 +95,8 @@ export const BUILDS = {
   // fits: the hardware is a-terminal's, and only the program differs.
   'a-chooser': {
     board: 'Model A',
-    summary: 'UART, USB, SPI; VGA and HDMI at once; table predictor',
-    fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true },
+    summary: 'UART, USB, SPI; VGA and HDMI at once; buzzer; table predictor',
+    fpga: { system: true, uart: true, usb: true, spi: true, hdmi: true, vga: true, buzzer: true },
     mhz: 25.2, serial: 126,
     ready: true,
     missing: [

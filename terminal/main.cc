@@ -102,6 +102,7 @@
 
 #include "label.h"
 
+#include <fructus/audio.h>
 #include <fructus/cycles.h>
 #include <fructus/display.h>
 #include <fructus/events.h>
@@ -312,10 +313,17 @@ void blank_wanted() {
   DISPLAY_LINE_IRQ_WORD = DISPLAY_LINE_IRQ_ON;
 }
 
+// BEL's beep, counted in frames at the same event: 6 of them, the first cut
+// short by where in the frame it came, 83 to 100 ms.  One more BEL while it
+// sounds begins the count again.
+constexpr uint8_t BEEP = 6;
+uint8_t beep;
+
 // At its event; nothing more to do, no more of them.
 void blank() {
   pointer_blank();
-  if (!label_blank() && !fructus_pointer.changed) fructus_events.line[1] = EVENT_NO_LINE;
+  if (beep && --beep == 0) fructus_buzzer(0);
+  if (!label_blank() && !fructus_pointer.changed && !beep) fructus_events.line[1] = EVENT_NO_LINE;
 }
 
 // THE WORK IS IN STEPS, each an EVENT_STEP's handler, so that what comes
@@ -548,6 +556,12 @@ void moused(struct event *e, void *) {
 
 void terminal::send(const char *s) {
   while (*s) fructus_uart_putc(*s++);
+}
+
+void terminal::bell() {
+  fructus_buzzer(1);
+  beep = BEEP;
+  blank_wanted();
 }
 
 #ifdef TERMINAL_DENSE

@@ -836,6 +836,7 @@ void control(uint8_t c) {
   else if (state == STRING) {
     if (c == 0x07) state = GROUND;
   } else switch (c) {
+  case 0x07: bell(); break;
   case 0x08: if (x > 0) x--; pending = false; break;
   case 0x09: tab_forward(); break;
   case 0x0a: case 0x0b: case 0x0c: new_line(); break;

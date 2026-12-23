@@ -167,6 +167,9 @@ void put(uint8_t byte);
 // for the host.  The program defines it.
 void send(const char *s);
 
+// BEL.  The program defines it.
+void bell();
+
 // THE KEYBOARD, keys.cc: a key pressed as the bytes xterm sends for it,
 // into out, 8 bytes at most, and their count.  usage, modifiers and ch are
 // crt/events-usb-keyboard.c's struct event_key's: the HID usage, the modifier bits,

@@ -20,7 +20,7 @@
 //         >NN: and the 80 cells, the spaces at the end dropped
 //
 // and the terminal's answers to the host first, each as "send" and its
-// bytes with ESC as \e.
+// bytes with ESC as \e; BEL is "send \a".
 //
 // With -DTERMINAL_DENSE, and terminal/font5.cc for font.cc and bidi.cc, the
 // dense terminal's: 128 cells of 60 lines, FALLBACK as �, and neither
@@ -94,6 +94,8 @@ void terminal::send(const char *s) {
     else out(*s);
   out('\n');
 }
+
+void terminal::bell() { send("\\a"); }
 
 #ifdef TERMINAL_DENSE
 

@@ -50,6 +50,7 @@ export function defines(o) {
     + (o.hdmi && o.vga ? '-DFRUCTUS_VGA ' : '') + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '')
     + (o.warmboot ? '-DFRUCTUS_WARMBOOT ' : '')
     + (o.jumpers ? '-DFRUCTUS_JUMPERS ' : '')
+    + (o.buzzer ? '-DFRUCTUS_BUZZER ' : '')
     + (o.pll ? `-DFRUCTUS_PLL_DIVF=${o.pll.divf} -DFRUCTUS_PLL_DIVQ=${o.pll.divq} ` : '');
 }
 
@@ -92,7 +93,7 @@ export const floorplan = (o) => o.system ? 'tools/fpga-system.py' : o.floorplan 
 
 // THE PINS, for an HDMI build: tools/fpga-hdmi.pcf, and the lines of
 // tools/fpga-hdmi-usb.pcf for the options built, and with vga the DACs' and
-// syncs' lines of board/fructus.pcf.  Without HDMI there is none
+// syncs' lines of board/fructus.pcf, and with buzzer the sound's two.  Without HDMI there is none
 // yet, and nextpnr puts the pins anywhere: a measurement, not a bitstream.
 export function pinFile(o, out) {
   if (!o.hdmi) return null;
@@ -101,8 +102,9 @@ export function pinFile(o, out) {
     + readFileSync('tools/fpga-hdmi-usb.pcf', 'utf8').split('\n')
       .filter((l) => (o.uart && l.includes(' uart_')) || (o.usb && l.includes(' usb_'))
                   || (o.spi && l.includes(' spi_')) || (o.jumpers && l.includes(' jmp_'))).join('\n') + '\n'
-    + (o.vga ? readFileSync('board/fructus.pcf', 'utf8').split('\n')
-      .filter((l) => /^set_io (red|green|blue|hsync_n|vsync_n)\b/.test(l)).join('\n') + '\n' : ''));
+    + readFileSync('board/fructus.pcf', 'utf8').split('\n')
+      .filter((l) => (o.vga && /^set_io (red|green|blue|hsync_n|vsync_n)\b/.test(l))
+                  || (o.buzzer && /^set_io (audio_out|amp_sd_n)\b/.test(l))).join('\n') + '\n');
   return file;
 }
 

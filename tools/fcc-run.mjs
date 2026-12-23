@@ -299,6 +299,17 @@ m.peek = (a) => {
   if (a === CONSOLE + 1) return 0;
   return peek(a);
 };
+// THE BUZZER, a build with FRUCTUS_BUZZER's: 0x043c bit 1.  Not heard, but
+// --stats says how often it went on and for how long.
+const BUZZER = 0x043c, buzzer = { times: 0, cycles: 0, since: -1 };
+const poke = m.poke.bind(m);
+m.poke = (a, v) => {
+  if ((a & 0xffff) === BUZZER && !!(v & 2) !== buzzer.since >= 0) {
+    if (v & 2) { buzzer.times++; buzzer.since = m.cyc; }
+    else { buzzer.cycles += m.cyc - buzzer.since; buzzer.since = -1; }
+  }
+  return poke(a, v);
+};
 // The lowest line high, [cpu.irq], as tools/fpga-system.sv picks it.
 const IRQ = spec.cpu.irq;
 m.irq = () => {
@@ -482,6 +493,11 @@ if (why === 'stopped') {
 }
 if (stats)
   console.error(`${m.count} instructions, ${m.cycles()} cycles, r0 = ${m.R[0]}`);
+if (buzzer.times && stats) {
+  const on = buzzer.since >= 0;
+  const ms = (buzzer.cycles + (on ? m.cyc - buzzer.since : 0)) / 25200;
+  console.error(`fcc-run: the buzzer: ${buzzer.times} on, ${ms.toFixed(1)} ms, now ${on ? 'on' : 'off'}`);
+}
 if (gpu.torn && stats) console.error(`fcc-run: ${gpu.torn} writes to a sprite while the beam was on it, which tears it`);
 if (noise && stats) console.error(`fcc-run: USB noise disturbed ${usb.noisy} of ${usb.transactions} transactions`);
 leaves.forEach((leaf) => {

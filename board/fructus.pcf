@@ -26,8 +26,9 @@ set_io flash_miso 17
 # with a 10k pull-up: an input or an output, as the bitstream has it.
 # uart: FT2232H channel B, uart_cts_n its CTS#, open drain on RGB pin 41
 # with a 10k pull-up, so the host waits unless the FPGA pulls it low.  usb: the upper USB-A
-# port, usb_dp2 and usb_dm2 the lower; audio_out on 2 and amp_sd_n on 3, for
-# when the RTL has those ports.
+# port, usb_dp2 and usb_dm2 the lower.  audio_out goes to the jack and the
+# speaker's amplifier, amp_sd_n is that amplifier's enable: in builds with sound
+# or the buzzer.
 set_io din 6
 set_io irq 9
 set_io uart_rx 12
@@ -37,6 +38,8 @@ set_io usb_dp 18
 set_io usb_dm 19
 set_io usb_dp2 21
 set_io usb_dm2 23
+set_io audio_out 2
+set_io amp_sd_n 3
 # the SPI port's header, sharing the flash's clock and data pins
 set_io spi_cs0_n 38
 set_io spi_cs1_n 11
