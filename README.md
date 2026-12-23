@@ -911,7 +911,7 @@ Each bitstream sets its own clock, using the board's 12 MHz oscillator and the
 UP5K's one PLL, whose settings are part of the bitstream. So one board can run
 a 30 MHz program and a 25.2 MHz game from the same flash. The UP5K has only
 one PLL, so a build with a display runs the processor at the pixel clock.
-[`tools/builds.mjs`](tools/builds.mjs) defines four builds. Each is named for
+[`tools/builds.mjs`](tools/builds.mjs) defines five builds. Each is named for
 the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 `b-chooser`. The builds for the other slots are started from it by
 `SB_WARMBOOT` ([`ideas/warmboot.md`](ideas/warmboot.md)):
@@ -919,6 +919,7 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 | Build | Board | Display | Sound | I/O | Branch prediction | Clock | State |
 |---|---|---|---|---|---|---|---|
 | `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | **ready**: 5239 cells of 5280, 29 block RAMs of 30 |
+| `a-game` | Model A | VGA and HDMI at once | the jack | USB ×2 at full and low speed, SPI | backward taken | 25.2 MHz | **ready**: 5186 cells, 28 block RAMs |
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not yet |
 | `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | **ready**: 5233 cells, 20 block RAMs |
 | `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | **ready**: 5254 cells, 21 block RAMs |
@@ -939,6 +940,17 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
     this core runs it.
   - **Speed:** FructusMark `-Os -mmul` scores 129.3, against 136.7 with the
     table, at the same clock.
+- **`a-game`** is `b-game` for Model A.
+  - **What differs:** the sound leaves by the jack and the speaker, not over
+    HDMI, which is plain DVI, and the screen is on VGA as well.
+  - **The same programs:** they take the same cycles as on `b-game` and play
+    at the same pitch, since the sound engine keeps HDMI's pace. Bit 0 of
+    `0x043c` turns the sound on in both: the amplifier here, HDMI's data
+    islands there. The jack sounds whatever it says.
+  - **Full-speed USB:** `rtl/usbfs.sv`, as in `b-chooser`, for controllers.
+    `b-game` has no room for it, so a game meant for both boards can count on
+    low-speed devices only.
+  - **Room:** 94 cells and 2 block RAMs spare.
 - **`a-embedded`** has no display.
   - **Clock:** the PLL is free for 30 MHz (12 × 80 / 32), the processor's own
     speed, or more. 30 MHz is a floor: `tools/bitstream.mjs` clocks it at the
@@ -1031,7 +1043,7 @@ build's cycles per iteration depend on the predictor, not on the clock:
 
 | Build | Clock | Predictor | `-O2 -mmul` | CoreMark/MHz | `-Os -mmul` | CoreMark/MHz |
 |---|---|---|---:|---:|---:|---:|
-| `b-game` | 25.2 MHz | backward taken | **35.96** | 1.427 | 30.83 | 1.223 |
+| `b-game`, `a-game` | 25.2 MHz | backward taken | **35.96** | 1.427 | 30.83 | 1.223 |
 | `a-embedded` | 30 MHz or more | the table | **44.69** | 1.490 | 37.94 | 1.265 |
 | `a-chooser` | 25.2 MHz | the table | **37.54** | 1.490 | 31.87 | 1.265 |
 

@@ -40,7 +40,7 @@ export const have = async (cmd) => {
 export function modules(o) {
   return ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare',
     ...(o.uart ? ['uart'] : []), ...(o.usb ? [o.usbfs ? 'usbfs' : 'usb'] : []), ...(o.spi ? ['spi'] : []), ...(o.audio ? ['audio'] : []),
-    ...(o.hdmi ? ['video/tmds', 'video/tmds_rom'] : []), ...(o.hdmi && o.audio ? ['decimate', 'video/island'] : []),
+    ...(o.hdmi ? ['video/tmds', 'video/tmds_rom'] : []), ...(o.hdmi && o.audio && !o.dac ? ['decimate', 'video/island'] : []),
     ...(o.system ? ['spiboot', 'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'] : [])];
 }
 
@@ -51,6 +51,7 @@ export function defines(o) {
     + (o.warmboot ? '-DFRUCTUS_WARMBOOT ' : '')
     + (o.jumpers ? '-DFRUCTUS_JUMPERS ' : '')
     + (o.buzzer ? '-DFRUCTUS_BUZZER ' : '')
+    + (o.dac ? '-DFRUCTUS_DAC ' : '')
     + (o.pll ? `-DFRUCTUS_PLL_DIVF=${o.pll.divf} -DFRUCTUS_PLL_DIVQ=${o.pll.divq} ` : '');
 }
 
@@ -93,7 +94,7 @@ export const floorplan = (o) => o.system ? 'tools/fpga-system.py' : o.floorplan 
 
 // THE PINS, for an HDMI build: tools/fpga-hdmi.pcf, and the lines of
 // tools/fpga-hdmi-usb.pcf for the options built, and with vga the DACs' and
-// syncs' lines of board/fructus.pcf, and with buzzer the sound's two.  Without HDMI there is none
+// syncs' lines of board/fructus.pcf, and with buzzer or dac the sound's two.  Without HDMI there is none
 // yet, and nextpnr puts the pins anywhere: a measurement, not a bitstream.
 export function pinFile(o, out) {
   if (!o.hdmi) return null;
@@ -104,7 +105,7 @@ export function pinFile(o, out) {
                   || (o.spi && l.includes(' spi_')) || (o.jumpers && l.includes(' jmp_'))).join('\n') + '\n'
     + readFileSync('board/fructus.pcf', 'utf8').split('\n')
       .filter((l) => (o.vga && /^set_io (red|green|blue|hsync_n|vsync_n)\b/.test(l))
-                  || (o.buzzer && /^set_io (audio_out|amp_sd_n)\b/.test(l))).join('\n') + '\n');
+                  || ((o.buzzer || o.dac) && /^set_io (audio_out|amp_sd_n)\b/.test(l))).join('\n') + '\n');
   return file;
 }
 

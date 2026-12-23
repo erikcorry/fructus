@@ -2,7 +2,7 @@
 // builds.mjs - the ready-made bitstreams: what each one has
 // =============================================================================
 //
-// Four builds, each named for the board it is for.  A bitstream has a clock
+// Five builds, each named for the board it is for.  A bitstream has a clock
 // of its own - the board's 12 MHz oscillator through the UP5K's one PLL,
 // whose settings are in the bitstream - and the board only has to have the
 // pins.  tools/bitstream.mjs builds one, tools/flash-image.mjs puts it and a
@@ -37,6 +37,22 @@ export const BUILDS = {
     board: 'Model B, and Model A',
     summary: 'HDMI with sound, two USB connectors, SPI; static branch prediction',
     fpga: { system: true, hdmi: true, audio: true, usb: true, spi: true, staticBp: true, warmboot: true },
+    mhz: 25.2, serial: 126,
+    ready: true,
+  },
+  // GAMES ON MODEL A: b-game, but its sound on the jack and the speaker, not
+  // over HDMI, and the screen on VGA as well.  One program runs on both: the
+  // same cycles, and the same pitch, as the engine keeps HDMI's pace; and
+  // 0x043c bit 0 is the amplifier here where it is the data islands there.
+  // No table predictor, so that a game runs the same on both boards, though
+  // it would fit in place of full speed: 5225 cells.  What the islands and
+  // their filter took goes to rtl/usbfs.sv, full-speed USB, which most
+  // controllers are and b-game has no room for: 5186 cells of 5280, 28 block
+  // RAMs, against 4977 and 27 with rtl/usb.sv.
+  'a-game': {
+    board: 'Model A',
+    summary: 'VGA and HDMI at once, sound on the jack, two USB connectors at full and low speed, SPI; static branch prediction',
+    fpga: { system: true, hdmi: true, vga: true, audio: true, dac: true, usb: true, usbfs: true, spi: true, staticBp: true, warmboot: true },
     mhz: 25.2, serial: 126,
     ready: true,
   },

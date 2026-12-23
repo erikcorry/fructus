@@ -163,11 +163,24 @@
 // on the DAC board, turns the data islands on at the next vsync, and clear
 // the stream is DVI.  ideas/hdmi-audio.md.
 //
+// AND WITH FRUCTUS_DAC AS WELL, IT LEAVES BY THE JACK: audio_out and the
+// amplifier's enable, as without HDMI, no filter and no islands, and HDMI is
+// DVI.  The engine keeps HDMI's pace, so that a program plays at the same
+// pitch on a-game as on b-game, tools/builds.mjs.
+//
 // WITH FRUCTUS_BUZZER, AND NO SOUND ENGINE, A BUZZER on Model A's audio_out,
 // the jack's and the speaker amplifier's: 0x043c bit 0 is the amplifier's
 // enable, as with the engine, and bit 1 the tone.  It needs FRUCTUS_USB, whose
 // frame counter is its pitch.
 // =============================================================================
+
+`ifdef FRUCTUS_AUDIO
+`ifdef FRUCTUS_HDMI
+`ifndef FRUCTUS_DAC
+`define FRUCTUS_ISLANDS                 // the sound over HDMI
+`endif
+`endif
+`endif
 
 module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests do
            (
@@ -197,7 +210,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
             , output wire spi_cs0_n, spi_cs1_n
 `endif
 `ifdef FRUCTUS_AUDIO
-`ifndef FRUCTUS_HDMI
+`ifndef FRUCTUS_ISLANDS
             , output logic audio_out, output logic amp_sd_n
 `endif
 `endif
@@ -694,7 +707,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // reads ram_lo's copy.  0x043c bit 0 is the amplifier's enable.
     wire aw = we_w && mask_w[0];
     wire [15:0] pcm; wire pcm_we;
-`ifdef FRUCTUS_HDMI
+`ifdef FRUCTUS_ISLANDS
     // Over HDMI: four samples in 525 clocks, filtered to one, into the islands.
     wire snd_unused;
     audio #(.PACE(1'b1), .DAC(1'b0))
@@ -707,13 +720,22 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     island isl (.clk, .on_req(snd_on), .hs(d_hs), .vs(d_vs), .lead(d_lead),
                 .smp, .smp_ready, .smp_ack, .word(isl_word));
 `else
-    audio snd (.clk, .wr(aw && addr_w[15:6] == 10'h011), .wr_addr(addr_w[5:1]),
+`ifdef FRUCTUS_HDMI
+    localparam bit PACE = 1;
+`else
+    localparam bit PACE = 0;
+`endif
+    audio #(.PACE(PACE))
+          snd (.clk, .wr(aw && addr_w[15:6] == 10'h011), .wr_addr(addr_w[5:1]),
                .wr_data(wword_w), .pcm, .pcm_we, .audio_out);
     initial amp_sd_n = 1'b0;
     always_ff @(posedge clk) if (aw && addr_w[15:1] == 15'h021e) amp_sd_n <= wword_w[0];
 `endif
-`elsif FRUCTUS_HDMI
+`endif
+`ifdef FRUCTUS_HDMI
+`ifndef FRUCTUS_ISLANDS
     assign isl_word = 30'd0;
+`endif
 `endif
 
 `ifdef FRUCTUS_BUZZER
