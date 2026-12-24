@@ -321,6 +321,7 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 | `cycles.h` | the cycle counter | inline |
 | `spi.h` | the SPI port and the flash on it | inline |
 | `usb.h` | the low-speed USB host port | inline |
+| `usbdev.h` | the USB device port, `b-updater`'s | inline |
 | `audio.h` | the sound engine: three voices | inline |
 | `chooser.h` | the flash's directory of bootable images, for [`chooser/`](chooser/README.md) | declarations only |
 

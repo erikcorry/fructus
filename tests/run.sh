@@ -137,6 +137,7 @@ if node tests/game-check.mjs; then :; else fail=1; fi
 if node tests/usb-check.mjs; then :; else fail=1; fi
 if node tests/usbfs-check.mjs; then :; else fail=1; fi
 if node tests/usbdev-check.mjs; then :; else fail=1; fi
+if node tests/usbdev-sim-check.mjs; then :; else fail=1; fi
 if node tests/updater-check.mjs; then :; else fail=1; fi
 if node tests/spi-check.mjs; then :; else fail=1; fi
 if node tests/boot-check.mjs; then :; else fail=1; fi

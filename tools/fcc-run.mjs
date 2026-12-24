@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -82,6 +82,11 @@
 // down that long, for the driver's repeat.  FILE is UTF-8, and typed in the
 // keyboard's layout, which a \0 in it - control-space - moves on, as the
 // driver's does.  Its interrupt is [cpu.irq] usb.
+//
+// WITH --usb-host FILE THE PORT IS A DEVICE'S, b-updater's, tools/usbdev.js,
+// and the PC at the other end does what FILE's default export says, a
+// generator over tools/usb-host.js.  The run ends when that does, 0 if it
+// returned and 1, with why, if it threw.  --usb-noise disturbs it too.
 // --stats says how many of each device's reports the program took, and
 // how often it was configured.
 //
@@ -135,19 +140,23 @@ import { openWindow } from './x11.js';
 import { X11Keys } from './x11-keys.js';
 import { X11Mouse } from './x11-mouse.js';
 import { spawn } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Flash } from './flash.js';
 import { attachSpi } from './spi.js';
 import { attachUsb } from './usb.js';
 import { UsbKeyboard } from './usb-keyboard.js';
 import { UsbMouse, MOUSE_KINDS } from './usb-mouse.js';
 import { UsbHub } from './usb-hub.js';
+import { attachUsbDevice } from './usbdev.js';
+import { UsbHost } from './usb-host.js';
 
 const args = process.argv.slice(2);
 let flashFile = null, flashSave = null, unplug = null, hub = false, hubUnplug = null, noise = 0, hold = 0, usbfs = false, noUsbfs = false, fullSpeed = '', max0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
 let mouseKind = 'wheel', liveMouse = false, staticBp = false;
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
-let liveKeys = false, jumpers = 0;
+let liveKeys = false, jumpers = 0, usbHost = null;
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
 function number(option, v) {
@@ -183,6 +192,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--usb-max0') max0 = number(args[i], args[++i]);
   else if (args[i] === '--usb-hub') { usbfs = true; hub = true; }
   else if (args[i] === '--usb-hub-unplug') hubUnplug = args[++i].split(',').map(Number);
+  else if (args[i] === '--usb-host') usbHost = args[++i];
   else if (args[i] === '--usb-hold') hold = number(args[i], args[++i]);
   else if (args[i] === '--frames') frames = args[++i];
   else if (args[i] === '--x11') x11 = true;
@@ -199,7 +209,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
@@ -374,7 +384,12 @@ for (let k = 0; k < 2; k++) {
 // The devices themselves, for --stats, and what is on the connectors.
 const leaves = keyboards.map((d, k) => d && { d, where: hub ? `on the hub's port ${k + 1}` : `on connector ${k}` });
 const connectors = hub ? [new UsbHub({ devices: keyboards, unplug: hubUnplug }), null] : keyboards;
-const usb = attachUsb(m, { late: () => gpu.late(), devices: connectors, io: spec.cpu.io, noise, fullSpeed: usbfs && !noUsbfs });
+if (usbHost && connectors.some(Boolean)) { console.error('fcc-run: with --usb-host the port is a device\'s, and nothing can be plugged into it'); process.exit(2); }
+const usb = usbHost
+  ? attachUsbDevice(m, { late: () => gpu.late(), io: spec.cpu.io, noise, host: new UsbHost(),
+                         session: (await import(pathToFileURL(resolve(usbHost)).href)).default,
+                         onDone: () => { m.halted = true; } })
+  : attachUsb(m, { late: () => gpu.late(), devices: connectors, io: spec.cpu.io, noise, fullSpeed: usbfs && !noUsbfs });
 
 const T0 = Date.now();
 const note = trace ? (what) => console.error(`fcc-run: ${String(Date.now() - T0).padStart(7)} ms, machine `
@@ -510,6 +525,12 @@ leaves.forEach((leaf) => {
 });
 if (input && (stats || lost))
   console.error(`fcc-run: ${next} of ${input.length} bytes of input sent, ${lost} lost to overrun`);
+if (usbHost && usb.done) {
+  if (usb.failed) console.error(`fcc-run: the USB host: ${usb.failed.name === 'UsbError' || usb.failed.stall !== undefined ? usb.failed.message : usb.failed.stack}`);
+  else if (stats) console.error(`fcc-run: the USB host is done${usb.result === undefined ? '' : `: ${usb.result}`}; ${usb.transactions} transactions, ${usb.naks} NAKs`);
+  process.exit(usb.failed ? 1 : 0);
+}
+if (usbHost) console.error('fcc-run: the USB host was not done');
 if (why !== 'halted') {
   console.error(`fcc-run: ${why} after ${m.count} instructions, pc 0x${m.pc.toString(16)}`);
   process.exit(125);

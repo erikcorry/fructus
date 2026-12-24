@@ -87,7 +87,12 @@
 //
 // WHILE `setup' IS SET, GO AND STALL DO NOTHING: they would be answers to the
 // transfer the SETUP has ended.  So software reads the eight bytes, clears
-// `setup', and only then answers.  A bus reset, 2.5 us of SE0, clears the
+// `setup', and only then answers.  A SETUP TOKEN CLEARS `out' AND `setup',
+// as its data is about to go over theirs: a host that missed the ACK sends
+// its SETUP again while the first is being read.  The count in the data word
+// falls when it starts, which is how software knows to begin again; at its
+// end `setup' is set anew, and the next byte read is its first, whatever was
+// taken meanwhile.  A bus reset, 2.5 us of SE0, clears the
 // address, the packets and the STALL.  It hears nothing it sends itself:
 // `busy' is set from its decision to answer until the answer's J.
 // =============================================================================
@@ -375,7 +380,7 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device
                                 rxe_t <= !rxe_t;
                                 t_out <= 1'b0; t_setup <= 1'b0; t_in <= 1'b0;
                                 case (pid)
-                                    P_SETUP: if (ours) begin t_setup <= 1'b1; out <= 1'b0; end
+                                    P_SETUP: if (ours) begin t_setup <= 1'b1; out <= 1'b0; setup <= 1'b0; end
                                     P_OUT:   if (ours) t_out <= 1'b1;
                                     P_IN:    if (ours) begin
                                         busy <= 1'b1; t_in <= !stall && ready;
@@ -383,12 +388,12 @@ module usbfs #(parameter int ROLE = 0,         // 0 the host; 1 the device
                                     end
                                     P_DATA0, P_DATA1:
                                         if (good && t_setup) begin
-                                            busy <= 1'b1; ans <= A_ACK; setup <= 1'b1;
+                                            busy <= 1'b1; ans <= A_ACK; setup <= 1'b1; rx_r <= 7'd0;
                                             ready <= 1'b0; stall <= 1'b0;
                                         end else if (good && t_out) begin
                                             busy <= 1'b1;
                                             ans <= stall ? A_STALL : take ? A_ACK : A_NAK;
-                                            if (!stall && take) out <= 1'b1;
+                                            if (!stall && take) begin out <= 1'b1; rx_r <= 7'd0; end
                                         end
                                     P_ACK:   if (t_in) begin ready <= 1'b0; sent <= 1'b1; end
                                     default: ;

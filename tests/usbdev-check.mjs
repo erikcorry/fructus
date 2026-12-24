@@ -20,10 +20,14 @@
 //     `sent' and NAK after it, the ACK coming as soon as it may, 2 bits on;
 //   - OUT: ACK, NAK while the buffer is taken with its bytes left alone, and
 //     a SETUP that comes then taken all the same;
+//   - a SETUP sent again over one being read;
 //   - STALL to both, until a SETUP; CLEAR;
 //   - 64 bytes each way of ones, of zeros and at random;
 //   - the bus's reset, after 2.5 us of SE0 and not after a low-speed EOP's
-//     1.33; it clears the address and the packet.
+//     1.33; it clears the address and the packet;
+//   - and random sequences, packets and stores good and bad, on the RTL and on
+//     tools/usbdev.js's DeviceEngine, the simulator's: the same answers,
+//     status, interrupt and bytes at every step.
 //
 // Needs iverilog.  Skips with a message when it is absent.
 // =============================================================================
@@ -31,6 +35,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { promisify } from 'node:util';
+import { DeviceEngine, PID, token, dataPacket } from '../tools/usbdev.js';
 
 try { execFileSync('sh', ['-c', 'command -v iverilog'], { stdio: 'ignore' }); }
 catch {
@@ -40,7 +45,7 @@ catch {
 mkdirSync('build', { recursive: true });
 const DIR = process.env.FRUCTUS_RTL ?? 'rtl';
 
-const tb = (bit, phase) => `\`timescale 1ps/1ps
+const tb = (bit, phase, main) => `\`timescale 1ps/1ps
 module tb;
     localparam real BIT = ${bit};
     reg clk = 0, clk12 = 0, rst = 1;
@@ -172,7 +177,10 @@ module tb;
         check(ok && {rb[n + 2], rb[n + 1]} == ~c, what);
     end endtask
 
-    integer i, k;
+${main}endmodule
+`;
+
+const CHECKS = `    integer i, k;
     initial begin
         #500000 rst = 0; #3000000;
         token(IN, 0, 0); nothing("before attach");
@@ -221,6 +229,21 @@ module tb;
         fill(8, 2); token(SETUP, adr, 0); data(D0, 8); says(ACK, "SETUP over OUT"); check(st[2] && !st[1], "setup, not out");
         got(D0, 8, "its bytes"); wr(1, 16'h4);
 
+        // A SETUP again over one being read: the event goes at its token, the
+        // count falls as its data starts, and what is read of it meanwhile
+        // is read again from its first byte once the event is back.
+        fill(8, 2); token(SETUP, adr, 0); data(D0, 8); says(ACK, "SETUP, to be sent again");
+        repeat (4) begin @(posedge clk) #1 rdd = 1; @(posedge clk) #1 rdd = 0; end
+        token(SETUP, adr, 0); #200000 check(!st[2], "the token clears setup");
+        fork
+            data(D0, 8);
+            begin
+                #(40 * BIT) check(rxw[14:8] > 0 && rxw[14:8] < 11 && !st[2], "the count falls");
+                repeat (5) begin @(posedge clk) #1 rdd = 1; @(posedge clk) #1 rdd = 0; end
+            end
+        join
+        says(ACK, "SETUP again"); check(st[2], "setup is back"); got(D0, 8, "read from its first byte"); wr(1, 16'h4);
+
         // STALL
         ctl(16'h10); token(IN, adr, 0); says(STALL, "IN stalled");
         token(OUT, adr, 0); fill(3, 2); data(D1, 3); says(STALL, "OUT stalled"); check(!st[1], "stalled, not taken");
@@ -244,25 +267,120 @@ module tb;
         $display("DONE %0d %0d %0.2f %0.2f", bad, checks, minturn, maxturn);
         $finish;
     end
-endmodule
 `;
+
+// THE SAME SEQUENCE ON THE SIMULATOR'S ENGINE, tools/usbdev.js, which makes
+// it up as it goes along and says what the RTL should do.  An operation is a
+// word and its arguments; each that looks prints a line, and the lines are
+// compared.
+const REPLAY = (file) => `
+    reg [15:0] op [0:262143]; integer pc, j;
+    initial begin
+        $readmemh("${file}", op); pc = 0;
+        #500000 rst = 0; #3000000;
+        while (op[pc] != 0) begin
+            case (op[pc])
+                1: begin                         // a packet
+                    for (j = 0; j < op[pc + 1]; j = j + 1) hb[j] = op[pc + 2 + j];
+                    // Clear of the answer's J, whoever's bit is longer.
+                    #(BIT * 1.1) hsend(op[pc + 1], 1); pc = pc + 2 + op[pc + 1];
+                end
+                2: begin                         // the answer
+                    hrecv; $write("A"); for (j = 0; j < rn; j = j + 1) $write(" %h", rb[j]); $write("\\n"); pc = pc + 1;
+                end
+                3: begin wr(op[pc + 1], op[pc + 2]); pc = pc + 3; end
+                4: begin #1500000 $write("S %h %b\\n", st, irq); pc = pc + 1; end
+                5: begin                         // the data word, and its byte taken
+                    repeat (3) @(posedge clk);
+                    $write("D %h\\n", rxw); #1 rdd = 1; @(posedge clk) #1 rdd = 0; pc = pc + 1;
+                end
+                default: begin                   // a bus reset
+                    h_oe = 1; h_dp = 0; h_dm = 0; #10000000; h_dp = 1; #1000000; h_oe = 0; pc = pc + 1;
+                end
+            endcase
+        end
+        $display("DONE %0d %0d %0.2f %0.2f", bad, checks, minturn, maxturn);
+        $finish;
+    end
+`;
+function sequence(seed, transactions) {
+  const e = new DeviceEngine(), ops = [], lines = [], seen = {};
+  const rnd = (n) => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed % n; };
+  const one = (n) => rnd(n) === 0;
+  const hex = (v, n) => v.toString(16).padStart(n, '0');
+  const wr = (reg, v) => { ops.push(3, reg, v); [(x) => e.writeData(x), (x) => e.writeStatus(x), (x) => e.writeControl(x)][reg](v); };
+  const look = () => { ops.push(4); lines.push(`S ${hex(e.status, 4)} ${e.irq ? 1 : 0}`); };
+  const packet = (bytes, spoil = false) => {
+    if (spoil) { bytes = bytes.slice(); bytes[1 + rnd(bytes.length - 1)] ^= 1 << rnd(8); }
+    ops.push(1, bytes.length, ...bytes);
+    e.packetStart();
+    for (const b of bytes) e.packetByte(b);
+    return e.packetEnd();
+  };
+  const answer = (a) => {
+    ops.push(2); lines.push(['A', ...(a ?? []).map((b) => hex(b, 2))].join(' '));
+    const k = a ? a[0] : 0; seen[k] = (seen[k] ?? 0) + 1;
+  };
+  const some = (n) => Array.from({ length: n }, () => (one(3) ? 0xff : rnd(256)));
+  const size = () => (one(4) ? 64 : one(4) ? 0 : rnd(65));
+  let settings = 0x0f;
+  wr(2, settings);
+  for (let k = 0; k < transactions; k++) {
+    const addr = one(8) ? rnd(128) : e.addr, endp = one(12) ? rnd(16) : 0;
+    const data = () => dataPacket(one(2) ? PID.DATA0 : PID.DATA1, some(size()));
+    switch (rnd(8)) {
+      case 0: packet(token(PID.SETUP, addr, endp), one(10)); if (!one(8)) answer(packet(dataPacket(PID.DATA0, some(8)), one(8))); break;
+      case 1: case 2: packet(token(PID.OUT, addr, endp), one(10)); if (!one(8)) answer(packet(data(), one(8))); break;
+      case 3: case 4: case 5: answer(packet(token(PID.IN, addr, endp), one(10))); if (!one(4)) packet([PID.ACK]); break;
+      case 6: if (one(2)) packet(token(PID.SOF, rnd(128), rnd(16))); else packet([PID.ACK]); break;
+      case 7: if (one(6)) { ops.push(6); e.busReset(); } else if (one(6)) { look(); settings ^= 8; wr(2, settings | e.addr << 8); } break;
+    }
+    look();
+    // Software: any of what it may do, sensible or not.
+    if (one(2)) for (let n = rnd(4) ? rnd(6) : 70; n && e.rxr < e.rxw; n--) { ops.push(5); lines.push(`D ${hex(e.data, 4)}`); e.taken(); }
+    if (!one(3)) wr(1, one(2) ? 0x3e : rnd(64));
+    if (one(3)) {
+      wr(2, 0x20 | settings | e.addr << 8);
+      const p = data();
+      p.forEach((b, i) => wr(0, b | (i === p.length - 1 && !one(12) ? 0x100 : 0)));
+      if (!one(5)) wr(2, 0x80 | settings | e.addr << 8);
+    }
+    if (one(12)) wr(2, 0x10 | settings | e.addr << 8);
+    if (one(12)) { settings = settings & 8 | rnd(8) ; if (one(2)) settings |= 8; wr(2, settings | (one(2) ? rnd(128) : 0) << 8); }
+    look();
+  }
+  ops.push(0);
+  return { ops, lines, seen };
+}
 
 const sh = promisify(execFile);
 const runs = [[83333, 7000], [83125, 23000], [83541, 38000], [83333, 31000]];
-const outs = await Promise.all(runs.map(async ([bit, phase], k) => {
+const same = [[83333, 11000, 1], [83125, 29000, 2], [83541, 3000, 3]].map(([bit, phase, seed]) => [bit, phase, sequence(seed * 7919, 700)]);
+runs.push(...same);
+const outs = await Promise.all(runs.map(async ([bit, phase, seq], k) => {
   const f = `build/usbdev-${process.pid}-${k}`;
-  writeFileSync(`${f}.sv`, tb(bit, phase));
+  if (seq) writeFileSync(`${f}.hex`, seq.ops.map((v) => v.toString(16)).join('\n'));
+  writeFileSync(`${f}.sv`, tb(bit, phase, seq ? REPLAY(`${f}.hex`) : CHECKS));
   try {
     await sh('iverilog', ['-g2012', '-o', `${f}.vvp`, `${DIR}/usbfs.sv`, `${f}.sv`]);
-    return (await sh('vvp', ['-n', `${f}.vvp`], { timeout: 120000 })).stdout;
+    return (await sh('vvp', ['-n', `${f}.vvp`], { timeout: 120000, maxBuffer: 1 << 26 })).stdout;
   } catch (e) { return `FAIL the simulation: ${e.message}\n${e.stdout ?? ''}`; }
-  finally { for (const x of ['sv', 'vvp']) rmSync(`${f}.${x}`, { force: true }); }
+  finally { for (const x of ['sv', 'vvp', 'hex']) rmSync(`${f}.${x}`, { force: true }); }
 }));
-let bad = 0, checks = 0, lo = 99, hi = 0;
+let bad = 0, checks = 0, compared = 0, lo = 99, hi = 0;
 outs.forEach((o, k) => {
   const d = /^DONE (\d+) (\d+) (\S+) (\S+)$/m.exec(o);
-  if (!d || +d[1]) { bad++; console.log(`FAIL  tests/usbdev-check.mjs: a bit of ${runs[k][0]} ps:\n${o.split('\n').slice(0, 12).join('\n')}`); }
+  if (!d || +d[1]) { bad++; console.log(`FAIL  tests/usbdev-check.mjs: a bit of ${runs[k][0]} ps:\n${o.split('\n').filter((l) => /^(FAIL|DONE)/.test(l)).slice(0, 12).join('\n')}`); }
+  if (runs[k][2]) {
+    const got = o.split('\n').filter((l) => /^[ASD]( |$)/.test(l)), want = runs[k][2].lines;
+    const n = want.findIndex((l, i) => l !== got[i]);
+    if (n >= 0 || got.length !== want.length) {
+      bad++;
+      console.log(`FAIL  tests/usbdev-check.mjs: sequence ${k - 4}: line ${n} of ${want.length}, the RTL's ${got[n]}, tools/usbdev.js's ${want[n]}, after\n${want.slice(Math.max(0, n - 8), n).join('\n')}`);
+    }
+    compared += want.length;
+  }
   if (d) { checks += +d[2]; lo = Math.min(lo, +d[3]); hi = Math.max(hi, +d[4]); }
 });
 if (bad) process.exit(1);
-console.log(`ok    tests/usbdev-check.mjs: ${checks} checks at three host speeds; answers begin ${lo} to ${hi} bits after the packet, 2 to 6.5 allowed`);
+console.log(`ok    tests/usbdev-check.mjs: ${checks} checks at three host speeds; answers begin ${lo} to ${hi} bits after the packet, 2 to 6.5 allowed; and ${compared} lines of tools/usbdev.js's engine's the same`);
