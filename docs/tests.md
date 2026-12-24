@@ -15,7 +15,7 @@ The suite is layered, and each layer catches something the one below it cannot.
 - **It survives every placement.** `tests/libc-check.mjs` runs `libc/` against
   a reference built from a snapshot rather than a second copy of the algorithm,
   sweeping every overlap of source and destination in a window, at two bases and
-  across the 0x8000 sign boundary. Two things the sweep depends on ark}asserted
+  across the 0x8000 sign boundary. Two things the sweep depends on are asserted
   rather than assumed: no placement may leave the window, and the fill may not
   resemble a shifted copy of itself — a fill with a period, or merely with runs
   of equal bytes, makes a wrong-direction copy invisible. It also checks which

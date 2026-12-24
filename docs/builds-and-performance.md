@@ -9,10 +9,10 @@ Each bitstream sets its own clock, using the board's 12 MHz oscillator and the
 UP5K's one PLL, whose settings are part of the bitstream. So one board can run
 a 30 MHz program and a 25.2 MHz game from the same flash. The UP5K has only
 one PLL, so a build with a display runs the processor at the pixel clock.
-[`tools/builds.mjs`](tools/builds.mjs) defines six builds. Each is named for
+[`tools/builds.mjs`](../tools/builds.mjs) defines six builds. Each is named for
 the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 `b-chooser`. The builds for the other slots are started from it by
-`SB_WARMBOOT` ([`ideas/warmboot.md`](ideas/warmboot.md)):
+`SB_WARMBOOT` ([`ideas/warmboot.md`](../ideas/warmboot.md)):
 
 | Build | Board | Display | Sound | I/O | Branch prediction | Clock | Logic cells | Block RAMs |
 | --- | --- | --- | --- | --- | --- | --- | ---: | ---: |
@@ -54,7 +54,7 @@ four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
     - Model A's pins.
     - A good way to use the 2x 32k frame buffers for program memory.
 - **`a-chooser`** is the power-on image, bitstream 0, and its program is
-  [`chooser/`](chooser/README.md). It is also the default bitstream for
+  [`chooser/`](../chooser/README.md). It is also the default bitstream for
   programs, for example Model A's terminal program can use it.
   - **What it does:** it shows the programs in the flash the screen.
     The user can pick a program with the USB keyboard and soft-boot into
@@ -69,7 +69,7 @@ four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
 - **`b-chooser`** is Model B's bitstream 0, with the same chooser program.
   - **Hardware:** HDMI without sound, both USB connectors and the SPI port.
 - **`b-updater`** is Model B's bitstream 3, for writing the flash from a PC on
-  the USB-C with `dfu-util`: [`ideas/updater.md`](ideas/updater.md).
+  the USB-C with `dfu-util`: [`ideas/updater.md`](../ideas/updater.md).
   - **Hardware:** the same `rtl/usbfs.sv`, as a device instead of a host, so
     the USB-A sockets do nothing. The chooser starts it when J11's pins 3-4
     are fitted.
@@ -113,7 +113,7 @@ Every program has a 128 KB section to itself, with all that belongs to it: its 8
 whatever it likes. The section's first 8 bytes are a magic number, by
 which the chooser finds what is there. A section can also be a package of
 data, up to 120 KB after the same descriptor, for a program that needs more:
-[`chooser/README.md`](chooser/README.md).
+[`chooser/README.md`](../chooser/README.md).
 
 With no entries the image is 328 KB. `--full` pads it to the flash's 4 MB,
 for programmers that want the whole chip, as flashrom does through Model B's
@@ -146,7 +146,7 @@ are attached to the release, beside the toolchain's `.deb`.
 
 ## Performance
 
-[CoreMark](tests/coremark/) v1.01, EEMBC's sources unmodified (`coremark.md5`
+[CoreMark](../tests/coremark/) v1.01, EEMBC's sources unmodified (`coremark.md5`
 checks them), built with this repository's GCC and run on the simulator.
 The cycles are the I/O page's counter, which `tests/cpu-check.mjs` holds to
 `rtl/cpu.sv`'s at every load, so they are the hardware's cycles rather than
@@ -170,7 +170,7 @@ table, in about seven minutes, and `just profile` shows where the cycles go —
 `tools/profile.mjs` has CoreMark at `-Os` against `-O2` as its example.
 CoreMark® is a trademark of EEMBC.
 
-[FructusMark](tests/fructusmark/README.md) puts CoreMark, SOM++'s DeltaBlue
+[FructusMark](../tests/fructusmark/README.md) puts CoreMark, SOM++'s DeltaBlue
 and Richards, and stand-ins for SPECint92's espresso, eqntott, compress and
 jpeg into one score. It is the geometric mean of the speedups over `-Os
 -mmul` at the baseline commit, which scores 100:

@@ -2,7 +2,7 @@
 
 This is my first (AI-assisted) foray into FPGA design, and still subject to
 change. It is a complete CPU — every opcode in the spec, interrupts included —
-plus the VGA and HDMI output in `rtl/video/` (see [docs/vga.md](docs/vga.md)). The
+plus the VGA and HDMI output in `rtl/video/` (see [docs/vga.md](vga.md)). The
 clock speeds quoted below were each measured for one block or configuration at
 the time it was added; what the whole system reaches depends on whether the
 VGA is in the same FPGA and how much memory is attached.
@@ -37,9 +37,9 @@ target; `ret` five, or two when a return stack in a block RAM guessed it. A
 call that went straight to its target never pays for a target spanning two
 words: the buffer fills while it writes `lr`.
 Measured behind a real SPRAM, the processor runs at 30.8 MHz
-(medians of sixteen placements); [experiments/ib](experiments/ib/README.md)
+(medians of sixteen placements); [experiments/ib](../experiments/ib/README.md)
 has how the buffer was chosen, and
-[ideas/branch-prediction.md](ideas/branch-prediction.md) the predictor.
+[ideas/branch-prediction.md](../ideas/branch-prediction.md) the predictor.
 `tools/sim.js` counts the same cycles, and `tests/cpu-check.mjs` holds the two
 together instruction by instruction on random programs. The header of
 `rtl/cpu.sv` has the reasons for each choice and what the alternatives measured.
@@ -74,7 +74,7 @@ the instruction it preempts, which enters its line's vector, `[cpu.irq]`,
 rather than `brk`'s. The free opcodes stop the machine with `trapped`.
 
 **Blit mode** is built only with `` `define FRUCTUS_BLIT ``, for the system in
-[docs/vga.md](docs/vga.md): `ld`, `ld8` and `ldm` then take their bytes a cycle
+[docs/vga.md](vga.md): `ld`, `ld8` and `ldm` then take their bytes a cycle
 late from the far side of the die, through late copies of their routines, and a
 `push` or `pop` above 0x8000 stops the machine. Without the define the netlist
 is the same, bit for bit, as without the feature.
@@ -151,7 +151,7 @@ block RAM and two `SB_MAC16`s were wanted for the rest of the system; a
 than letting yosys's `-dsp` infer them, because the inference copies the operand
 flops into the DSP's input registers and drags the logic in front of them to
 its column. nextpnr doesn't time through `SB_MAC16` at all — see [the
-toolchain notes](docs/fpga-toolchain.md).
+toolchain notes](fpga-toolchain.md).
 
 Branches are decided beside the ALU, not in it. `rtl/compare.sv` takes the same
 two operands and answers one bit, `taken`, that never enters the ALU's result;

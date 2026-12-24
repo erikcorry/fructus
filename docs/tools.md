@@ -14,9 +14,9 @@
 | `npm test` | everything, `npm run check` included |
 | `just bitstream <build>` | a ready-made build's bitstream, `build/bitstreams/<build>.bin`: see [Builds](#builds). `--list` has them |
 | `just flash-image <build> <prog.bin> <out>` | that bitstream and a program from `tools/fcc` as a flash image for iceprog. `--entry entry.json` adds a chooser entry and its program, `--full` pads to the whole 4 MB |
-| `just chooser [<build>]`, `just chooser-show` | [the chooser](chooser/README.md) and its demo entries as a flash image; on the simulator in a window, with `fcc-run --tty`, so that the terminal entry gets a shell: until the chooser's soft boot its UART lines go to stderr and the shell waits |
+| `just chooser [<build>]`, `just chooser-show` | [the chooser](../chooser/README.md) and its demo entries as a flash image; on the simulator in a window, with `fcc-run --tty`, so that the terminal entry gets a shell: until the chooser's soft boot its UART lines go to stderr and the shell waits |
 
-Heading for hardware: [docs/fpga-toolchain.md](docs/fpga-toolchain.md) are the
+Heading for hardware: [docs/fpga-toolchain.md](fpga-toolchain.md) are the
 guide to installing the open-source iCE40 toolchain.
 
 ### gcc
@@ -109,7 +109,7 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 | `usb.h` | the low-speed USB host port | inline |
 | `usbdev.h` | the USB device port, `b-updater`'s | inline |
 | `audio.h` | the sound engine: three voices | inline |
-| `chooser.h` | the flash's directory of bootable images, for [`chooser/`](chooser/README.md) | declarations only |
+| `chooser.h` | the flash's directory of bootable images, for [`chooser/`](../chooser/README.md) | declarations only |
 
 Most of a driver is the header itself, compiled into the program, and
 only the console and the interrupt-driven event queue, with the vector table

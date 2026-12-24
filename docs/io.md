@@ -83,7 +83,7 @@ selects and `stream`, with which a load that finds the port idle sends the
 next byte, so a block is read at a load a byte; writing it ends any byte under
 way. A store to 0x043e, `spi_boot`, boots again from the flash: the 64 KB
 at the stored byte's page, `fructus_spi_boot()`, which is how the
-[chooser](chooser/README.md) starts a program. `crt/include/fructus/spi.h`
+[chooser](../chooser/README.md) starts a program. `crt/include/fructus/spi.h`
 has `fructus_flash_read()`, the JEDEC ID, erase and program. `tools/fcc-run.mjs --flash FILE` puts `tools/flash.js`, a
 model of the board's W25Q32JV, behind the flash's select, and
 `tests/spi-check.mjs` runs `tests/spi.c` on it and on the RTL and holds the
