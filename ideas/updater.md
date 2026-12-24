@@ -29,12 +29,16 @@ bitstream 3, is a USB device there.
   own /WP is not used.
 - **The flash's block-protect bits guard the same 512 KB** on Model B, against
   a program with an SPI driver and a bug.  The updater clears them when pins
-  1-2 are fitted, and sets them again.  They are no lock, and nothing here is
+  1-2 are fitted, and sets them again.  It clears the volatile copy alone, so
+  that a power cut brings them back.  A flash that has none saved, as after
+  the clip, gets them when the updater first starts: it runs on Model B
+  alone.  They are no lock, and nothing here is
   to be one.  Model A leaves them clear, so that a plain iceprog writes
   everything; `iceprog -p` clears them if something has set them.
 - **One of the four is replaced in two steps**, as the cable that brings it is
-  the board's power too: it is received into a spare section and checked, and
-  only then copied into place, without the PC.  A power cut in the copy, a
+  the board's power too: it is received into an empty section and checked, and
+  only then copied into place, without the PC.  With no section empty the
+  update is refused: no installed program is written over for it.  A power cut in the copy, a
   second or two by estimate, or a chooser that is whole but broken, still
   takes the clip.
 - **Two blocks in memory, not two packets in the engine.**  The program
@@ -47,6 +51,13 @@ bitstream 3, is a USB device there.
   512 bytes are used, but save at most some 3 ms of a block's 55 or so (an
   estimate: about 50 us a packet sent again, against the flash's erase and
   writes).
+
+## Proposed: wiping a section
+
+The updater has no keyboard and dfu-util no plain erase, so a section is wiped
+by a file: `empty.pkg`, 4 KB of 0xff, which erases all 128 KB, the storage too,
+in two 64 KB blocks, some 0.3 s.  Any other file without the magic number is
+refused.  Sections 0 - 3 are replaced and never wiped, pins 1-2 or not.
 
 ## A board that is only one thing: a booth
 

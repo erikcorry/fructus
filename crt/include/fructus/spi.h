@@ -164,21 +164,84 @@ fructus_flash_write_enable (void)
   fructus_spi_select (0);
 }
 
-/* Erase the 4 KB sector holding addr to 0xff, and wait.  */
+/* Status register 1: BUSY, and the protect bits as they are now.  */
+#define FRUCTUS_FLASH_BUSY 1
+
+static inline uint8_t
+fructus_flash_status (void)
+{
+  uint8_t s;
+  fructus_spi_select (FRUCTUS_SPI_FLASH);
+  fructus_spi_xfer (0x05);
+  s = fructus_spi_xfer (0xff);
+  fructus_spi_select (0);
+  return s;
+}
+
+/* THE GUARD.  The flash ignores an erase or a program that touches what
+   its protect bits cover, and says nothing: read back what you wrote.  Of what
+   they can cover, two are wanted here: nothing, and the lowest 512 KB, which
+   is CHOOSER_CRITICAL in fructus/chooser.h.
+
+   fructus_flash_guard sets them until the power goes, at which those saved
+   in the flash are back; fructus_flash_save_guard sets the saved ones too, and
+   waits, some 10 ms.  So the updater, which alone lifts the guard, does it
+   with the first, and a power cut brings it back.  A soft or a warm boot does
+   not, so the updater sets it again before it leaves.  */
+#define FRUCTUS_FLASH_GUARD_NONE 0x00
+#define FRUCTUS_FLASH_GUARD_512K 0x30   /* TB, and BP2 - 0 of 100 */
+#define FRUCTUS_FLASH_GUARD_BITS 0x7c
+
 static inline void
-fructus_flash_erase_sector (uint32_t addr)
+fructus_flash_write_status (uint8_t enable, uint8_t bits)
+{
+  fructus_spi_select (FRUCTUS_SPI_FLASH);
+  fructus_spi_xfer (enable);
+  fructus_spi_select (0);
+  fructus_spi_select (FRUCTUS_SPI_FLASH);
+  fructus_spi_xfer (0x01);
+  fructus_spi_xfer (bits);
+  fructus_spi_select (0);
+}
+
+static inline void
+fructus_flash_guard (uint8_t bits)
+{
+  fructus_flash_write_status (0x50, bits);
+}
+
+static inline void
+fructus_flash_save_guard (uint8_t bits)
+{
+  fructus_flash_write_status (0x06, bits);
+  fructus_flash_wait ();
+}
+
+/* Start to erase the 4 KB sector holding addr to 0xff, 45 ms typically and
+   400 at most.  The flash takes nothing but fructus_flash_status until it is
+   no longer busy.  */
+static inline void
+fructus_flash_erase_begin (uint32_t addr)
 {
   fructus_flash_write_enable ();
   fructus_flash_command (0x20, addr);
   fructus_spi_select (0);
+}
+
+/* The same, and wait.  */
+static inline void
+fructus_flash_erase_sector (uint32_t addr)
+{
+  fructus_flash_erase_begin (addr);
   fructus_flash_wait ();
 }
 
-/* Program n bytes from buf at addr, and wait.  Programming only clears bits,
-   so the bytes must have been erased; and the n bytes must lie in one
-   256-byte page, as past its end the flash wraps to the page's start.  */
+/* Start to program n bytes from buf at addr, 0.4 ms typically and 3 at most.
+   Programming only clears bits, so the bytes must have been erased; and the n
+   bytes must lie in one 256-byte page, as past its end the flash wraps to the
+   page's start.  */
 static inline void
-fructus_flash_program (uint32_t addr, const void *buf, uint16_t n)
+fructus_flash_program_begin (uint32_t addr, const void *buf, uint16_t n)
 {
   const uint8_t *p = (const uint8_t *) buf;
   fructus_flash_write_enable ();
@@ -186,12 +249,19 @@ fructus_flash_program (uint32_t addr, const void *buf, uint16_t n)
   while (n--)
     fructus_spi_xfer (*p++);
   fructus_spi_select (0);
+}
+
+/* The same, and wait.  */
+static inline void
+fructus_flash_program (uint32_t addr, const void *buf, uint16_t n)
+{
+  fructus_flash_program_begin (addr, buf, n);
   fructus_flash_wait ();
 }
 
 /* BOOT AGAIN, from the 64 KB at (page << 16) + 0x2000 of the flash: the processor and
    the devices are reset and the image loaded at 0, as rtl/spiboot.sv does at
-   power-up.  0x08 is the power-on image, the chooser's; an entry's is
+   power-up.  0x04 is the power-on image, the chooser's; an entry's is
    CHOOSER_PAGE (k) in fructus/chooser.h.  The flash is deselected first,
    since spiboot's read command would otherwise go on from whatever command
    was under way.  The frame buffers keep what they show until the image

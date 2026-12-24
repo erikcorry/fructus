@@ -140,6 +140,7 @@ if node tests/usbdev-check.mjs; then :; else fail=1; fi
 if node tests/usbdev-sim-check.mjs; then :; else fail=1; fi
 if node tests/updater-check.mjs; then :; else fail=1; fi
 if node tests/spi-check.mjs; then :; else fail=1; fi
+if node tests/flash-check.mjs; then :; else fail=1; fi
 if node tests/boot-check.mjs; then :; else fail=1; fi
 if node tests/boot-check.mjs --jumpers; then :; else fail=1; fi
 if node tests/reboot-check.mjs; then :; else fail=1; fi
