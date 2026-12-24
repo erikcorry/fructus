@@ -23,7 +23,7 @@ extern "C" {
 extern volatile uint16_t __jumpers;
 
 /* Pins 1-2: the updater may write what starting it takes, the chooser's and
-   its own bitstreams and programs, sections 0, 3, 4 and 5.  Without the
+   its own bitstreams and programs, below CHOOSER_CRITICAL.  Without the
    jumper it refuses, so a lost jumper leaves the board safe.  */
 #define FRUCTUS_JUMPER_SLOT0     0x0001
 /* Pins 3-4: the chooser starts the updater at once, CHOOSER_UPDATER in

@@ -53,7 +53,7 @@ if (!have('iverilog') || !existsSync(CELLS)) {
 }
 mkdirSync('build', { recursive: true });
 
-const HOME = 0x08, PAGE = 0x0c;       // spiboot's own image, and the soft boot's
+const HOME = 0x04, PAGE = 0x0c;       // spiboot's own image, and the soft boot's
 // Every use of the buffer not shown - BLIT, WRITETHRU, COPY - with B shown and
 // with A, and the late bit alone.  0 is the control.
 const CASES = [

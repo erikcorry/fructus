@@ -1,14 +1,25 @@
 /* fructus/chooser.h - the flash's layout, and the entries the chooser shows.
 
-   THE FLASH IS 32 SECTIONS OF 128 KB.  The first four are the bitstreams';
-   each of the rest is one PACKAGE, with all that belongs to a program in it,
-   so that no part of one is updated without the others:
+   THE FLASH IS 32 SECTIONS OF 128 KB, each but the first a PACKAGE, with all
+   that belongs to a program or a bitstream in it, so that no part of one is
+   updated without the others:
 
-     section 0 - 3   0x000000  icemulti's header and up to 4 bitstreams, the
-                               second at 0x020000
-             4       0x080000  the chooser
-             5       0x0a0000  the updater, for bitstream 3: CHOOSER_UPDATER
+     section 0       0x000000  icemulti's header, and bitstream 0, the chooser's
+             1       0x020000  bitstream 3, the updater's
+             2       0x040000  the chooser
+             3       0x060000  the updater
+       ----          0x080000  CHOOSER_CRITICAL
+             4 - 5   0x080000  bitstreams 1 and 2, for programs that need them
              6 - 31  0x0c0000  the other programs, to the end of the 4 MB
+
+   BELOW CHOOSER_CRITICAL IS ALL THAT GETTING TO THE UPDATER TAKES, and nothing
+   else.  Model B's flash is written through the updater, so a board that has
+   lost any of it needs a clip.  So it is written only by the updater, and
+   only with J11's pins 1-2 fitted; and as it is the lowest 512 KB, the flash's
+   own block-protect bits can cover exactly it against a program with an SPI
+   driver and a bug: SEC 0, TB 1, BP 100 in the W25Q32JV's status register.
+   The updater can always clear those: they are a guard, not a lock.  Model A,
+   whose flash iceprog writes, has the same layout and leaves them clear.
 
    and in a package, from its section's start:
 
@@ -28,8 +39,8 @@
    wants more than its 56 KB finds its packages of data by their ids,
    fructus/package.h.
 
-   A BITSTREAM, kind CHOOSER_BITSTREAM, is a package too, in section 1, 2 or
-   3: the same descriptor, which says what hardware it is, and icepack's file
+   A BITSTREAM, kind CHOOSER_BITSTREAM, is a package too, bitstream b, 1 - 3,
+   in section CHOOSER_BITSTREAM_SECTION (b): the same descriptor, which says what hardware it is, and icepack's file
    from 0x02000.  Bitstream 0 alone has none: icemulti's header is at the
    flash's address 0, and it follows that.  The header has the addresses of
    all four, there or not, so that it is never written again: it shares an
@@ -73,20 +84,24 @@ extern "C" {
 #define CHOOSER_BULK_SIZE    0x1e000ul
 /* The same as fructus_spi_boot's page: the flash's address >> 16.  */
 #define CHOOSER_PAGE(k)      (2 * (k))
-#define CHOOSER_HOME         4          /* the chooser's own section */
+#define CHOOSER_CRITICAL     0x80000ul  /* the first byte that may be lost */
+#define CHOOSER_HOME         2          /* the chooser's own section */
 #define CHOOSER_FIRST        6          /* the first of the other programs' */
 
-/* THE UPDATER is bitstream 3 and section 5, by convention, its bitstream's
+/* Bitstream b's, 0 - 3: SB_WARMBOOT's number, and the header's address for it.  */
+#define CHOOSER_BITSTREAM_SECTION(b) ((b) == 0 ? 0 : (b) == 3 ? 1 : (b) + 3)
+
+/* THE UPDATER is bitstream 3 and section 3, by convention, its bitstream's
    name CHOOSER_UPDATER.  It has an entry like any program's; and Model B's
    J11 pins 3-4 start it at power-on, with no look at the entry, if its
    bitstream is there.  */
 #define CHOOSER_UPDATER      "updater"
-#define CHOOSER_UPDATER_SECTION 5
+#define CHOOSER_UPDATER_SECTION 3
 
 #define CHOOSER_MAGIC        "FRUCTUS\x1a" /* 8 bytes, no terminator */
 #define CHOOSER_PROGRAM      1          /* an entry's kind: it can be started */
 #define CHOOSER_DATA         2          /* the section is taken, no more */
-#define CHOOSER_BITSTREAM    3          /* a bitstream, sections 1 - 3 */
+#define CHOOSER_BITSTREAM    3          /* a bitstream, 1 - 3 */
 #define CHOOSER_VERSION      1
 
 #define CHOOSER_ICON_W       52

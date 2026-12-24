@@ -187,7 +187,7 @@ bool is_package(const head &t, int kind) {
 int find_bitstream(const head &t) {
   if (!t.bitstream[0]) return 0;
   for (int b = 1; b <= 3; b++) {
-    head h = read_head(b);
+    head h = read_head(CHOOSER_BITSTREAM_SECTION(b));
     if (is_package(h, CHOOSER_BITSTREAM) && !memcmp(h.bitstream, t.bitstream, CHOOSER_NAME)
         && h.bitstream_version >= t.bitstream_version) return b;
   }
@@ -668,7 +668,8 @@ void line(struct event *, void *) {
 
 // THE UPDATER JUMPER, Model B's J11 pins 3-4: start the updater at once,
 // before anything is drawn, if the flash has its bitstream, fructus/
-// chooser.h's CHOOSER_UPDATER; else the chooser carries on.  Every boot into bitstream 0 asks, so with the jumper left on the updater's boot
+// chooser.h's CHOOSER_UPDATER; else the chooser carries on.  Every boot
+// into bitstream 0 asks, so with the jumper left on the updater's boot
 // button, which comes back here, starts the updater again.
 void updater() {
   if (!(fructus_jumpers() & FRUCTUS_JUMPER_UPDATER)) return;

@@ -77,7 +77,7 @@ const WARM = process.argv.includes('--warm'), BADREC = process.argv.includes('--
 const JUMPERS = process.argv.includes('--jumpers');
 const JUMPERS_AT = 0x0436;        // [cpu.io] jumpers
 const SPI = process.argv.includes('--spi') || WARM;
-const OFFSET = 0x082000;          // rtl/spiboot.sv's default
+const OFFSET = 0x042000;          // rtl/spiboot.sv's default
 const PAGE2 = 0x0c;               // the soft boot's: the chooser's first entry
 const SPI_BOOT = 0x043e;          // [cpu.io] spi_boot
 const TABLE = 0x2000, RESULT = 0x0600;

@@ -1042,20 +1042,24 @@ its margin, the clocks reached and the cells used.
 | Address | Contents |
 |---|---|
 | 0 | icemulti's header, with the addresses of all four bitstreams, and bitstream 0 |
-| 0x020000 | with `--slot N`, bitstreams 1–3, 128 KB apart, each after an 8 KB descriptor with its name and version |
-| 0x082000 | the program's 64 KB, which `rtl/spiboot.sv` loads at power-up and whenever the soft boot button is held: the chooser |
-| 0x0a0000 | with `--updater`, the updater |
+| 0x020000 | with `--slot 3`, the updater's bitstream, after an 8 KB descriptor with its name and version |
+| 0x042000 | the program's 64 KB, which `rtl/spiboot.sv` loads at power-up and whenever the soft boot button is held: the chooser |
+| 0x060000 | with `--updater`, the updater |
+| 0x080000 | with `--slot 1` and `--slot 2`, bitstreams for programs that need them, the second at 0x0a0000 |
 | 0x0c0000 | with `--entry`, the other programs, up to 26 |
 
-From 0x080000 on every program has a 128 KB section to itself, with all that
-belongs to it: its 8 KB descriptor for the chooser, from
+Everything needed to reach the updater, and so to write the flash of a Model B
+without a clip, is in the first 512 KB: the updater writes there only with a
+jumper fitted, and the flash's own protect bits can guard exactly that much.
+
+Every program has a 128 KB section to itself, with all that belongs to it: its 8 KB descriptor for the chooser, from
 `tools/chooser-entry.mjs`, its 64 KB memory image, and 56 KB of storage for
 whatever it likes. The section's first 8 bytes are a magic number, by
 which the chooser finds what is there. A section can also be a package of
 data, up to 120 KB after the same descriptor, for a program that needs more:
 [`chooser/README.md`](chooser/README.md).
 
-With no entries the image is 584 KB. `--full` pads it to the flash's 4 MB,
+With no entries the image is 328 KB. `--full` pads it to the flash's 4 MB,
 for programmers that want the whole chip, as flashrom does through Model B's
 SOIC clip. A build of `none` leaves out the bitstream, for
 `tools/fcc-run.mjs --flash`.

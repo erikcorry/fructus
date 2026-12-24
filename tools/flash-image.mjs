@@ -8,30 +8,31 @@
 //
 // BUILD is one of tools/builds.mjs's, whose bitstream tools/bitstream.mjs
 // has put in build/bitstreams/BUILD.bin, or the path of a bitstream, or
-// `none' to leave the bitstreams' 512 KB erased: for tools/fcc-run.mjs --flash,
+// `none' to leave the bitstreams' sections erased: for tools/fcc-run.mjs --flash,
 // which needs no bitstream.  prog.bin is the flat image tools/fcc writes
 // beside its ELF, C or C++.
 //
 // THE IMAGE IS crt/include/fructus/chooser.h's layout:
 //
-//     0x000000  icemulti's header and the bitstreams, 128 KB apart: BUILD's,
-//               bitstream 0, which the FPGA loads at power-up, and with
-//               --slot N, 1 - 3, one that SB_WARMBOOT loads, 8 KB into its
-//               section after a descriptor with its name and version.  The
-//               header has all four addresses, there or not, so that adding
-//               one later leaves it alone
-//     0x082000  the program's 64 KB, which rtl/spiboot.sv reads into memory at
+//     0x000000  icemulti's header and BUILD's bitstream, 0, which the FPGA
+//               loads at power-up.  The header has the addresses of all four,
+//               there or not, so that adding one later leaves it alone
+//     0x020000  with --slot 3, the updater's bitstream; with --slot 1 and 2
+//               those are at 0x080000 and 0x0a0000.  SB_WARMBOOT loads them,
+//               each 8 KB into its section after a descriptor with its name
+//               and version
+//     0x042000  the program's 64 KB, which rtl/spiboot.sv reads into memory at
 //               power-up and whenever the soft boot button is held: in section
-//               4, of the flash's 32 of 128 KB, after its descriptor's 8 KB
+//               2, of the flash's 32 of 128 KB, after its descriptor's 8 KB
+//     0x060000  with --updater, the updater's section
 //     0x0c0000  with --entry, a section for each in the order given, from 6
 //               on: its descriptor, tools/chooser-entry.mjs's, its JSON's
 //               "program", 64 KB, and its "data".  Or a package of data.
-//     0x0a0000  with --updater, one for the updater: section 5
 //
 // with 0xff, erased flash, between them, and each program padded to its 64
-// KB with zeros, as the simulator's memory starts.  With entries section 4
+// KB with zeros, as the simulator's memory starts.  With entries section 2
 // has a descriptor of its own, a package of data's, to say it is taken.  The image
-// ends after the last section used, so that a programmer writes 584 KB and
+// ends after the last section used, so that a programmer writes 328 KB and
 // not 4 MB when there are no
 // entries: iceprog, through Model A's FT2232H.  --full pads it to the
 // flash's 4 MB, for a programmer that wants the whole chip, as flashrom
@@ -57,8 +58,9 @@ import { makeEntry, plainEntry, ENTRY, PACKAGE_TAG } from './chooser-entry.mjs';
 
 // fructus/chooser.h's.
 const FLASH = 0x400000, SECTION = 0x20000, IMAGE = 0x10000;
-const HOME = 4, UPDATER = 5, FIRST = 6, MEMORY = HOME * SECTION + ENTRY.SIZE;
+const HOME = 2, UPDATER = 3, FIRST = 6, MEMORY = HOME * SECTION + ENTRY.SIZE;
 const STORAGE = SECTION - ENTRY.SIZE - IMAGE, DATA = SECTION - ENTRY.SIZE;
+const sectionOf = (n) => [0, 4, 5, 1][n];      // CHOOSER_BITSTREAM_SECTION
 const PREAMBLE = Buffer.from([0xff, 0x00, 0x00, 0xff, 0x7e, 0xaa, 0x99, 0x7e]);   // icepack's files' first
 
 const args = process.argv.slice(2);
@@ -149,7 +151,7 @@ if (!none) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  for (const n of [1, 2, 3]) multi.writeUIntBE(n * SECTION + ENTRY.SIZE, 32 * (n + 1) + 9, 3);
+  for (const n of [1, 2, 3]) multi.writeUIntBE(sectionOf(n) * SECTION + ENTRY.SIZE, 32 * (n + 1) + 9, 3);
   if (multi.length > SECTION) fail(`${bitstream} and its header are ${multi.length} bytes, more than ${SECTION}`);
 }
 const others = [1, 2, 3].flatMap((n) => {
@@ -164,14 +166,15 @@ const others = [1, 2, 3].flatMap((n) => {
   return [{ n, code, descriptor }];
 });
 
-const end = made.length ? (Math.max(...made.map((m) => m.section)) + 1) * SECTION : MEMORY + IMAGE;
+const last = Math.max(0, ...made.map((m) => m.section), ...others.map(({ n }) => sectionOf(n)));
+const end = last > HOME || made.length ? (Math.max(last, HOME) + 1) * SECTION : MEMORY + IMAGE;
 const flash = Buffer.alloc(full ? FLASH : end, 0xff);
 multi.copy(flash, 0);
 flash.fill(0, MEMORY, MEMORY + IMAGE);
 code.copy(flash, MEMORY);
 for (const { n, code: bits, descriptor } of others) {
-  descriptor.copy(flash, n * SECTION);
-  bits.copy(flash, n * SECTION + ENTRY.SIZE);
+  descriptor.copy(flash, sectionOf(n) * SECTION);
+  bits.copy(flash, sectionOf(n) * SECTION + ENTRY.SIZE);
 }
 // The chooser's section, taken.
 if (made.length) plainEntry(ENTRY.DATA, ['Chooser']).copy(flash, HOME * SECTION);

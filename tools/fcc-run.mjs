@@ -358,7 +358,7 @@ m.step = (t) => {
       } else {
         note?.(`warm boot into bitstream ${bitstream}: no record, back to bitstream 0`);
         bitstream = 0;
-        bootPage = 0x08;
+        bootPage = 0x04;
       }
     }
     const at = (bootPage << 16) + 0x2000;  // rtl/spiboot.sv's OFFSET

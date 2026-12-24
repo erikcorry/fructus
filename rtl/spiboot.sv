@@ -64,7 +64,7 @@
 // =============================================================================
 
 module spiboot #(
-    parameter logic [23:0] OFFSET = 24'h082000,  // where in the flash the image is
+    parameter logic [23:0] OFFSET = 24'h042000,  // where in the flash the image is
     parameter int          BYTES  = 65536,       // how much of it: from address 0
     parameter bit          WARM   = 0            // entered by SB_WARMBOOT: the page from word 0
 ) (

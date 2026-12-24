@@ -19,9 +19,10 @@ come from a USB keyboard, or from the UART as a VT100 sends them.
 ## An entry
 
 The flash is 32 sections of 128 KB
-([`crt/include/fructus/chooser.h`](../crt/include/fructus/chooser.h)): 0–3 are
-the bitstreams', 4 is the chooser's, 5 the updater's and 6–31 are for other
-programs. A program has a section to itself, so it is installed or replaced
+([`crt/include/fructus/chooser.h`](../crt/include/fructus/chooser.h)): 0 is
+the chooser's bitstream, 1 the updater's, 2 the chooser, 3 the updater, 4 and 5
+are for other bitstreams and 6–31 for other programs. The first four are what
+it takes to reach the updater, and only the updater writes them. A program has a section to itself, so it is installed or replaced
 whole:
 
 | Offset | Size | |
@@ -115,7 +116,7 @@ The timeline loops.
 least version of it that will do, 1 if left out. Without a name the program
 runs on the chooser's own bitstream.
 
-A bitstream in sections 1–3 has the same 8 KB descriptor as a program, with
+A bitstream in section 1, 4 or 5 has the same 8 KB descriptor as a program, with
 its own name and version in it, and its image follows at 0x2000. The chooser
 looks through those three for the name, so it doesn't matter which one it is
 in. If there is none, it says "Needs bitstream game 1" and doesn't start the
@@ -126,8 +127,9 @@ The names and versions are `provides` in `tools/builds.mjs`: `game`,
 `game`, so a game is one package for both boards. The version goes up when a
 build has something new that a program may need.
 
-`tools/flash-image.mjs --slot N BUILD` puts a build in section N, which must
-be a `warmboot` one, and warns about an entry whose bitstream is missing.
+`tools/flash-image.mjs --slot N BUILD` installs a build as bitstream N: 1 and 2
+are sections 4 and 5, and 3, the updater's, is section 1. It must be a
+`warmboot` one, and warns about an entry whose bitstream is missing.
 
 ## How it starts a program
 
