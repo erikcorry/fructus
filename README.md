@@ -217,4 +217,5 @@ tests/                the test suite
 
 ## License
 
-ISC.
+ISC, [`LICENSE`](LICENSE). Parts that came from others are listed in
+[`THIRD-PARTY.md`](THIRD-PARTY.md), with their licences.
