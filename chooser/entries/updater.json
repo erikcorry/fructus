@@ -1,0 +1,9 @@
+{
+  "name": ["Updater"],
+  "version": "0.1",
+  "author": ["Erik", "Corry"],
+  "description": "Writes the flash from a PC on the USB-C, with dfu-util.",
+  "url": "https://github.com/erikcorry/fructus",
+  "bitstream": "updater",
+  "program": "../../build/updater.bin"
+}

@@ -22,8 +22,8 @@ The flash is 32 sections of 128 KB
 ([`crt/include/fructus/chooser.h`](../crt/include/fructus/chooser.h)): 0 is
 the chooser's bitstream, 1 the updater's, 2 the chooser, 3 the updater, 4 and 5
 are for other bitstreams and 6–31 for other programs. The first four are what
-it takes to reach the updater, and only the updater writes them. A program has a section to itself, so it is installed or replaced
-whole:
+it takes to reach the updater, and only the updater writes them. A program has a
+section to itself, so it is installed or replaced whole:
 
 | Offset | Size | |
 |---|---:|---|
@@ -130,6 +130,20 @@ build has something new that a program may need.
 `tools/flash-image.mjs --slot N BUILD` installs a build as bitstream N: 1 and 2
 are sections 4 and 5, and 3, the updater's, is section 1. It must be a
 `warmboot` one, and warns about an entry whose bitstream is missing.
+
+### As a file for the updater
+
+`tools/package.mjs` makes a file from an entry, a bitstream or the chooser, and
+Model B's updater installs it from a PC into the section named:
+
+```
+just packages                                       # the programs here, and empty.pkg
+dfu-util -a 7 -D build/packages/teletext.pkg        # into section 7
+dfu-util -a 7 -D build/packages/empty.pkg           # and wiped
+```
+
+A program installed over one of the same name keeps its storage, but for the
+4 KB sectors that its own `data` covers.
 
 ## How it starts a program
 

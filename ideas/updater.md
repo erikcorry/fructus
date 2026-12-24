@@ -124,12 +124,13 @@ Model A has no J11, so there an autostart is undone with iceprog too.
   a program for the bitstream `updater`; and of exactly the length of one.
   The copy is read back, and tried three times.  Section 0 keeps the boot header
   it had.  That a file is the one that was meant, byte for byte, is for
-  `dfu-util`, by the CRC in the suffix that `dfu-suffix` gives it.
+  `dfu-util`, by the CRC in the file's DFU suffix.
+- **The files**: `tools/package.mjs`, `just packages`.  A build's bitstream whose
+  commit had another boot address is refused.
 
 ## To do
 
-1. What it is doing on the screen; and the files, a package for each program
-   and bitstream, with a DFU suffix, and `empty.pkg`.
+1. What it is doing on the screen.
 2. A vendor and product ID, from pid.codes; a udev rule in the .deb, and the
    Microsoft OS descriptors that let Windows bind WinUSB by itself.
 3. On the board: the turnaround on a scope, and D+ idle, which the

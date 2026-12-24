@@ -54,14 +54,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILDS } from './builds.mjs';
-import { makeEntry, plainEntry, ENTRY, PACKAGE_TAG } from './chooser-entry.mjs';
+import { plainEntry, ENTRY, PACKAGE_TAG } from './chooser-entry.mjs';
+import { bitstreamPackage, builtBitstream, entryPackage, readBitstream, readProgram, IMAGE, SECTION } from './package.mjs';
 
 // fructus/chooser.h's.
-const FLASH = 0x400000, SECTION = 0x20000, IMAGE = 0x10000;
+const FLASH = 0x400000;
 const HOME = 2, UPDATER = 3, FIRST = 6, MEMORY = HOME * SECTION + ENTRY.SIZE;
-const STORAGE = SECTION - ENTRY.SIZE - IMAGE, DATA = SECTION - ENTRY.SIZE;
 const sectionOf = (n) => [0, 4, 5, 1][n];      // CHOOSER_BITSTREAM_SECTION
-const PREAMBLE = Buffer.from([0xff, 0x00, 0x00, 0xff, 0x7e, 0xaa, 0x99, 0x7e]);   // icepack's files' first
 
 const args = process.argv.slice(2);
 const full = args.includes('--full');
@@ -74,6 +73,7 @@ const slotArgs = args.flatMap((a, i) => (a === '--slot' ? [[args[i + 1], args[i 
 const taken = new Set([o + 1, ...args.flatMap((a, i) => (a === '--entry' || a === '--updater' ? [i + 1] : a === '--slot' ? [i + 1, i + 2] : []))]);
 const [build, prog] = args.filter((a, i) => !a.startsWith('-') && !taken.has(i));
 const fail = (msg) => { console.error(`flash-image.mjs: ${msg}`); process.exit(1); };
+const attempt = (fn) => { try { return fn(); } catch (err) { return fail(err.message); } };
 if (!build || !prog || !out) {
   console.error('usage: node tools/flash-image.mjs BUILD prog.bin -o flash.bin [--entry entry.json ...] '
               + '[--updater entry.json] [--slot N BUILD ...] [--full]');
@@ -85,13 +85,12 @@ const none = build === 'none';
 // A build's bitstream, or a path's; `warm' says which kind a slot wants.
 const bitstreamOf = (name, warm) => {
   const b = BUILDS[name];
-  const file = b ? `build/bitstreams/${name}.bin` : name;
-  if (b && !b.ready) fail(`${name} is not ready yet: tools/bitstream.mjs --list`);
   if (b && !!b.fpga.warmboot !== warm)
     fail(warm ? `${name} is not a warmboot build: started from the chooser it would load the chooser's page`
               : `${name} is a warmboot build: as bitstream 0 it finds no record and reconfigures itself for ever`);
-  if (!existsSync(file)) fail(b ? `no ${file}: \`just bitstream ${name}\` makes it` : `no bitstream ${file}`);
-  return file;
+  if (b) return attempt(() => builtBitstream(name));
+  if (!existsSync(name)) fail(`no bitstream ${name}`);
+  return name;
 };
 const bitstream = none ? null : bitstreamOf(build, false);
 // Each slot's { name, version, file }, or null.
@@ -108,25 +107,8 @@ for (const [n, name] of slotArgs) {
 if (next > FLASH / SECTION) fail(`${next - FIRST} entries, more than the ${FLASH / SECTION - FIRST} sections`);
 if (entries.filter((e) => e.section === UPDATER).length > 1) fail('more than one --updater');
 
-const program = (file) => {
-  if (!existsSync(file)) fail(`no program ${file}`);
-  const code = readFileSync(file);
-  if (code.subarray(0, 4).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46])))
-    fail(`${file} is an ELF: give the flat image tools/fcc writes beside it, ${file}.bin`);
-  if (code.length > IMAGE) fail(`${file} is ${code.length} bytes, more than the memory's ${IMAGE}`);
-  return code;
-};
-const code = program(prog);
-const made = entries.map(({ json, section }) => {
-  try {
-    const m = makeEntry(json);
-    if (!m.program && !m.data) fail(`${json} names no "program" and no "data"`);
-    if (m.data && !existsSync(m.data)) fail(`${json}: no data ${m.data}`);
-    const data = m.data ? readFileSync(m.data) : Buffer.alloc(0), room = m.program ? STORAGE : DATA;
-    if (data.length > room) fail(`${m.data} is ${data.length} bytes, more than ${room}`);
-    return { json, section, ...m, code: m.program ? program(m.program) : null, data };
-  } catch (err) { return fail(`${json}: ${err.message}`); }
-});
+const code = attempt(() => readProgram(prog));
+const made = entries.map(({ json, section }) => ({ json, section, ...attempt(() => entryPackage(json)) }));
 const wanted = made.filter((m) => m.bitstream).map((m) => ({ json: m.json, ...m.bitstream }));
 const will = (w) => slots.some((s) => s && s.name === w.name && s.version >= w.version);
 if (none) for (const w of wanted.sort((a, b) => b.version - a.version)) {
@@ -157,13 +139,8 @@ if (!none) {
 const others = [1, 2, 3].flatMap((n) => {
   const s = slots[n];
   if (!s) return [];
-  let descriptor;
-  try { descriptor = plainEntry(ENTRY.BITSTREAM, ['Bitstream', s.name.slice(0, ENTRY.FIELD)], s); }
-  catch (err) { fail(`--slot ${n}: ${err.message}`); }
-  const code = s.file ? readFileSync(s.file) : Buffer.alloc(0);
-  if (code.length > DATA) fail(`${s.file} is ${code.length} bytes, more than ${DATA}`);
-  if (s.file && !code.subarray(0, 8).equals(PREAMBLE)) fail(`${s.file} does not start as icepack's bitstreams do`);
-  return [{ n, code, descriptor }];
+  const bits = s.file ? attempt(() => readBitstream(s.file)) : Buffer.alloc(0);
+  return [{ n, bytes: attempt(() => bitstreamPackage(s.name, s.version, bits)) }];
 });
 
 const last = Math.max(0, ...made.map((m) => m.section), ...others.map(({ n }) => sectionOf(n)));
@@ -172,10 +149,7 @@ const flash = Buffer.alloc(full ? FLASH : end, 0xff);
 multi.copy(flash, 0);
 flash.fill(0, MEMORY, MEMORY + IMAGE);
 code.copy(flash, MEMORY);
-for (const { n, code: bits, descriptor } of others) {
-  descriptor.copy(flash, sectionOf(n) * SECTION);
-  bits.copy(flash, sectionOf(n) * SECTION + ENTRY.SIZE);
-}
+for (const { n, bytes } of others) bytes.copy(flash, sectionOf(n) * SECTION);
 // The chooser's section, taken.
 if (made.length) plainEntry(ENTRY.DATA, ['Chooser']).copy(flash, HOME * SECTION);
 // Two of one id: a program would find the first and never the second.
@@ -185,15 +159,7 @@ for (const [k, m] of made.entries()) {
   if (twin) console.error(`flash-image.mjs: warning: ${m.json} has ${twin.json}'s id, ${id(m).toString('hex')}: `
                         + `it will find section ${twin.section} as its own`);
 }
-for (const m of made) {
-  const base = m.section * SECTION, image = base + ENTRY.SIZE;
-  m.entry.copy(flash, base);
-  if (m.code) {
-    flash.fill(0, image, image + IMAGE);
-    m.code.copy(flash, image);
-    m.data.copy(flash, image + IMAGE);
-  } else m.data.copy(flash, image);
-}
+for (const m of made) m.bytes.copy(flash, m.section * SECTION);
 writeFileSync(out, flash);
 console.log(`${out}: ${none ? 'no bitstream' : `${bitstream} at 0`}`
           + slots.map((s, k) => (s ? `, ${s.name} ${s.version}${s.file ? ` (${s.file})` : ', its descriptor alone,'} in slot ${k}` : '')).join('')

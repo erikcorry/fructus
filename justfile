@@ -256,6 +256,22 @@ chooser build="none" *slots:
       --entry chooser/entries/terminal.json --entry chooser/entries/teletext.json \
       --entry chooser/entries/display.json --entry chooser/entries/embedded.json {{slots}}
 
+# The programs as packages for Model B's updater, in build/packages/, for
+# `dfu-util -a SECTION -D': the entries', the chooser, the updater, and
+# empty.pkg, which wipes a section.
+packages: chooser
+    tools/fcc -Os updater/updater.c -o build/updater
+    mkdir -p build/packages
+    for e in terminal teletext display embedded updater; do \
+      node tools/package.mjs chooser/entries/$e.json -o build/packages/$e.pkg || exit 1; done
+    node tools/package.mjs --chooser build/chooser.bin -o build/packages/chooser.pkg
+    node tools/package.mjs --empty -o build/packages/empty.pkg
+
+# A build's bitstream as such a package: `just bitstream-package b-game'.
+bitstream-package build:
+    mkdir -p build/packages
+    node tools/package.mjs --bitstream {{build}} -o build/packages/{{build}}.pkg
+
 # The chooser on the simulator, in a window: left, right and Enter, from a
 # USB keyboard the window types for, as on the board; and a shell on the
 # UART, for the terminal entry.
