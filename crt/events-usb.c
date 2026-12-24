@@ -91,7 +91,9 @@
    is the device descriptor's bMaxPacketSize0, 8 to 64, and an answer may
    be 67 bytes, the count of which is in the first byte's load.  On
    rtl/usb.sv a full-speed device, a hub with it, never answers, and is
-   DEAD after its three tries.  */
+   DEAD after its three tries, with an EVENT_UNSUPPORTED for the program to
+   say so.  Which of the two the port is can't be read from it, so a broken
+   full-speed device on rtl/usbfs.sv that never answers is one too.  */
 #include <fructus/events.h>
 #include <fructus/usb.h>
 #include "usb-class.h"
@@ -195,6 +197,7 @@ static int8_t busy = -1;        /* the device a transaction is out for */
 static uint16_t went;           /* and when */
 static uint8_t last;            /* the device served last */
 static uint8_t tries[DEVICES];  /* enumerations begun since one ran or it was found */
+static uint8_t heard;           /* connectors whose device has answered, a bit each */
 static uint16_t controls;       /* the control word, commands and port aside */
 
 /* ---- the configuration descriptor, a byte at a time ------------------------- */
@@ -428,7 +431,11 @@ recover (struct device *d, uint16_t now)
   if (d->state != RECOVER || !reached (now, d->due))
     return;
   if (++tries[d->slot] > 3)
-    d->state = DEAD;
+    {
+      d->state = DEAD;
+      if (d->full && !d->hport && !(heard >> d->port & 1))
+        event_append (EVENT_UNSUPPORTED, &d->port, sizeof (struct event_unsupported));
+    }
   else
     enumerate (d, GET_DEVICE, now);
 }
@@ -687,6 +694,8 @@ answer (struct device *d, uint16_t s, uint16_t now)
       return;
     }
   d->fails = 0;
+  if (!d->hport)
+    heard |= 1 << d->port;
   uint8_t pid = a[0];
   int data = pid == FRUCTUS_USB_DATA0 || pid == FRUCTUS_USB_DATA1;
   if (data && !(s & FRUCTUS_USB_CRC_OK))
@@ -794,7 +803,10 @@ watch (struct device *d, uint16_t now)
     {
     case EMPTY:
       if (line == FRUCTUS_USB_NOTHING)
-        tries[k] = 0;
+        {
+          tries[k] = 0;
+          heard &= ~(1 << k);
+        }
       else
         {
           d->state = DEBOUNCE;

@@ -12,7 +12,8 @@ bitstream 3, is a USB device there.
 - **A bitstream of its own**, as it does not fit with the chooser.  HDMI, no
   VGA (Model B has none, and pin 10, its vsync, is the pull-up here), no
   sound, no host on the USB-A sockets, static branch prediction.
-- **Slot 3 and the 64 KB at 0x080000**: `CHOOSER_UPDATER` in
+- **Bitstream 3, and section 5 of the flash, 0x0a0000**, with an entry the
+  chooser shows like any program's: `CHOOSER_UPDATER` in
   `crt/include/fructus/chooser.h`.  The chooser starts it when J11's pins 3-4
   are fitted.
 - **Slot 0, the chooser's bitstream, only with J11's pins 1-2 fitted.**  The

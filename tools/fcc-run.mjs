@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -58,7 +58,7 @@
 // word with bits 9:8 set is a warm boot, as bitstream 0's builds have it:
 // the machine is taken to be in that bitstream from then on, the memory
 // kept, and the page is the record's at word 0, {~page, page}; without a
-// good one, back to bitstream 0 and the chooser's 0x10.  The devices are
+// good one, back to bitstream 0 and the chooser's 0x08.  The devices are
 // the ones there were, whatever the bitstream would have.
 //
 // THE USB PORT, tools/usb.js as rtl/usb.sv has it, at 0x0430, a transaction
@@ -71,7 +71,8 @@
 // nothing is plugged in.  --usb-unplug FROM,TO unplugs each device from
 // FROM ms to TO ms of the machine's time, and --usb-noise N disturbs one
 // transaction in N, as tools/usb.js says.  --usbfs makes the port
-// rtl/usbfs.sv's, which talks full speed too, and --usb-full-speed (which
+// rtl/usbfs.sv's, which talks full speed too, --no-usbfs keeps it
+// rtl/usb.sv's, where a full-speed device never answers, and --usb-full-speed (which
 // implies it) makes the devices on CONNECTORS full speed - 0, 1 or 01 -
 // endpoint 0's packets 64 bytes, or --usb-max0's.  --usb-hub (which
 // implies --usbfs) puts a full-speed hub, tools/usb-hub.js, on connector 0,
@@ -142,7 +143,7 @@ import { UsbMouse, MOUSE_KINDS } from './usb-mouse.js';
 import { UsbHub } from './usb-hub.js';
 
 const args = process.argv.slice(2);
-let flashFile = null, flashSave = null, unplug = null, hub = false, hubUnplug = null, noise = 0, hold = 0, usbfs = false, fullSpeed = '', max0;
+let flashFile = null, flashSave = null, unplug = null, hub = false, hubUnplug = null, noise = 0, hold = 0, usbfs = false, noUsbfs = false, fullSpeed = '', max0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
 let mouseKind = 'wheel', liveMouse = false, staticBp = false;
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
@@ -177,6 +178,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--usb-unplug') unplug = args[++i].split(',').map(Number);
   else if (args[i] === '--usb-noise') noise = number(args[i], args[++i]);
   else if (args[i] === '--usbfs') usbfs = true;
+  else if (args[i] === '--no-usbfs') noUsbfs = true;
   else if (args[i] === '--usb-full-speed') { usbfs = true; fullSpeed = args[++i]; }
   else if (args[i] === '--usb-max0') max0 = number(args[i], args[++i]);
   else if (args[i] === '--usb-hub') { usbfs = true; hub = true; }
@@ -197,7 +199,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
@@ -346,10 +348,10 @@ m.step = (t) => {
       } else {
         note?.(`warm boot into bitstream ${bitstream}: no record, back to bitstream 0`);
         bitstream = 0;
-        bootPage = 0x10;
+        bootPage = 0x08;
       }
     }
-    const at = bootPage << 16;
+    const at = (bootPage << 16) + 0x2000;  // rtl/spiboot.sv's OFFSET
     note?.(`soft boot from 0x${at.toString(16)}`);
     beforeBoot = false;
     m.mem.set(flash.mem.subarray(at, at + 0x10000));
@@ -372,7 +374,7 @@ for (let k = 0; k < 2; k++) {
 // The devices themselves, for --stats, and what is on the connectors.
 const leaves = keyboards.map((d, k) => d && { d, where: hub ? `on the hub's port ${k + 1}` : `on connector ${k}` });
 const connectors = hub ? [new UsbHub({ devices: keyboards, unplug: hubUnplug }), null] : keyboards;
-const usb = attachUsb(m, { late: () => gpu.late(), devices: connectors, io: spec.cpu.io, noise, fullSpeed: usbfs });
+const usb = attachUsb(m, { late: () => gpu.late(), devices: connectors, io: spec.cpu.io, noise, fullSpeed: usbfs && !noUsbfs });
 
 const T0 = Date.now();
 const note = trace ? (what) => console.error(`fcc-run: ${String(Date.now() - T0).padStart(7)} ms, machine `

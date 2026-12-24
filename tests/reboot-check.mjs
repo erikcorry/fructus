@@ -53,7 +53,7 @@ if (!have('iverilog') || !existsSync(CELLS)) {
 }
 mkdirSync('build', { recursive: true });
 
-const HOME = 0x10, PAGE = 0x20;       // spiboot's own image, and the soft boot's
+const HOME = 0x08, PAGE = 0x0c;       // spiboot's own image, and the soft boot's
 // Every use of the buffer not shown - BLIT, WRITETHRU, COPY - with B shown and
 // with A, and the late bit alone.  0 is the control.
 const CASES = [
@@ -159,7 +159,7 @@ writeFileSync(`${tag}.sv`, `module tb;
     always @(negedge flash_sck)
         if (flash_cs_n === 1'b0 && bits >= 32 && !deaf && !asleep && cmd[31:24] == 8'h03) begin
             b = bits - 32;
-            a = cmd[15:0] + b / 8;
+            a = cmd[15:0] - 16'h2000 + b / 8;
             flash_miso <= #3 (a > 65535 ? 8'hff : cmd[23:16] == 8'd${HOME} ? flash[a]
                               : cmd[23:16] == 8'd${PAGE} ? flash[65536 + a] : 8'hff) >> (7 - b % 8);
         end
@@ -269,7 +269,7 @@ cases.forEach((c, i) => {
   else {
     if (c.mode !== undefined && left?.[0] !== flops(c.mode))
       fails.push(`the program left the mode's flops ${left?.[0]}, not ${flops(c.mode)}: the case tests nothing`);
-    const want = (0x03000000 | c.page << 16).toString(16).padStart(8, '0');
+    const want = (0x03000000 | c.page << 16 | 0x2000).toString(16).padStart(8, '0');
     if (booted[0] !== '0') fails.push('the boot did not end');
     if (booted[2] === '0') fails.push('the flash took no read command');
     else if (booted[3] !== want) fails.push(`the flash's last read command was ${booted[3]}, not ${want}`);

@@ -28,7 +28,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { ENTRY, makeEntry, readPpm, direct } from '../tools/chooser-entry.mjs';
+import { ENTRY, makeEntry, readPpm, direct, plainEntry } from '../tools/chooser-entry.mjs';
 import { qr } from '../tools/qr.mjs';
 import { pngPixels } from '../tools/png.js';
 import { title, ORANGE } from '../chooser/logo.mjs';
@@ -86,23 +86,45 @@ const entries = Array.from({ length: 9 }, (_, k) => {
         icon: `${ART}/display.ppm`, looks: `${ART}/display-looks.ppm`, timeline: [[0, 4, -10, 0]],
         program: resolve(`${DIR}/display.bin`) }
     : { name: ['Entry', String(k)], version: String(k), icon: `${ART}/${icons[k % 3]}.ppm`,
-        bitstream: k === 1 ? 1 : 0, program: resolve(`${DIR}/hello.bin`) };
+        ...(k === 1 ? { bitstream: 'game', bitstream_version: 2 } : {}), program: resolve(`${DIR}/hello.bin`) };
   const f = `${DIR}/e${k}.json`;
+  if (k === 2) j.data = resolve(`${DIR}/storage.bin`);
   writeFileSync(f, JSON.stringify(j));
   return f;
 });
+// Entry 2 has storage; and after the nine, a package of data as big as can
+// be, which the chooser is not to show.
+const storage = Buffer.from(Array.from({ length: 0xe000 }, (_, i) => (i * 11 + 5) & 0xff));
+const bulk = Buffer.from(Array.from({ length: 0x1e000 }, (_, i) => (i * 13 + 1) & 0xff));
+writeFileSync(`${DIR}/storage.bin`, storage);
+writeFileSync(`${DIR}/bulk.bin`, bulk);
+writeFileSync(`${DIR}/bulk.json`, JSON.stringify({ name: 'Bulk', data: 'bulk.bin' }));
 execFileSync('node', ['tools/flash-image.mjs', 'none', `${DIR}/chooser.bin`, '-o', `${DIR}/flash.bin`,
-  ...entries.flatMap((e) => ['--entry', e])], { stdio: ['ignore', 'ignore', 'inherit'] });
+  ...[...entries, `${DIR}/bulk.json`].flatMap((e) => ['--entry', e])], { stdio: ['ignore', 'ignore', 'inherit'] });
 
 const flash = readFileSync(`${DIR}/flash.bin`);
 const chooser = readFileSync(`${DIR}/chooser.bin`);
-check('the chooser at 0x100000', flash.subarray(0x100000, 0x100000 + chooser.length).equals(chooser));
+const SECTION = 0x20000, MAGIC = Buffer.from('FRUCTUS\x1a', 'latin1');
+const magicAt = (k) => flash.subarray(k * SECTION, k * SECTION + 8).equals(MAGIC);
+check('the chooser at 0x082000', flash.subarray(0x082000, 0x082000 + chooser.length).equals(chooser));
+check('its section marked taken', magicAt(4) && flash[4 * SECTION + ENTRY.at.kind] === ENTRY.DATA);
+check('no package in bitstreams 0, 2 and 3 and the updater\'s section', ![0, 2, 3, 5].some(magicAt));
+check('bitstream 1\'s descriptor, game 2', flash.subarray(SECTION, SECTION + ENTRY.SIZE).equals(plainEntry(ENTRY.BITSTREAM, ['Bitstream', 'game'], { name: 'game', version: 2 })));
 entries.forEach((e, k) => {
   const { entry, program } = makeEntry(e), code = readFileSync(program);
-  check(`entry ${k} in its slot`, flash.subarray(0x110000 + k * 0x2000, 0x112000 + k * 0x2000).equals(entry));
-  check(`entry ${k}'s program at page 0x${(0x20 + k).toString(16)}`,
-        flash.subarray(0x200000 + k * 0x10000, 0x200000 + k * 0x10000 + code.length).equals(code));
+  const base = (6 + k) * SECTION;
+  check(`entry ${k} at section ${6 + k}'s start, the magic first`, flash.subarray(base, base + 0x2000).equals(entry) && magicAt(6 + k));
+  check(`entry ${k}'s program at page 0x${(2 * (6 + k)).toString(16)}`, flash.subarray(base + 0x2000, base + 0x2000 + code.length).equals(code));
+  const s = flash.subarray(base + 0x12000, base + SECTION);
+  check(`entry ${k}'s storage`, k === 2 ? s.equals(storage) : s.every((b) => b === 0xff));
 });
+
+{
+  const base = 15 * SECTION;
+  check('the package of data, 120 KB to its section\'s end', flash.subarray(base + 0x2000, base + SECTION).equals(bulk));
+  check('and its descriptor, marked data', flash.subarray(base, base + 0x2000).equals(makeEntry(`${DIR}/bulk.json`).entry) && magicAt(15) && flash[base + ENTRY.at.kind] === ENTRY.DATA
+        && flash.toString('latin1', base + ENTRY.at.name, base + ENTRY.at.name + 4) === 'Bulk');
+}
 
 // --- the chooser, run -------------------------------------------------------
 const run = (name, keys, max, extra = []) => {
@@ -212,43 +234,89 @@ const barsAt = (px, place) => {
 // An entry for another bitstream: a warm boot, with the page in the record.
 {
   const { out, err } = run('other', '\x1b[C\r', 6e6, ['--trace']);
-  check('bitstream 1: "starting entry 1"', out.includes('chooser: starting entry 1'), out);
-  check('bitstream 1: a warm boot, the record naming page 0x21',
-        /warm boot into bitstream 1, its record page 0x21/.test(err), err.split('\n').filter((l) => /boot/.test(l)).join('\n'));
+  check('bitstream 1: "starting section 7"', out.includes('chooser: starting section 7'), out);
+  check('bitstream 1: a warm boot, the record naming page 0xe',
+        /warm boot into bitstream 1, its record page 0xe\b/.test(err), err.split('\n').filter((l) => /boot/.test(l)).join('\n'));
   check('bitstream 1: hello.c ran', out.includes('Hello 1\n'), out);
 }
 
+// The same with other bitstreams in the flash: started from wherever one is
+// of the name and the version or a later one, and else not at all.
+for (const [what, slot, name, version, boots] of [
+  ['none', 1, null, 0, false], ['game 1, too old', 1, 'game', 1, false], ['gam 2, another', 1, 'gam', 2, false],
+  ['game 3, later', 1, 'game', 3, true], ['game 2 in slot 2', 2, 'game', 2, true]]) {
+  const f = Buffer.from(flash).fill(0xff, SECTION, 4 * SECTION);
+  if (name) f.set(plainEntry(ENTRY.BITSTREAM, ['Bitstream', name], { name, version }), slot * SECTION);
+  writeFileSync(`${DIR}/flash-e.bin`, f);
+  const r = spawnSync('node', ['tools/fcc-run.mjs', `${DIR}/chooser.bin`, '--flash', `${DIR}/flash-e.bin`,
+    '--input', `${DIR}/other.in`, '--max', '6e6', '--trace'], { encoding: 'utf8' });
+  check(`game 2 wanted, ${what}`, r.stdout.includes('chooser: ready') && r.stdout.includes('starting section 7') === boots
+        && new RegExp(`warm boot into bitstream ${slot},`).test(r.stderr) === boots, r.stdout);
+}
+
 // Model B's updater jumper, J11 pins 3-4, --jumpers 2: with no updater in
-// the flash - this image has no bitstreams, so no icemulti header - the
-// chooser says so and carries on; with a header whose bitstream 3 is not
-// bitstream 0's, it warm-boots into bitstream 3 at once, page 0x08, here
-// hello.c.
+// the flash the chooser says so and carries on; with its bitstream it
+// warm-boots into it at once, page 0x0a, here hello.c.
 {
   const { out, err } = run('jumper-none', '', 3e6, ['--jumpers', '2', '--trace']);
-  check('updater jumper, no updater: said', out.includes('the updater jumper is fitted, but bitstream 3 is not an updater'), out);
+  check('updater jumper, no updater: said', out.includes('the updater jumper is fitted, but there is no updater bitstream'), out);
   check('updater jumper, no updater: the chooser carries on', out.includes('chooser: ready') && !/warm boot/.test(err), out);
   const with3 = Buffer.from(flash);
-  const record = (at, addr) => with3.set([0x7e, 0xaa, 0x99, 0x7e, 0x92, 0x00, 0x00, 0x44, 0x03,
-                                          addr >> 16, addr >> 8 & 0xff, addr & 0xff, 0x82, 0x00, 0x00, 0x01, 0x08], at);
-  [0x00, 0x20, 0x40, 0x60].forEach((at) => record(at, 0x0000a0));   // power-on and bitstreams 0 - 2: bitstream 0's
-  record(0x80, 0x060000);                                             // bitstream 3: its own
+  with3.set(plainEntry(ENTRY.BITSTREAM, ['Bitstream', 'updater'], { name: 'updater', version: 1 }), 3 * SECTION);
   const hello = readFileSync(`${DIR}/hello.bin`);
-  with3.set(hello, 0x080000);
+  with3.set(hello, 0x0a2000);
   writeFileSync(`${DIR}/flash3.bin`, with3);
   const r = spawnSync('node', ['tools/fcc-run.mjs', `${DIR}/chooser.bin`, '--flash', `${DIR}/flash3.bin`,
     '--jumpers', '2', '--max', '3e6', '--trace'], { encoding: 'utf8' });
-  check('updater jumper: a warm boot into bitstream 3, page 0x08',
-        /warm boot into bitstream 3, its record page 0x8\b/.test(r.stderr), r.stderr.split('\n').filter((l) => /boot/.test(l)).join('\n'));
+  check('updater jumper: a warm boot into bitstream 3, page 0x0a',
+        /warm boot into bitstream 3, its record page 0xa\b/.test(r.stderr), r.stderr.split('\n').filter((l) => /boot/.test(l)).join('\n'));
   check('updater jumper: before the chooser drew anything', !r.stdout.includes('chooser: ready'), r.stdout);
   check('updater jumper: the updater\'s program ran', r.stdout.includes('Hello'), r.stdout);
   const { out: plain } = run('jumper-slot0', '', 3e6, ['--jumpers', '1']);
   check('slot 0 jumper alone: the chooser as ever', plain.includes('chooser: ready') && !plain.includes('updater'), plain);
 }
 
+// The updater, with an entry of its own: shown first, as it is section 5,
+// and started like any program, by a warm boot into bitstream 3.
+{
+  writeFileSync(`${DIR}/updater.json`, JSON.stringify({ name: 'Updater', bitstream: 'updater', program: resolve(`${DIR}/hello.bin`) }));
+  execFileSync('node', ['tools/flash-image.mjs', 'none', `${DIR}/chooser.bin`, '-o', `${DIR}/flash-u.bin`,
+    '--updater', `${DIR}/updater.json`, '--entry', entries[0]], { stdio: ['ignore', 'ignore', 'inherit'] });
+  writeFileSync(`${DIR}/updater.in`, '\r');
+  const r = spawnSync('node', ['tools/fcc-run.mjs', `${DIR}/chooser.bin`, '--flash', `${DIR}/flash-u.bin`,
+    '--input', `${DIR}/updater.in`, '--max', '6e6', '--trace'], { encoding: 'utf8' });
+  check('the updater from its entry', r.stdout.includes('chooser: starting section 5') && r.stdout.includes('Hello')
+        && /warm boot into bitstream 3, its record page 0xa\b/.test(r.stderr), r.stdout);
+}
+
+// Two versions of a program, each finding its own section by its id and
+// reading its own storage: fructus/package.h.
+{
+  const versions = [['89abcdef01234567', 'version1'], ['fedcba9876543210', 'version2']].map(([id, word], k) => {
+    fcc('-Os', `-DID=0x${id}`, 'tests/package-self.c', '-o', `${DIR}/self${k}`);
+    writeFileSync(`${DIR}/self${k}.txt`, word);
+    writeFileSync(`${DIR}/self${k}.json`, JSON.stringify({ name: ['Self', String(k)], program: `self${k}.bin`, data: `self${k}.txt` }));
+    check(`version ${k + 1}'s id, from its image`, makeEntry(`${DIR}/self${k}.json`).entry.toString('hex', ENTRY.at.id, ENTRY.at.id + 8) === id);
+    return `${DIR}/self${k}.json`;
+  });
+  execFileSync('node', ['tools/flash-image.mjs', 'none', `${DIR}/chooser.bin`, '-o', `${DIR}/flash-v.bin`,
+    ...versions.flatMap((v) => ['--entry', v])], { stdio: ['ignore', 'ignore', 'inherit'] });
+  for (const [keys, want] of [['\r', 'section 6, storage version1'], ['\x1b[C\r', 'section 7, storage version2']]) {
+    writeFileSync(`${DIR}/self.in`, keys);
+    const r = spawnSync('node', ['tools/fcc-run.mjs', `${DIR}/chooser.bin`, '--flash', `${DIR}/flash-v.bin`,
+      '--input', `${DIR}/self.in`, '--max', '6e6'], { encoding: 'utf8' });
+    check(want, r.stdout.includes(want), r.stdout);
+  }
+  writeFileSync(`${DIR}/wrong.json`, JSON.stringify({ name: 'Wrong', program: 'self0.bin', id: '0000000000000001' }));
+  let refused = false;
+  try { makeEntry(`${DIR}/wrong.json`); } catch { refused = true; }
+  check('an id that is not the program\'s is refused', refused);
+}
+
 // Enter: a soft boot into examples/display.c.
 {
   const { out, px } = run('start', '\r', 6e6);
-  check('Enter: "starting entry 0"', out.includes('chooser: starting entry 0'), out);
+  check('Enter: "starting section 6"', out.includes('chooser: starting section 6'), out);
   check('Enter: display.c\'s first bar, red, at the top left', px && same(at(px, 20, 20), [255, 0, 0]),
         px ? at(px, 20, 20).join(' ') : 'no frame');
 }

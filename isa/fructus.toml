@@ -570,10 +570,10 @@ pin     = 4      # the board's irq pin low, while [cpu.io] irq_pin bit 0 is set
 #                    A write ends any byte under way.  Reads as the value
 #                    last written
 #     spi_boot       a store boots again from the flash, as at power-up but
-#                    from the 64 KB at its low byte << 16: the processor and
+#                    from the 64 KB at (its low byte << 16) + 0x2000: the processor and
 #                    the devices are reset and the image loaded at 0.  The
 #                    flash must not be selected.  The boot button reads
-#                    0x100000's again, the chooser's
+#                    0x082000's again, the chooser's
 #                    A word whose bits 9:8 are not 0 is a WARM BOOT instead,
 #                    in bitstream 0's builds: SB_WARMBOOT reconfigures the
 #                    FPGA from that bitstream, which takes the page to load

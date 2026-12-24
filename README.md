@@ -993,7 +993,7 @@ four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
     byte on the DACs and into HDMI's ROM in the same cycle, at the PLL's
     25.2 MHz, 0.1% over VGA's 25.175. `tests/hdmi-check.mjs` holds both
     outputs to the single-output builds, cycle for cycle.
-  - **Other bitstreams:** an entry for bitstream 1–3 starts with a warm
+  - **Other bitstreams:** an entry that names another bitstream starts with a warm
     boot: the chooser leaves the page at word 0 and stores the bitstream in
     `spi_boot`'s bits 9:8, and `SB_WARMBOOT` reconfigures the FPGA.
   - **Still needed:** writing the flash over the UART.
@@ -1040,12 +1040,21 @@ its margin, the clocks reached and the cells used.
 
 | Address | Contents |
 |---|---|
-| 0 | icemulti's header, with every slot pointing at the one bitstream |
-| 0x100000 | the program's 64 KB, which `rtl/spiboot.sv` loads at power-up and whenever the soft boot button is held |
-| 0x110000 | with `--entry`, the chooser's entries, 8 KB each, from `tools/chooser-entry.mjs` |
-| 0x200000 | and their programs, 64 KB each: entry k's is page 0x20 + k |
+| 0 | icemulti's header, with the addresses of all four bitstreams, and bitstream 0 |
+| 0x020000 | with `--slot N`, bitstreams 1–3, 128 KB apart, each after an 8 KB descriptor with its name and version |
+| 0x082000 | the program's 64 KB, which `rtl/spiboot.sv` loads at power-up and whenever the soft boot button is held: the chooser |
+| 0x0a0000 | with `--updater`, the updater |
+| 0x0c0000 | with `--entry`, the other programs, up to 26 |
 
-With no entries the image is 1.06 MB. `--full` pads it to the flash's 4 MB,
+From 0x080000 on every program has a 128 KB section to itself, with all that
+belongs to it: its 8 KB descriptor for the chooser, from
+`tools/chooser-entry.mjs`, its 64 KB memory image, and 56 KB of storage for
+whatever it likes. The section's first 8 bytes are a magic number, by
+which the chooser finds what is there. A section can also be a package of
+data, up to 120 KB after the same descriptor, for a program that needs more:
+[`chooser/README.md`](chooser/README.md).
+
+With no entries the image is 584 KB. `--full` pads it to the flash's 4 MB,
 for programmers that want the whole chip, as flashrom does through Model B's
 SOIC clip. A build of `none` leaves out the bitstream, for
 `tools/fcc-run.mjs --flash`.

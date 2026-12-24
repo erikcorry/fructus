@@ -26,8 +26,8 @@
 //     trap pending.
 //
 // With --spi, A SOFT BOOT as well: the first image's program, having summed,
-// stores page 0x20 to [cpu.io] spi_boot, the chooser's way to start an
-// entry.  The flash is then woken and read again, at 0x200000; the
+// stores page 0x0c to [cpu.io] spi_boot, the chooser's way to start an
+// entry.  The flash is then woken and read again, at 0x0c2000; the
 // second image, different bytes, is all in place, with the first's I/O-page
 // bytes again setting no mode; and its program sums, stores 0x0121 to
 // spi_boot - a warm boot into bitstream 1 at page 0x21 - and halts.
@@ -38,7 +38,7 @@
 //
 // A BITSTREAM STARTED BY SB_WARMBOOT, built with FRUCTUS_WARMBOOT: the
 // processor's SPRAM comes up holding the chooser's record at word 0,
-// {~0x20, 0x20}, and spiboot's one read command is page 0x20's image, which
+// {~0x0c, 0x0c}, and spiboot's one read command is page 0x0c's image, which
 // is all in place and runs.  With --bad the word is no record, and BOOT
 // rises with S1:S0 = 00: back to bitstream 0.
 //
@@ -77,8 +77,8 @@ const WARM = process.argv.includes('--warm'), BADREC = process.argv.includes('--
 const JUMPERS = process.argv.includes('--jumpers');
 const JUMPERS_AT = 0x0436;        // [cpu.io] jumpers
 const SPI = process.argv.includes('--spi') || WARM;
-const OFFSET = 0x100000;          // rtl/spiboot.sv's default
-const PAGE2 = 0x20;               // the soft boot's: the chooser's first entry
+const OFFSET = 0x082000;          // rtl/spiboot.sv's default
+const PAGE2 = 0x0c;               // the soft boot's: the chooser's first entry
 const SPI_BOOT = 0x043e;          // [cpu.io] spi_boot
 const TABLE = 0x2000, RESULT = 0x0600;
 const prog = (then) => {
@@ -156,7 +156,7 @@ writeFileSync('build/boot-tb.sv', `module tb;
         // Past the image, a byte the image does not end with, so that a lap
         // too many - mar wraps - would show at address 0.
         flash_miso <= #3 (b / 8 < 65536 ? flash[(cmd[23:16] == 8'h${PAGE2.toString(16)} ? 65536 : 0)
-                                                + cmd[15:0] + b / 8] : ~flash[0])
+                                                + cmd[15:0] - 16'h2000 + b / 8] : ~flash[0])
                          >> (7 - b % 8);
     end
 
@@ -258,7 +258,7 @@ if (!booted || !bad || !mode || !end) {
   console.log(`FAIL  tests/boot-check.mjs: the testbench did not finish\n${out}`);
   process.exit(1);
 }
-const want = (0x03000000 | (WARM ? PAGE2 << 16 : OFFSET)).toString(16).padStart(8, '0');
+const want = (0x03000000 | (WARM ? PAGE2 << 16 | 0x2000 : OFFSET)).toString(16).padStart(8, '0');
 if (booted[1] !== '2') fails.push(`the flash was selected ${booted[1]} times, not twice, to wake and to read`);
 if (booted[2] !== want) fails.push(`the flash's command was ${booted[2]}, not ${want}`);
 if (bad[0] !== '0') fails.push(`${bad[0]} words of the 32768 differ from the image:\n` +
@@ -272,10 +272,10 @@ if (JUMPERS) {
   const mem = image[JUMPERS_AT] | image[JUMPERS_AT + 1] << 8;
   if (got !== '0001') fails.push(`[cpu.io] jumpers read ${got}, not 0001 for pins 1-2 fitted alone (the memory beneath holds ${hex4(mem)})`);
 }
-if (WARM && parseInt(end[3], 16) !== sum2) fails.push(`the program's sum was ${end[3]}, not page 0x20's ${hex4(sum2)}`);
+if (WARM && parseInt(end[3], 16) !== sum2) fails.push(`the program's sum was ${end[3]}, not page 0x${PAGE2.toString(16)}'s ${hex4(sum2)}`);
 if (SPI && !WARM) {
   const first = line('FIRST'), again = line('REBOOTED'), bad2 = line('BAD2'), mode2 = line('MODE2');
-  const want2 = (0x03000000 | PAGE2 << 16).toString(16).padStart(8, '0');
+  const want2 = (0x03000000 | PAGE2 << 16 | 0x2000).toString(16).padStart(8, '0');
   if (!first || !again || !bad2 || !mode2) fails.push(`the soft boot's lines are missing\n${out}`);
   else {
     if (parseInt(first[1], 16) !== sum) fails.push(`the first program's sum was ${first[1]}, not ${hex4(sum)}`);

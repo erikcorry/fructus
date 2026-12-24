@@ -16,6 +16,11 @@
 // clocks it at the fastest of the PLL's steps, tools/fpga.mjs's PLL_STEPS,
 // that its best seed clears by 3%.
 //
+// `provides' is the name and version a program asks for it by, a warmboot
+// build's: up to 10 letters, and a number that goes up when the build has
+// something new that a program may need.  Builds that run the same programs
+// have the same name.  crt/include/fructus/chooser.h.
+//
 // BITSTREAM 0 IS A CHOOSER on both boards, a-chooser or b-chooser.  A build
 // for another slot is `warmboot': SB_WARMBOOT starts it, and rtl/spiboot.sv
 // takes the page of the program to load from the word the chooser left at
@@ -36,6 +41,7 @@ export const BUILDS = {
   'b-game': {
     board: 'Model B, and Model A',
     summary: 'HDMI with sound, two USB connectors, SPI; static branch prediction',
+    provides: ['game', 1],
     fpga: { system: true, hdmi: true, audio: true, usb: true, spi: true, staticBp: true, warmboot: true },
     mhz: 25.2, serial: 126,
     ready: true,
@@ -52,6 +58,7 @@ export const BUILDS = {
   'a-game': {
     board: 'Model A',
     summary: 'VGA and HDMI at once, sound on the jack, two USB connectors at full and low speed, SPI; static branch prediction',
+    provides: ['game', 1],
     fpga: { system: true, hdmi: true, vga: true, audio: true, dac: true, usb: true, usbfs: true, spi: true, staticBp: true, warmboot: true },
     mhz: 25.2, serial: 126,
     ready: true,
@@ -64,6 +71,7 @@ export const BUILDS = {
   'a-embedded': {
     board: 'Model A',
     summary: 'no display; UART, USB, SPI, sound on the jack; table predictor and the jmp ra table; 30 MHz or more',
+    provides: ['embedded', 1],
     fpga: { uart: true, usb: true, spi: true, audio: true, btb: true, warmboot: true },
     mhz: 30, raise: true,
     ready: false,
@@ -93,7 +101,7 @@ export const BUILDS = {
   // MODEL B'S UPDATER, its bitstream 3: a PC on the USB-C writes the flash
   // through it, bitstreams and all, with dfu-util.  ideas/updater.md.  The
   // chooser starts it when J11's pins 3-4 are fitted, with its program from
-  // 0x080000, CHOOSER_UPDATER, and it writes slot 0, the chooser's, only
+  // 0x0a0000, CHOOSER_UPDATER_SECTION, and it writes slot 0, the chooser's, only
   // with pins 1-2.  rtl/usbfs.sv as a device, full speed, and so no host on
   // the USB-A sockets: the PC does the driving.  HDMI, as Model B has no
   // VGA, no sound, and no predictor's table: 4939 cells of 5280, 20 block
@@ -101,6 +109,7 @@ export const BUILDS = {
   'b-updater': {
     board: 'Model B',
     summary: 'HDMI without sound, a full-speed USB device on the USB-C, SPI, J11; static branch prediction',
+    provides: ['updater', 1],
     fpga: { system: true, hdmi: true, usb: true, usbfs: true, usbdev: true, spi: true, jumpers: true, staticBp: true, warmboot: true },
     mhz: 25.2, serial: 126,
     ready: false,

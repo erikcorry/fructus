@@ -4,9 +4,10 @@
 //     -o build/chooser
 //   just chooser-show          the demo entries in chooser/entries/, in a window
 //
-// THE ENTRIES are crt/include/fructus/chooser.h's, 8 KB each at 0x110000 on
-// in the flash, which tools/flash-image.mjs --entry writes from
-// tools/chooser-entry.mjs's JSON.  The chooser reads them through the SPI
+// THE ENTRIES are crt/include/fructus/chooser.h's, one at the start of each
+// 128 KB section of the flash that has a program, which tools/flash-image.mjs
+// --entry writes from tools/chooser-entry.mjs's JSON.  The chooser looks at
+// every section's first bytes for them, reads them through the SPI
 // port and starts one with fructus_spi_boot, which loads its 64 KB at
 // CHOOSER_PAGE (k) and resets, or, for another bitstream, fructus_warm_boot,
 // which reconfigures the FPGA and leaves the page at word 0 for it.  The boot
@@ -151,28 +152,56 @@ uint8_t *at(uint16_t a) { return (uint8_t *) (uintptr_t) a; }
 
 // --- what is in the flash ----------------------------------------------------
 
-uint8_t used[CHOOSER_ENTRIES];                  // the slots with an entry
+uint8_t used[CHOOSER_SECTIONS];                 // the sections with a program
 int count;
 int chosen, first;                              // of used[], and the leftmost shown
 
-// The header and the text under the icon: an entry's first 70 bytes.
+// An entry's first bytes: what it is.
 struct head {
-  char magic[4];
-  uint8_t version, bitstream, qr_size, reserved[9];
-  char fields[6][CHOOSER_FIELD];
+  char magic[8];
+  uint8_t id[8], version, kind, qr_size, reserved;
+  char bitstream[CHOOSER_NAME];
+  uint16_t bitstream_version;
 };
-static_assert(sizeof(head) == 16 + 6 * CHOOSER_FIELD, "head");
+#define AT(field) __builtin_offsetof(chooser_entry, field)
+static_assert(sizeof(head) == AT(name) && __builtin_offsetof(head, bitstream) == AT(bitstream), "head");
 
 void read_entry(int slot, uint16_t offset, void *buf, uint16_t n) {
   fructus_flash_read(CHOOSER_ENTRY(slot) + offset, buf, n);
 }
 
+head read_head(int slot) {
+  head t;
+  read_entry(slot, 0, &t, sizeof t);
+  return t;
+}
+
+// There is a package of this kind.
+bool is_package(const head &t, int kind) {
+  return !memcmp(t.magic, CHOOSER_MAGIC, 8) && t.version == CHOOSER_VERSION && t.kind == kind;
+}
+
+// The bitstream t's program needs: 1 - 3, or 0, the one this runs on, or -1
+// if the flash has none that will do.  The FPGA sent to an empty one would
+// not come back.
+int find_bitstream(const head &t) {
+  if (!t.bitstream[0]) return 0;
+  for (int b = 1; b <= 3; b++) {
+    head h = read_head(b);
+    if (is_package(h, CHOOSER_BITSTREAM) && !memcmp(h.bitstream, t.bitstream, CHOOSER_NAME)
+        && h.bitstream_version >= t.bitstream_version) return b;
+  }
+  return -1;
+}
+
+// Every section, the bitstreams' too: one with no bitstream may have a
+// program.
 void find_entries() {
   count = 0;
-  for (int k = 0; k < CHOOSER_ENTRIES; k++) {
-    head h;
-    read_entry(k, 0, &h, 6);
-    if (!memcmp(h.magic, CHOOSER_MAGIC, 4) && h.version == CHOOSER_VERSION) used[count++] = k;
+  for (int k = 0; k < CHOOSER_SECTIONS; k++) {
+    head t = read_head(k);
+    if (is_package(t, CHOOSER_PROGRAM))
+      used[count++] = k;
   }
 }
 
@@ -206,7 +235,7 @@ void hide(int p) {
 // Step `places[p].step' of its timeline, from the flash.
 chooser_step read_step(const place &q) {
   chooser_step s;
-  read_entry(q.slot, 1024 + 4 * q.step, &s, 4);
+  read_entry(q.slot, AT(timeline) + 4 * q.step, &s, 4);
   return s;
 }
 
@@ -230,7 +259,7 @@ void animate() {
     unsigned pat = 2 * p + q.pattern;
     if (s.look != q.look) {
       chooser_look l;
-      read_entry(q.slot, 2048 + 128 * s.look, &l, sizeof l);
+      read_entry(q.slot, AT(looks) + 128 * s.look, &l, sizeof l);
       q.pattern ^= 1;
       pat = 2 * p + q.pattern;
       display_set_pattern(pat, l.pattern);
@@ -303,7 +332,7 @@ void draw_strip(int chosen_place) {
   for (int p = 0; p < PLACES && first + p < count; p++) {
     int slot = used[first + p], x = ICON_X + PITCH * p;
     for (int y = 0; y < CHOOSER_ICON_H; y++) {
-      read_entry(slot, 4096 + CHOOSER_ICON_W * y, row, sizeof row);
+      read_entry(slot, AT(icon) + CHOOSER_ICON_W * y, row, sizeof row);
       memcpy(at(STRIP + STRIP_LINE * y + x), row, sizeof row);
     }
   }
@@ -321,10 +350,10 @@ void draw_names(int chosen_place) {
   memset(ink, BLACK, sizeof ink);
   for (int r = 0; r < NAME_ROWS; r++) put_text(NAMES + 128 * r, "", 0, 128);
   for (int p = 0; p < PLACES && first + p < count; p++) {
-    head h;
-    read_entry(used[first + p], 0, &h, sizeof h);
+    char fields[NAME_ROWS][CHOOSER_FIELD];        // the names, version and author
+    read_entry(used[first + p], AT(name), fields, sizeof fields);
     int cell = FIELD_CELL + 18 * p;
-    for (int r = 0; r < NAME_ROWS; r++) put_field(NAMES + 128 * r + cell, h.fields[r]);
+    for (int r = 0; r < NAME_ROWS; r++) put_field(NAMES + 128 * r + cell, fields[r]);
     memset(ink + cell, p == chosen_place ? YELLOW : GREY, CHOOSER_FIELD);
   }
   memcpy(at(NAME_INK), ink, sizeof ink);
@@ -336,16 +365,12 @@ int draw_details(int slot) {
   char line[CHOOSER_LINE];
   for (int r = 0; r < CHOOSER_LINES; r++) {
     if (slot < 0) { put_text(DESC + ROW * r, "", 0, ROW); continue; }
-    read_entry(slot, 256 + CHOOSER_LINE * r, line, sizeof line);
+    read_entry(slot, AT(description) + CHOOSER_LINE * r, line, sizeof line);
     put_text(DESC + ROW * r, "", 0, TEXT_CELL);
     put_text(DESC + ROW * r + TEXT_CELL, line, CHOOSER_LINE, ROW - TEXT_CELL);
   }
-  head h;
-  int size = 0;
-  if (slot >= 0) {
-    read_entry(slot, 0, &h, 16);
-    size = h.qr_size <= CHOOSER_QR_MAX ? h.qr_size : 0;
-  }
+  int size = slot >= 0 ? read_head(slot).qr_size : 0;
+  if (size > CHOOSER_QR_MAX) size = 0;
   // Light is 1, palette entry 251: the quiet zone and the light modules,
   // QR_MARGIN from the right of the 160.
   int x0 = QR_UNITS - QR_MARGIN - size - 2 * QUIET, x1 = x0 + size + 2 * QUIET;
@@ -354,7 +379,7 @@ int draw_details(int slot) {
   for (int x = x0; x < x1; x++) quiet[x >> 3] |= 1 << (x & 7);
   memcpy(at(QUIET_ROW), quiet, sizeof quiet);
   for (int y = 0; y < size; y++) {
-    read_entry(slot, 128 + 4 * y, modules, sizeof modules);
+    read_entry(slot, AT(qr) + 4 * y, modules, sizeof modules);
     memcpy(row, quiet, sizeof row);
     for (int x = 0; x < size; x++)
       if (modules[x >> 3] >> (x & 7) & 1) {
@@ -443,6 +468,10 @@ void shine() {
   showing_a = !a;
 }
 
+// A USB device has not answered, as a full-speed one doesn't on a-chooser's
+// port: said until the next key.
+bool unsupported;
+
 // The whole picture, into A, and then shown and copied to B, so that the two
 // are the same but for the title's highlight, and shine() can flip between
 // them.  The copy is only of what the display reads, which is all of the
@@ -455,7 +484,20 @@ void redraw() {
   }
   int chosen_place = chosen - first;
   int slot = count ? used[chosen] : -1;
-  const char *keys = count ? "Left/right choose, Enter starts" : "Nothing in the flash";
+  const char *keys = "Left/right choose, Enter starts";
+  char need[16 + CHOOSER_NAME + 8] = "Needs bitstream ";
+  if (unsupported) keys = "That USB device needs full speed";
+  else if (!count) keys = "Nothing in the flash";
+  else {
+    head t = read_head(slot);
+    if (find_bitstream(t) < 0) {
+      char *p = need + 16;
+      for (int i = 0; i < CHOOSER_NAME && t.bitstream[i]; i++) *p++ = t.bitstream[i];
+      *p++ = ' ';
+      *decimal(p, t.bitstream_version) = 0;
+      keys = need;
+    }
+  }
 
   set_mode(DISPLAY_WRITETHRU);
   draw_font();
@@ -494,7 +536,7 @@ void redraw() {
   char url[CHOOSER_URL];
   int url_len = 0;
   if (qr_size) {
-    read_entry(slot, 256 + CHOOSER_LINES * CHOOSER_LINE, url, sizeof url);
+    read_entry(slot, AT(url), url, sizeof url);
     url_len = sizeof url;
     while (url_len > 0 && (url[url_len - 1] == ' ' || url[url_len - 1] == 0)) url_len--;
   }
@@ -541,10 +583,11 @@ void hand_over() {
 
 void start() {
   if (!count) return;
-  head h;
-  read_entry(used[chosen], 0, &h, 16);
+  head t = read_head(used[chosen]);
+  int bitstream = find_bitstream(t);
+  if (bitstream < 0) return;                     // redraw() has said so
   hand_over();
-  const char *s = "chooser: starting entry ";
+  const char *s = "chooser: starting section ";
   while (*s) fructus_uart_putc(*s++);
   char num[4], *e = decimal(num, used[chosen]);
   for (char *c = num; c < e; c++) fructus_uart_putc(*c);
@@ -552,8 +595,8 @@ void start() {
   while (fructus_io_load(&__uart_status) & FRUCTUS_UART_BUSY) ;
   // Bitstream 0's entries by a soft boot, the others' by a warm boot: the
   // record at word 0 says which page their bitstream is to load.
-  if (h.bitstream == 0) fructus_spi_boot(CHOOSER_PAGE(used[chosen]));
-  fructus_warm_boot(h.bitstream, CHOOSER_PAGE(used[chosen]));
+  if (bitstream == 0) fructus_spi_boot(CHOOSER_PAGE(used[chosen]));
+  fructus_warm_boot(bitstream, CHOOSER_PAGE(used[chosen]));
 }
 
 void move(int to) {
@@ -570,6 +613,7 @@ void move(int to) {
 enum key { NONE, LEFT, RIGHT, HOME, END_KEY, ENTER };
 
 void act(key k) {
+  unsupported = false;
   switch (k) {
   case LEFT: move(chosen - 1); break;
   case RIGHT: move(chosen + 1); break;
@@ -590,6 +634,11 @@ void typed(struct event *e, void *) {
   case 0x4d: act(END_KEY); break;
   case 0x28: case 0x58: act(ENTER); break;
   }
+}
+
+void not_supported(struct event *, void *) {
+  unsupported = true;
+  redraw();
 }
 
 // The UART's bytes, as a VT100 sends the same keys.
@@ -617,22 +666,18 @@ void line(struct event *, void *) {
   animate();
 }
 
-// THE UPDATER JUMPER, Model B's J11 pins 3-4: start bitstream 3 at once,
-// before anything is drawn, if the flash has one - fructus/chooser.h's
-// CHOOSER_UPDATER.  Without one its warm boot record in icemulti's header
-// points at bitstream 0's, this one, which would start the chooser again,
-// and the jumper again, for ever; so then the chooser carries on.  Every
-// boot into bitstream 0 asks, so with the jumper left on the updater's boot
+// THE UPDATER JUMPER, Model B's J11 pins 3-4: start the updater at once,
+// before anything is drawn, if the flash has its bitstream, fructus/
+// chooser.h's CHOOSER_UPDATER; else the chooser carries on.  Every boot into bitstream 0 asks, so with the jumper left on the updater's boot
 // button, which comes back here, starts the updater again.
 void updater() {
   if (!(fructus_jumpers() & FRUCTUS_JUMPER_UPDATER)) return;
-  uint8_t chooser[12], updater[12];
-  fructus_flash_read(CHOOSER_WARM_RECORD(0), chooser, sizeof chooser);
-  fructus_flash_read(CHOOSER_WARM_RECORD(CHOOSER_UPDATER), updater, sizeof updater);
-  static const uint8_t preamble[4] = { 0x7e, 0xaa, 0x99, 0x7e };
-  if (memcmp(updater, preamble, 4) == 0 && memcmp(updater + 9, chooser + 9, 3) != 0)
-    fructus_warm_boot(CHOOSER_UPDATER, CHOOSER_UPDATER_PAGE);
-  const char *s = "chooser: the updater jumper is fitted, but bitstream 3 is not an updater\n";
+  head t = {};
+  memcpy(t.bitstream, CHOOSER_UPDATER, sizeof CHOOSER_UPDATER);
+  int b = find_bitstream(t);
+  if (b > 0)
+    fructus_warm_boot(b, CHOOSER_PAGE(CHOOSER_UPDATER_SECTION));
+  const char *s = "chooser: the updater jumper is fitted, but there is no updater bitstream\n";
   while (*s) fructus_uart_putc(*s++);
 }
 
@@ -657,6 +702,7 @@ int main() {
 
   events_on(events_uart_rx(), bytes, nullptr);
   events_on(events_usb_keyboard(), typed, nullptr);
+  events_on(EVENT_UNSUPPORTED, not_supported, nullptr);
   events_on(events_display_line(), line, nullptr);
   fructus_events.line[0] = BLANK_LINE;
   fructus_events.line[1] = EVENT_NO_LINE;

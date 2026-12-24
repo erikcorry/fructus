@@ -40,7 +40,7 @@
 // reset; leaving reset in cycle T0 = 40 puts that write in cycle 45 + 8m, the
 // middle of the eight.  64 KB takes 8 x 65536 cycles, 17 ms at 30 MHz.
 //
-// A SOFT BOOT, `go', reads another image: the 64 KB at {page, 16'h0000}
+// A SOFT BOOT, `go', reads another image: the 64 KB from {page, 16'h2000}
 // of the flash, the page `go' comes with.  The system strobes it for a
 // cycle on a store to [cpu.io] spi_boot, which is how the chooser,
 // crt/include/fructus/chooser.h, starts an entry.  From there it is `start'
@@ -64,13 +64,13 @@
 // =============================================================================
 
 module spiboot #(
-    parameter logic [23:0] OFFSET = 24'h100000,  // where in the flash the image is
+    parameter logic [23:0] OFFSET = 24'h082000,  // where in the flash the image is
     parameter int          BYTES  = 65536,       // how much of it: from address 0
     parameter bit          WARM   = 0            // entered by SB_WARMBOOT: the page from word 0
 ) (
     input  logic       clk,
     input  logic       start,      // held: boot again from the top, OFFSET's image
-    input  logic       go,         // a cycle: boot again, the image at {go_page, 16'h0}
+    input  logic       go,         // a cycle: boot again, the image in 64 KB page go_page
     input  logic [7:0] go_page,
     output logic       rst,        // -> the processor
     output logic       boot,       // -> the processor, and the memory's data pins
@@ -87,7 +87,7 @@ module spiboot #(
     localparam int SPI = 32 + 8 * BYTES;   // the last cycle the flash is clocked
     localparam int W   = $clog2(END + 4);
     localparam logic [7:0] HOME = OFFSET[23:16];
-    initial if (OFFSET[15:0] != 16'h0) $error("spiboot: OFFSET must be a 64 KB page");
+    localparam logic [15:0] SKIP = OFFSET[15:0];  // every image is as far into its page
 
     // Everything comes out of a flop, and so is visible the cycle after the
     // count that set it: each comparison is against the cycle wanted, less one.
@@ -118,8 +118,8 @@ module spiboot #(
     // command is loaded as it ends: 0xab and 0x03 differ in three bits, and
     // what follows 0xab is nothing to the flash.
     wire  [7:0]   next_page = start ? HOME : go_ok ? go_page : rec_ok ? word0[7:0] : page;
-    wire  [31:0]  cmd = {fresh ? 8'hab : 8'h03, page, 16'h0000};
-    logic [31:0]  sh = {8'hab, HOME, 16'h0000};
+    wire  [31:0]  cmd = {fresh ? 8'hab : 8'h03, page, SKIP};
+    logic [31:0]  sh = {8'hab, HOME, SKIP};
     logic [7:0]   sr;
     initial begin rst = 1'b1; boot = 1'b1; on = 1'b0; mosi = 1'b0; end
 

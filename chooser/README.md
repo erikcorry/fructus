@@ -18,11 +18,22 @@ come from a USB keyboard, or from the UART as a VT100 sends them.
 
 ## An entry
 
-Each entry is 8 KB in the flash, `struct chooser_entry` in
-[`crt/include/fructus/chooser.h`](../crt/include/fructus/chooser.h). It goes
-with the 64 KB program it starts. `tools/chooser-entry.mjs` makes one from a
+The flash is 32 sections of 128 KB
+([`crt/include/fructus/chooser.h`](../crt/include/fructus/chooser.h)): 0–3 are
+the bitstreams', 4 is the chooser's, 5 the updater's and 6–31 are for other
+programs. A program has a section to itself, so it is installed or replaced
+whole:
+
+| Offset | Size | |
+|---|---:|---|
+| 0x00000 | 8 KB | its descriptor, `struct chooser_entry` |
+| 0x02000 | 64 KB | the memory image |
+| 0x12000 | 56 KB | storage, the program's own: fonts, levels, saves |
+
+The section's first 8 bytes are a magic number, and the chooser looks for it at
+the start of every section. `tools/chooser-entry.mjs` makes an entry from a
 JSON file and two pictures, and `tools/flash-image.mjs --entry` puts each one
-in its slot:
+in the next section, with its program:
 
 ```json
 {
@@ -34,10 +45,26 @@ in its slot:
   "icon":        "teletext.ppm",
   "looks":       "teletext-looks.ppm",
   "timeline":    [[0, 24, -16, 10], [1, 24, -16, 10], [2, 24, -16, 0]],
-  "bitstream":   0,
-  "program":     "../../build/teletext.bin"
+  "bitstream":   "game",
+  "bitstream_version": 1,
+  "program":     "../../build/teletext.bin",
+  "data":        "fonts.bin"
 }
 ```
+
+`data`, up to 56 KB, is what the storage starts with; without it the storage
+is erased. **The id** is 64 bits that say which build this is, usually the start of its
+git commit's hash, and come right after the magic number. A program carries
+its own id and looks for the section that has the same one, which is how it
+finds its storage: `fructus_package_self()` in
+[`crt/include/fructus/package.h`](../crt/include/fructus/package.h). So two
+versions of a program can be installed side by side. The packager reads the id
+from the program's image; for a program without one it takes `"id"` from the
+JSON, or the current git commit.
+
+**A package of data** has `data` and no `program`: up to 120 KB, after the
+same 8 KB descriptor. It is for a program that needs more than its own
+section, which finds it by its id. The chooser doesn't show it.
 
 `entries/` has four demo entries.
 
@@ -57,8 +84,7 @@ All text is ASCII.
 
 The QR code comes from `url`, up to 53 bytes. It's encoded on the host by
 `tools/qr.mjs`, so the chooser stores the modules, and the URL's text as
-well, at offset 656, which it shows right-justified under the code. An entry
-made before the text was added has zeros there, and shows no URL.
+well, at offset 656, which it shows right-justified under the code.
 
 ### The pictures
 
@@ -85,11 +111,23 @@ The timeline loops.
 
 ### The bitstream
 
-`bitstream` is the FPGA image the entry runs on: 0 is the chooser's own
-hardware, and 1–3 are the builds `tools/flash-image.mjs --slot N BUILD`
-puts in the flash. A slot's build must be a `warmboot` one in
-`tools/builds.mjs`, such as `b-game`. An entry whose slot is empty comes
-back to the chooser when started, and `flash-image.mjs` warns about it.
+`bitstream` names the hardware the program needs, and `bitstream_version` the
+least version of it that will do, 1 if left out. Without a name the program
+runs on the chooser's own bitstream.
+
+A bitstream in sections 1–3 has the same 8 KB descriptor as a program, with
+its own name and version in it, and its image follows at 0x2000. The chooser
+looks through those three for the name, so it doesn't matter which one it is
+in. If there is none, it says "Needs bitstream game 1" and doesn't start the
+program.
+
+The names and versions are `provides` in `tools/builds.mjs`: `game`,
+`embedded` and `updater`, all at version 1. `a-game` and `b-game` are both
+`game`, so a game is one package for both boards. The version goes up when a
+build has something new that a program may need.
+
+`tools/flash-image.mjs --slot N BUILD` puts a build in section N, which must
+be a `warmboot` one, and warns about an entry whose bitstream is missing.
 
 ## How it starts a program
 
@@ -97,7 +135,7 @@ A store to `spi_boot` (0x043e, `fructus_spi_boot` in
 `crt/include/fructus/spi.h`) reloads memory from the flash and resets
 everything, as at power-up:
 - **Which image:** it reads the 64 KB at the stored byte's page,
-  `CHOOSER_PAGE(k)` = 0x20 + k for entry k.
+  `CHOOSER_PAGE(k)` = 2k for section k.
 - **The display first:** a reset leaves the display's registers alone. So
   the chooser first puts back what it changed: B is shown, the palette and
   sprites are zeroed, and the font is at 0x6000.

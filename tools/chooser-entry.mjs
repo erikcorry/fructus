@@ -7,8 +7,8 @@
 //   import { makeEntry } from './chooser-entry.mjs';
 //
 // The 8 KB struct chooser_entry of crt/include/fructus/chooser.h, which the
-// chooser reads from the flash; tools/flash-image.mjs --entry puts one in its
-// slot, with the program it starts.  entry.json:
+// chooser reads from the flash; tools/flash-image.mjs --entry puts one at the
+// start of a 128 KB section, with the program it starts.  entry.json:
 //
 //   {
 //     "name":        ["Teletext", "viewer"],     two lines of up to 9
@@ -20,9 +20,24 @@
 //     "icon":        "icon.ppm",                 52 x 39
 //     "looks":       "looks.ppm",                24 x 21 looks side by side
 //     "timeline":    [[look, x, y, frames], ...],
-//     "bitstream":   0,                          0 - 3; 0 is the chooser's
-//     "program":     "../build/teletext.bin"     for tools/flash-image.mjs
+//     "bitstream":   "game",                     the one it needs, by the name
+//     "bitstream_version": 1,                    tools/builds.mjs has, and the
+//                                                least version; 1 if left out.
+//                                                No name: the chooser's own
+//     "program":     "../build/teletext.bin",    for tools/flash-image.mjs
+//     "data":        "../build/fonts.bin"        and the program's storage, up
+//                                                to 56 KB
+//     "id":          "0123456789abcdef"          64 bits, in hex
 //   }
+//
+// THE ID is how a running program finds its own section, fructus/package.h.
+// A program that does so has it in its image, after the tag PACKAGE_TAG, and
+// that is the one used; an "id" that differs is an error.  Without either it
+// is the first 64 bits of the hash of the git commit the JSON's directory is
+// at, or zeros outside git.
+//
+// With "data" and no "program" it is a package of data, which the chooser
+// doesn't show: up to 120 KB.
 //
 // Everything but the name may be left out: no icon is black, no looks or
 // timeline is no sprite, no url is no QR code.  Paths are from the JSON's
@@ -39,20 +54,41 @@
 // white and transparent pixels keeps colour 1 and 2 black.
 // =============================================================================
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { qr } from './qr.mjs';
 
 // The layout, crt/include/fructus/chooser.h's: checked against it by
-// tests/chooser-entry-check.mjs.
+// tests/chooser-check.mjs.
 export const ENTRY = {
-  SIZE: 0x2000, MAGIC: 'FRCH', VERSION: 1,
-  ICON_W: 52, ICON_H: 39, LOOKS: 16, STEPS: 128, FIELD: 9, LINE: 40, LINES: 10, QR_MAX: 32, URL: 64,
-  RESTART: 255,
-  at: { magic: 0, version: 4, bitstream: 5, qr_size: 6, name: 16, version_text: 34, author: 43,
-        qr: 128, description: 256, url: 656, timeline: 1024, looks: 2048, icon: 4096 },
+  SIZE: 0x2000, MAGIC: 'FRUCTUS\x1a', VERSION: 1,
+  ICON_W: 52, ICON_H: 39, LOOKS: 16, STEPS: 128, FIELD: 9, LINE: 40, LINES: 10, NAME: 10, QR_MAX: 32, URL: 64,
+  RESTART: 255, PROGRAM: 1, DATA: 2, BITSTREAM: 3,
+  at: { magic: 0, id: 8, version: 16, kind: 17, qr_size: 18, bitstream: 20, bitstream_version: 30, name: 32, version_text: 50,
+        author: 59, qr: 128, description: 256, url: 656, icon: 1024, timeline: 4096, looks: 5120 },
 };
+
+// fructus/package.h's FRUCTUS_PACKAGE_ID: the tag, and the 8 bytes after it.
+export const PACKAGE_TAG = Buffer.from('FRPKGID\x1a', 'latin1');
+function idOf(jsonFile, dir, json, programFile) {
+  if (json !== undefined && !/^[0-9a-f]{16}$/i.test(json)) throw new Error(`${jsonFile}: id ${json} is not 16 hex digits`);
+  const given = json === undefined ? null : Buffer.from(json, 'hex');
+  if (programFile && existsSync(programFile)) {
+    const code = readFileSync(programFile), at = code.indexOf(PACKAGE_TAG);
+    if (at >= 0) {
+      if (code.indexOf(PACKAGE_TAG, at + 1) >= 0) throw new Error(`${programFile}: more than one package id`);
+      const own = code.subarray(at + 8, at + 16);
+      if (given && !given.equals(own)) throw new Error(`${jsonFile}: id ${json}, but ${programFile} has ${own.toString('hex')}`);
+      return own;
+    }
+  }
+  if (given) return given;
+  try {
+    return Buffer.from(execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).slice(0, 16), 'hex');
+  } catch { return Buffer.alloc(8); }
+}
 
 // A PPM's width, height and r, g, b bytes; any maxval, scaled to 255.
 export function readPpm(file) {
@@ -123,6 +159,30 @@ export function wrap(s, width) {
   return lines;
 }
 
+// A bitstream's name and version, into an entry.
+function hardware(e, name, version, what) {
+  if (typeof name !== 'string' || !new RegExp(`^[a-z0-9-]{1,${ENTRY.NAME}}$`).test(name))
+    throw new Error(`${what}: bitstream ${JSON.stringify(name)} is not a name of up to ${ENTRY.NAME} of a - z, 0 - 9 and -`);
+  if (!Number.isInteger(version) || version < 1 || version > 999)
+    throw new Error(`${what}: bitstream version ${JSON.stringify(version)} is not 1 - 999`);
+  e.write(name, ENTRY.at.bitstream, 'latin1');
+  e.writeUInt16LE(version, ENTRY.at.bitstream_version);
+}
+
+// A descriptor with no more than names: the chooser's own section's, and,
+// with `bitstream', { name, version }, a bitstream's.  Its id is zeros.
+export function plainEntry(kind, name, bitstream = null) {
+  const { at, SIZE, FIELD } = ENTRY, e = Buffer.alloc(SIZE, 0);
+  e.fill(0x20, at.name, at.name + 6 * FIELD);
+  name.forEach((s, k) => text(e, at.name + k * FIELD, s, FIELD, 'name'));
+  e.write(ENTRY.MAGIC, at.magic, 'latin1');
+  e[at.version] = ENTRY.VERSION;
+  e[at.kind] = kind;
+  e[at.timeline] = ENTRY.RESTART;
+  if (bitstream) hardware(e, bitstream.name, bitstream.version, 'a bitstream');
+  return e;
+}
+
 export function makeEntry(jsonFile) {
   const dir = dirname(resolve(jsonFile));
   const j = JSON.parse(readFileSync(jsonFile, 'utf8'));
@@ -136,9 +196,12 @@ export function makeEntry(jsonFile) {
 
   e.write(E.MAGIC, at.magic, 'latin1');
   e[at.version] = E.VERSION;
-  const bitstream = j.bitstream ?? 0;
-  if (![0, 1, 2, 3].includes(bitstream)) throw new Error(`${jsonFile}: bitstream ${bitstream} is not 0 - 3`);
-  e[at.bitstream] = bitstream;
+  const isData = !!j.data && !j.program;
+  e[at.kind] = isData ? E.DATA : E.PROGRAM;
+  idOf(jsonFile, dir, j.id, j.program ? where(j.program) : null).copy(e, at.id);
+  const bitstream = j.bitstream === undefined ? null : { name: j.bitstream, version: j.bitstream_version ?? 1 };
+  if (bitstream) hardware(e, bitstream.name, bitstream.version, jsonFile);
+  else if (j.bitstream_version !== undefined) throw new Error(`${jsonFile}: a bitstream_version and no bitstream`);
 
   const name = lines(j.name, 2, 'name');
   if (!name.length || !name[0]) throw new Error(`${jsonFile}: an entry needs a name`);
@@ -214,7 +277,7 @@ export function makeEntry(jsonFile) {
   });
   e[at.timeline + 4 * steps.length] = E.RESTART;
 
-  return { entry: e, program: j.program ? where(j.program) : null, bitstream, qr: code };
+  return { entry: e, program: j.program ? where(j.program) : null, data: j.data ? where(j.data) : null, bitstream, qr: code };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

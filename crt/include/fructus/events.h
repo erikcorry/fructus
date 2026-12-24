@@ -51,7 +51,8 @@ extern "C" {
 #define EVENT_KEY   4      /* a key pressed or released: struct event_key */
 #define EVENT_LAYOUT 5     /* the keyboard's layout changed: struct event_layout */
 #define EVENT_MOUSE 6      /* a mouse moved, or a button: struct event_mouse */
-/* 7 is the system's to come; 8 - 15 the program's own.  Those sixteen
+#define EVENT_UNSUPPORTED 7 /* a USB device the port can't talk to: struct event_unsupported */
+/* 8 - 15 are the program's own.  Those sixteen
    have handlers, events_on; a type above them may be appended and taken
    with event_next, but events_run frees it unseen.  */
 #define EVENT_USER  8
@@ -105,6 +106,15 @@ struct event_mouse {
                                   connector, 2 - 5 one behind a hub */
   int16_t dx, dy;              /* to the right and down */
   int16_t wheel;               /* notches away from the user */
+};
+
+/* EVENT_UNSUPPORTED's payload.  A full-speed device, as many controllers
+   are, on a port that only has low speed, rtl/usb.sv's, never answers; the
+   driver, of whichever class, gives it up after three tries, about a third
+   of a second, and says so once, until it is unplugged.  For a program to
+   tell its user; one that does not leaves the type alone.  */
+struct event_unsupported {
+  uint8_t port;                /* the connector, 0 or 1 */
 };
 
 struct event_key {

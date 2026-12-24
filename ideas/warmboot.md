@@ -18,7 +18,8 @@ pass), b-chooser 5076 (29.65, 30.46, 8 of 8), b-game 5264 (27.77, 28.51,
 The chooser's side: a word stored to spi_boot with bits 9:8 not 0 raises
 SB_WARMBOOT for that bitstream in bitstream 0's builds (tools/fpga-system.sv),
 fructus_warm_boot in crt/include/fructus/spi.h writes the record and makes
-the store, and chooser.cc's start() uses it for `bitstream' 1-3.
+the store, and chooser.cc's start() uses it for the bitstream an entry
+names.
 tools/flash-image.mjs --slot N BUILD puts a build in slot N; tools/fcc-run.mjs
 models the warm boot; tests/boot-check.mjs --spi, --warm and --warm --bad
 check the RTL, tests/chooser-check.mjs the chooser on the simulator.
@@ -61,7 +62,7 @@ with a magic value would be safer but costs more flops; this is to decide.
 ### In spiboot (bitstreams 1–3 only)
 
 - The page goes out in cycles 9–16 of the read command (bits 8–15 of
-  `{8'h03, page, 16'h0000}`).  Sample `ram_lo`'s word in the first few cycles
+  `{8'h03, page, 16'h2000}`).  Sample `ram_lo`'s word in the first few cycles
   after configuration, check it, and load `sh` with the page it gives before
   those bits shift out.  Or hold off the command by a few cycles, if that
   places better.
@@ -116,8 +117,8 @@ In bitstream 0 the button stays as it is: a restart of the chooser.
 Done as planned, but for these:
 - tools/flash-image.mjs takes the slots on the command line, `--slot N
   BUILD`, and refuses a non-warmboot build in a slot or a warmboot one as
-  bitstream 0.  A slot with no build is bitstream 0's, so an entry for it
-  comes back to the chooser: a warning, not an error.
+  bitstream 0.  Entries name the bitstream they need, and the chooser
+  won't start one whose bitstream isn't there: a warning, not an error.
 - The boot button's way home is not checked: fcc-run has no button, and
   boot-check drives none.  --warm --bad checks the same SB_WARMBOOT input
   from a bad record.

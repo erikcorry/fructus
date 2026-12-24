@@ -189,9 +189,9 @@ fructus_flash_program (uint32_t addr, const void *buf, uint16_t n)
   fructus_flash_wait ();
 }
 
-/* BOOT AGAIN, from the 64 KB at page << 16 of the flash: the processor and
+/* BOOT AGAIN, from the 64 KB at (page << 16) + 0x2000 of the flash: the processor and
    the devices are reset and the image loaded at 0, as rtl/spiboot.sv does at
-   power-up.  0x10 is the power-on image, the chooser's; an entry's is
+   power-up.  0x08 is the power-on image, the chooser's; an entry's is
    CHOOSER_PAGE (k) in fructus/chooser.h.  The flash is deselected first,
    since spiboot's read command would otherwise go on from whatever command
    was under way.  The frame buffers keep what they show until the image
@@ -205,7 +205,7 @@ fructus_spi_boot (uint8_t page)
   for (;;) ;
 }
 
-/* START ANOTHER BITSTREAM, 1 - 3, and in it the 64 KB at page << 16: what
+/* START ANOTHER BITSTREAM, 1 - 3, and in it the 64 KB at (page << 16) + 0x2000: what
    the chooser does for an entry whose `bitstream' is not 0.  SB_WARMBOOT
    reconfigures the FPGA, and the new bitstream's rtl/spiboot.sv, built
    WARM, reads the page from word 0, which survives in the processor's

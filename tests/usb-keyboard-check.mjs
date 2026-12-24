@@ -241,6 +241,18 @@ if (existsSync('tools/fcc') && spawnSync('tools/fcc', ['--version']).status === 
                                            '--usb-keyboard1', 'build/_kin1.txt', '--usb-noise', '3'], [TEXT, TEXT1], [1, 1]);
   drive('full speed, unplugged 100 ms', ['--usb-full-speed', '0', '--usb-keyboard', 'build/_kin.txt',
                                           '--usb-unplug', '405,505'], [TEXT, ''], [2]);
+  // On a port with low speed alone, rtl/usb.sv's, a full-speed one never
+  // answers, and the program is told; not on rtl/usbfs.sv's, nor of a
+  // low-speed one.
+  execFileSync('tools/fcc', ['-O2', 'tests/usb-unsupported.c', '-o', 'build/_unsup']);
+  for (const [what, args, want] of [
+    ['full speed on a low-speed port', ['--usb-full-speed', '0', '--no-usbfs', '--usb-keyboard'], 'unsupported 0\n'],
+    ['and on connector 1', ['--usb-full-speed', '1', '--no-usbfs', '--usb-keyboard1'], 'unsupported 1\n'],
+    ['on usbfs', ['--usb-full-speed', '0', '--usb-keyboard'], 'key 0\n'],
+    ['low speed', ['--usb-keyboard'], 'key 0\n']]) {
+    const r = spawnSync('node', ['tools/fcc-run.mjs', 'build/_unsup.bin', ...args, 'build/_kin.txt', '--max', '4e7'], { encoding: 'utf8' });
+    check(`EVENT_UNSUPPORTED, ${what}`, r.status === 0 && r.stdout === want, `exit ${r.status} ${JSON.stringify(r.stdout)} ${r.stderr.trim()}`);
+  }
   // Behind a full-speed hub, tools/usb-hub.js, on connector 0: devices 2
   // and 3, its ports 1 and 2 in the order they were found; a low-speed one
   // there beside a full-speed one, its packets after a PRE; both low speed,

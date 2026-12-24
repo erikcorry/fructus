@@ -46,7 +46,8 @@
 // of usb_data's high byte, DATA + 1, has the count received, and the
 // status's stops at 15; the frame is exactly 1 ms, 25200 cycles of the 25.2
 // MHz the HDMI builds run at.  A device with `fullSpeed' set idles in J
-// with D+ high.
+// with D+ high.  Without fullSpeed here, such a device is there and never
+// answers.
 //
 // A suspended device is woken by the next transaction, which it misses:
 // as near as this comes to a resume's ten milliseconds.
@@ -164,7 +165,8 @@ export function attachUsb(m, { late, devices = [null, null], io = loadSpec().cpu
     quietFrom[k] = end;
     let reply = null;
     const fault = plugged(k, s) ? disturb() : null;
-    if (plugged(k, s) && !(ctrl & (k ? 0x020 : 0x010)) && fault !== 'lost') {
+    if (plugged(k, s) && !(ctrl & (k ? 0x020 : 0x010)) && fault !== 'lost'
+        && (fullSpeed || !d.fullSpeed)) {
       if (d.suspended) d.suspended = false;     // woken, and the packet missed
       else reply = d.transaction(packets, s, { pre });
     }
