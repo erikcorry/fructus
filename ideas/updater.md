@@ -127,11 +127,17 @@ Model A has no J11, so there an autostart is undone with iceprog too.
   `dfu-util`, by the CRC in the file's DFU suffix.
 - **The files**: `tools/package.mjs`, `just packages`.  A build's bitstream whose
   commit had another boot address is refused.
+- **The screen**, `updater/screen.cc`: the 32 sections by name, J11's pins 1-2,
+  what is being done and how far, why a file was refused, and a red band
+  while the board must not be unplugged.  A copy into place starts only once
+  that is on the screen, and if it fails the band stays.  While a file is
+  received the bar is of the section's 128 KB, as DFU doesn't say how long the
+  file is.  It is drawn a row at a time between packets, and 128 KB still
+  takes 1.2 s.  `tests/updater-screen-check.mjs` reads the text off the frames.
 
 ## To do
 
-1. What it is doing on the screen.
-2. A vendor and product ID, from pid.codes; a udev rule in the .deb, and the
+1. A vendor and product ID, from pid.codes; a udev rule in the .deb, and the
    Microsoft OS descriptors that let Windows bind WinUSB by itself.
-3. On the board: the turnaround on a scope, and D+ idle, which the
+2. On the board: the turnaround on a scope, and D+ idle, which the
    PC's 15k beside our own should leave near 2.75 V.

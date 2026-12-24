@@ -17,6 +17,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { bitstreamPackage, dfuCrc } from '../tools/package.mjs';
+import { UPDATER } from './dfu-session.mjs';
 
 const DIR = 'build/package-check', SECTION = 0x20000;
 rmSync(DIR, { recursive: true, force: true });
@@ -83,7 +84,7 @@ export default function* (host) {
   }
   return 'installed';
 }\n`);
-  execFileSync('tools/fcc', ['-Os', 'updater/updater.c', '-o', `${DIR}/u`]);
+  execFileSync('tools/fcc', ['-Os', ...UPDATER, '-o', `${DIR}/u`]);
   const run = node('tools/fcc-run.mjs', `${DIR}/u.bin`, '--flash', `${DIR}/start.bin`, '--flash-save', `${DIR}/after.bin`,
     '--jumpers', '1', '--usb-host', `${DIR}/session.mjs`, '--stats', '--max', '1e9');
   check('all installed', run.stderr.includes('done: installed'), run.stderr);

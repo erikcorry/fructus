@@ -37,12 +37,14 @@
    and of it only the bitstream is copied, to follow the boot header, which is
    put back as it was.  The flash's guard is lifted for the copy alone.
 
-   Not yet: anything on the screen.  */
+   THE SCREEN, updater/screen.cc, is drawn a row at a time between the rest.
+   A copy into place waits until it says not to unplug the board.  */
 #include <string.h>
 #include <fructus/chooser.h>
 #include <fructus/jumpers.h>
 #include <fructus/spi.h>
 #include <fructus/usbdev.h>
+#include "screen.h"
 
 #define BLOCK 4096
 #define PAGE  FRUCTUS_FLASH_PAGE
@@ -54,18 +56,19 @@ enum { DETACH, DNLOAD, UPLOAD, GETSTATUS, CLRSTATUS, GETSTATE, ABORT };
 enum { DFU_IDLE = 2, DNLOAD_SYNC, DNBUSY, DNLOAD_IDLE, MANIFEST_SYNC, MANIFEST,
        DFU_ERROR = 10 };
 
-/* What the PC is told went wrong; dfu-util has a sentence for each.  */
-enum { OK = 0, NOT_FOR_HERE = 1, NOT_A_PACKAGE = 2, MAY_NOT_WRITE = 3, NOT_ERASED = 5,
-       NOT_VERIFIED = 7, TOO_LONG = 8, TOO_SHORT = 9, NO_ROOM = 11, UNEXPECTED = 15 };
-
 static uint8_t state = DFU_IDLE, error;
 static uint8_t section;                 /* the alt setting */
+static uint8_t busy;                    /* with a file, as the screen has it */
+
+static uint8_t here (void);
 
 static void
 fail (uint8_t why)
 {
   state = DFU_ERROR;
   error = why;
+  busy = 0;
+  screen_say (SCREEN_FAILED, here (), why);
 }
 
 /* --- the first four sections ---------------------------------------------------- */
@@ -117,6 +120,13 @@ static uint8_t target;                  /* to this section */
 static uint8_t erased;                  /* the emptying block's sector is, of storage kept */
 #define STORAGE (CHOOSER_STORAGE (0))   /* where in a section it starts */
 
+/* The section the file is for, whatever the PC has picked during a copy.  */
+static uint8_t
+here (void)
+{
+  return critical ? target : section;
+}
+
 static void
 erase_64k (uint32_t addr)
 {
@@ -142,6 +152,7 @@ copy_begin (void)
   at = programmed = 0;
   keeping = target >= CHOOSER_HOME;     /* the chooser's and our own storage */
   step = FORGET;
+  screen_say (SCREEN_COPYING, target, OK);
 }
 
 static void
@@ -160,9 +171,23 @@ give_up (uint8_t why)
       return;
     }
   if (copying)
-    copy_end ();
+    {
+      copy_end ();
+      screen_damaged (target);
+    }
   step = REST;
   fail (why);
+}
+
+/* The flash has it all.  */
+static void
+finish (void)
+{
+  if (copying)
+    copy_end ();
+  step = REST;
+  busy = 0;
+  screen_say (wiping ? SCREEN_WIPED : SCREEN_INSTALLED, here (), OK);
 }
 
 /* The copy's next page, by way of the first block, which is free by now.  */
@@ -175,7 +200,10 @@ copy_page (void)
     {
       programmed = 0;
       if (flash_holds (base + at, p, n))
-        at += n;
+        {
+          at += n;
+          screen_progress (at, size);
+        }
       else
         give_up (NOT_VERIFIED);
       return;
@@ -227,8 +255,11 @@ download_page (void)
     }
   else if (all_here && critical)
     {
+      if (!tries)                       /* say so first, and then do it */
+        screen_say (SCREEN_COPYING, target, OK);
+      else if (screen_is_up ())
+        copy_begin ();
       tries = 3;
-      copy_begin ();
     }
   else if (all_here)
     {
@@ -240,7 +271,7 @@ download_page (void)
 static void
 work (void)
 {
-  static const uint8_t zeros[8], ones[8] = { 255, 255, 255, 255, 255, 255, 255, 255 };
+  static const uint8_t zeros[8] = { 0 }, ones[8] = { 255, 255, 255, 255, 255, 255, 255, 255 };
   if (step == REST || fructus_flash_status () & FRUCTUS_FLASH_BUSY)
     return;
   switch (step)
@@ -267,8 +298,10 @@ work (void)
     case BLANK:
       if (!flash_holds (base, ones, 8))
         give_up (NOT_ERASED);
+      else if (wiping)
+        finish ();
       else
-        step = wiping ? REST : PAGES;
+        step = PAGES;
       break;
     case PAGES:
       if (!copying)
@@ -281,20 +314,13 @@ work (void)
           step = FINISHED;
         }
       else                              /* section 0 has no magic number */
-        {
-          copy_end ();
-          step = REST;
-        }
+        finish ();
       break;
     case FINISHED:
       if (!flash_holds (base, (const uint8_t *) CHOOSER_MAGIC, 8))
-        {
-          give_up (NOT_VERIFIED);
-          break;
-        }
-      if (copying)
-        copy_end ();
-      step = REST;
+        give_up (NOT_VERIFIED);
+      else
+        finish ();
       break;
     case REST:
       break;
@@ -317,12 +343,15 @@ drop (void)
       state = MANIFEST;
       return;
     }
+  if (busy)
+    screen_say (SCREEN_STOPPED, here (), OK);
+  busy = 0;
   step = REST;
   state = DFU_IDLE;
   error = OK;
   length = next_block = at = page = 0;
   blocks[0].n = blocks[1].n = 0;
-  filling = emptying = programmed = wiping = all_here = keeping = erased = critical = 0;
+  filling = emptying = programmed = wiping = all_here = keeping = erased = critical = tries = 0;
 }
 
 static int
@@ -334,14 +363,12 @@ is_blank (const uint8_t *p, uint16_t n)
   return 1;
 }
 
-/* The start of a descriptor, struct chooser_entry.  */
-struct head {
-  char magic[8];
-  uint8_t id[8], version, kind, skip[14];
-  char name[2][CHOOSER_FIELD];
-};
-_Static_assert (__builtin_offsetof (struct chooser_entry, name) == 32
-                && __builtin_offsetof (struct chooser_entry, kind) == 17, "struct head");
+#define SAME_PLACE(f) \
+  typedef char f##_at[__builtin_offsetof (struct chooser_entry, f) == __builtin_offsetof (struct head, f) ? 1 : -1] \
+    __attribute__ ((unused))
+SAME_PLACE (kind);
+SAME_PLACE (name);
+SAME_PLACE (version_text);
 
 static void
 read_head (uint8_t k, struct head *h)
@@ -435,8 +462,11 @@ block_here (uint16_t n)
           fail (why);
           return;
         }
+      busy = 1;
       if (!wiping)
         {
+          screen_file (((const struct chooser_entry *) b->data)->name);
+          screen_say (SCREEN_RECEIVING, section, OK);
           memset (b->data, 0xff, 8);    /* the magic number, for later */
           step = FORGET;
         }
@@ -462,6 +492,7 @@ block_here (uint16_t n)
         }
     }
   length += n;
+  screen_progress (length, CHOOSER_SECTION_SIZE);
   next_block++;
   if (!wiping)
     {
@@ -475,7 +506,10 @@ static void
 file_here (void)
 {
   if (wiping)
-    step = FORGET;
+    {
+      step = FORGET;
+      screen_say (SCREEN_WIPING, section, OK);
+    }
   else if (length <= CHOOSER_ENTRY_SIZE)
     {
       give_up (TOO_SHORT);
@@ -565,7 +599,7 @@ static uint8_t *
 section_name (uint8_t *p, uint8_t k)
 {
   struct head e;
-  char digits[2] = { '0' + k / 10, '0' + k % 10 };
+  char digits[2] = { (char) ('0' + k / 10), (char) ('0' + k % 10) };
   p = put (p, digits + (k < 10), 1 + (k >= 10));
   p = put (p, ":", 1);
   if (!k)                               /* it has no descriptor */
@@ -705,8 +739,8 @@ request (void)
           break;
         }
       configured = value;
-      section = 0;
       drop ();
+      section = 0;
       done ();
       break;
     case 0x8008:                        /* GET_CONFIGURATION */
@@ -777,8 +811,9 @@ port (void)
     {
       fructus_usbdev_settings (__usb_ctrl & 0x0f, 0);
       fructus_usb_clear (FRUCTUS_USBDEV_RESET | FRUCTUS_USBDEV_SENT);
-      left = wanted = zlp = pending = configured = section = 0;
+      left = wanted = zlp = pending = configured = 0;
       drop ();
+      section = 0;
     }
   else if (s & FRUCTUS_USBDEV_SENT)
     {
@@ -827,10 +862,12 @@ main (void)
   if ((fructus_flash_status () & FRUCTUS_FLASH_GUARD_BITS) != FRUCTUS_FLASH_GUARD_512K)
     fructus_flash_save_guard (FRUCTUS_FLASH_GUARD_512K);
   fructus_flash_read (0, boot_header, BOOT_HEADER);
+  screen_start ();
   fructus_usbdev_settings (FRUCTUS_USBDEV_ATTACH, 0);
   for (;;)
     {
       port ();
       work ();
+      screen_work (step == REST && !(fructus_flash_status () & FRUCTUS_FLASH_BUSY));
     }
 }

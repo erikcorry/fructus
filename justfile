@@ -260,7 +260,7 @@ chooser build="none" *slots:
 # `dfu-util -a SECTION -D': the entries', the chooser, the updater, and
 # empty.pkg, which wipes a section.
 packages: chooser
-    tools/fcc -Os updater/updater.c -o build/updater
+    tools/fcc -Os -T ld/fructus-writethru.ld updater/updater.c updater/screen.cc terminal/font.cc -o build/updater
     mkdir -p build/packages
     for e in terminal teletext display embedded updater; do \
       node tools/package.mjs chooser/entries/$e.json -o build/packages/$e.pkg || exit 1; done

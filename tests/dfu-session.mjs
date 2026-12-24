@@ -4,6 +4,9 @@
 import { UsbError } from '../tools/usb-host.js';
 import { ENTRY, plainEntry } from '../tools/chooser-entry.mjs';
 
+// What tools/fcc is to make the updater of; the justfile's `packages' too.
+export const UPDATER = ['-T', 'ld/fructus-writethru.ld', 'updater/updater.c', 'updater/screen.cc', 'terminal/font.cc'];
+
 const must = (ok, what) => { if (!ok) throw new Error(what); };
 const BLOCK = 4096, IDLE = 2, DNLOAD_IDLE = 5, MANIFEST = 7, ERROR = 10;
 

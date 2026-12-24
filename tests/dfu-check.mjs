@@ -24,7 +24,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { ENTRY } from '../tools/chooser-entry.mjs';
-import { CRITICAL, EMPTY, PACKAGES, packageOf } from './dfu-session.mjs';
+import { CRITICAL, EMPTY, PACKAGES, packageOf, UPDATER } from './dfu-session.mjs';
 
 const LANES = 4, DIR = 'build/dfu-check', SECTION = 0x20000, sh = promisify(execFile);
 rmSync(DIR, { recursive: true, force: true });
@@ -46,7 +46,7 @@ old(['Same', 'game'], ENTRY.DATA).copy(before, 16 * SECTION);
 writeFileSync(`${DIR}/before.bin`, before);
 writeFileSync(`${DIR}/one.mjs`, `import { download, PACKAGES } from '../../tests/dfu-session.mjs';
 export default function* (host) { yield* host.enumerate(); return \`error \${yield* download(host, 6, PACKAGES[8])}\`; }\n`);
-await Promise.all(['-Os', '-O2'].map((opt) => sh('tools/fcc', [opt, '-Wall', 'updater/updater.c', '-o', `${DIR}/updater${opt}`])));
+await Promise.all(['-Os', '-O2'].map((opt) => sh('tools/fcc', [opt, '-Wall', ...UPDATER, '-o', `${DIR}/updater${opt}`])));
 
 let runs = 0;
 const run = async (opt, session, ...args) => runOn('before', opt, session, ...args);
