@@ -516,6 +516,7 @@ if (why === 'stopped') {
 }
 if (stats)
   console.error(`${m.count} instructions, ${m.cycles()} cycles, r0 = ${m.R[0]}`);
+if (stats && flashFile) console.error(`fcc-run: the flash's protect bits are 0x${(flash.sr[0] & 0x7c).toString(16)}, saved 0x${(flash.saved[0] & 0x7c).toString(16)}`);
 if (flash.refused) console.error(`fcc-run: the flash's guard refused ${flash.refused} erases and programs`);
 if (buzzer.times && stats) {
   const on = buzzer.since >= 0;

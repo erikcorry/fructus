@@ -27,9 +27,20 @@
    port () and work () each do a little and return, and the PC is
    told to ask again later only when both blocks are full.
 
-   Not yet: sections 0 - 3, which are refused, and anything on the screen.  */
+   SECTIONS 0 - 3 are what it takes to get here, so they are written only with
+   J11's pins 1-2 fitted, and in two steps, as the cable that brings the file
+   is the board's power too.  The file goes into the last empty section, with
+   no magic number, is read back and must be all there; and then it is copied
+   into place, which the PC can neither stop nor spoil.  Only the power can,
+   for the second or so that it takes.  The file must be the one for its
+   section: check_critical.  Section 0's is a package like the others,
+   and of it only the bitstream is copied, to follow the boot header, which is
+   put back as it was.  The flash's guard is lifted for the copy alone.
+
+   Not yet: anything on the screen.  */
 #include <string.h>
 #include <fructus/chooser.h>
+#include <fructus/jumpers.h>
 #include <fructus/spi.h>
 #include <fructus/usbdev.h>
 
@@ -45,7 +56,7 @@ enum { DFU_IDLE = 2, DNLOAD_SYNC, DNBUSY, DNLOAD_IDLE, MANIFEST_SYNC, MANIFEST,
 
 /* What the PC is told went wrong; dfu-util has a sentence for each.  */
 enum { OK = 0, NOT_FOR_HERE = 1, NOT_A_PACKAGE = 2, MAY_NOT_WRITE = 3, NOT_ERASED = 5,
-       NOT_VERIFIED = 7, TOO_LONG = 8, TOO_SHORT = 9, UNEXPECTED = 15 };
+       NOT_VERIFIED = 7, TOO_LONG = 8, TOO_SHORT = 9, NO_ROOM = 11, UNEXPECTED = 15 };
 
 static uint8_t state = DFU_IDLE, error;
 static uint8_t section;                 /* the alt setting */
@@ -55,6 +66,30 @@ fail (uint8_t why)
 {
   state = DFU_ERROR;
   error = why;
+}
+
+/* --- the first four sections ---------------------------------------------------- */
+
+#define CRITICAL       (CHOOSER_CRITICAL / CHOOSER_SECTION_SIZE)
+#define BITSTREAM_SIZE 104090ul         /* icepack's, always, for the UP5K */
+#define BOOT_HEADER    160              /* icemulti's: five records of 32 */
+
+static uint8_t boot_header[BOOT_HEADER];
+
+/* As tools/flash-image.mjs has it: a record's magic number, and the power-on
+   record and bitstream 0's both saying that it follows the header.  */
+static int
+good_boot_header (void)
+{
+  static const uint8_t record[4] = { 0x7e, 0xaa, 0x99, 0x7e }, after[3] = { 0, 0, BOOT_HEADER };
+  return !memcmp (boot_header, record, 4) && !memcmp (boot_header + 9, after, 3)
+         && !memcmp (boot_header + 32, record, 4) && !memcmp (boot_header + 41, after, 3);
+}
+
+static int
+may_write_critical (void)
+{
+  return fructus_jumpers () & FRUCTUS_JUMPER_SLOT0;
 }
 
 /* --- the flash's side ----------------------------------------------------------- */
@@ -74,6 +109,11 @@ static uint16_t page;                   /* the page's in the block */
 static uint8_t programmed;              /* it is, and not yet read back */
 static uint8_t wiping, all_here;
 static uint8_t keeping;                 /* the storage */
+static uint8_t critical;                /* the section is, so base is a spare one's */
+static uint8_t copying;                 /* from the spare one, into place */
+static uint8_t tries;                   /* left, for the copy */
+static uint32_t source, size;           /* and what it copies */
+static uint8_t target;                  /* to this section */
 static uint8_t erased;                  /* the emptying block's sector is, of storage kept */
 #define STORAGE (CHOOSER_STORAGE (0))   /* where in a section it starts */
 
@@ -94,10 +134,107 @@ flash_holds (uint32_t addr, const uint8_t *want, uint16_t n)
 }
 
 static void
+copy_begin (void)
+{
+  fructus_flash_guard (FRUCTUS_FLASH_GUARD_NONE);
+  copying = 1;
+  base = CHOOSER_SECTION (target);
+  at = programmed = 0;
+  keeping = target >= CHOOSER_HOME;     /* the chooser's and our own storage */
+  step = FORGET;
+}
+
+static void
+copy_end (void)
+{
+  copying = 0;
+  fructus_flash_guard (FRUCTUS_FLASH_GUARD_512K);
+}
+
+static void
 give_up (uint8_t why)
 {
+  if (copying && --tries)               /* better than what it leaves */
+    {
+      copy_begin ();
+      return;
+    }
+  if (copying)
+    copy_end ();
   step = REST;
   fail (why);
+}
+
+/* The copy's next page, by way of the first block, which is free by now.  */
+static void
+copy_page (void)
+{
+  uint8_t *p = blocks[0].data;
+  uint16_t n = size - at < PAGE ? size - at : PAGE;
+  if (programmed)
+    {
+      programmed = 0;
+      if (flash_holds (base + at, p, n))
+        at += n;
+      else
+        give_up (NOT_VERIFIED);
+      return;
+    }
+  if (target)
+    fructus_flash_read (source + at, p, n);
+  else if (at)
+    fructus_flash_read (source + at - BOOT_HEADER, p, n);
+  else
+    {
+      memcpy (p, boot_header, BOOT_HEADER);
+      fructus_flash_read (source, p + BOOT_HEADER, PAGE - BOOT_HEADER);
+    }
+  fructus_flash_program_begin (base + at, p, n);
+  programmed = 1;
+}
+
+/* The download's next page, or what follows the last.  */
+static void
+download_page (void)
+{
+  struct block *b = &blocks[emptying];
+  uint16_t n = b->n - page < PAGE ? b->n - page : PAGE;
+  if (programmed)
+    {
+      programmed = 0;
+      if (!flash_holds (base + at + page, b->data + page, n))
+        {
+          give_up (NOT_VERIFIED);
+          return;
+        }
+      page += n;
+      if (page == b->n)
+        {
+          at += page;
+          page = b->n = erased = 0;
+          emptying ^= 1;
+        }
+    }
+  else if (b->n && keeping && at >= STORAGE && !erased)
+    {
+      fructus_flash_erase_begin (base + at);
+      erased = 1;
+    }
+  else if (b->n)
+    {
+      fructus_flash_program_begin (base + at + page, b->data + page, n);
+      programmed = 1;
+    }
+  else if (all_here && critical)
+    {
+      tries = 3;
+      copy_begin ();
+    }
+  else if (all_here)
+    {
+      fructus_flash_program_begin (base, CHOOSER_MAGIC, 8);
+      step = FINISHED;
+    }
 }
 
 static void
@@ -134,46 +271,30 @@ work (void)
         step = wiping ? REST : PAGES;
       break;
     case PAGES:
-      {
-        struct block *b = &blocks[emptying];
-        uint16_t n = b->n - page < PAGE ? b->n - page : PAGE;
-        if (programmed)
-          {
-            programmed = 0;
-            if (!flash_holds (base + at + page, b->data + page, n))
-              {
-                give_up (NOT_VERIFIED);
-                break;
-              }
-            page += n;
-            if (page == b->n)
-              {
-                at += page;
-                page = b->n = erased = 0;
-                emptying ^= 1;
-              }
-          }
-        else if (b->n && keeping && at >= STORAGE && !erased)
-          {
-            fructus_flash_erase_begin (base + at);
-            erased = 1;
-          }
-        else if (b->n)
-          {
-            fructus_flash_program_begin (base + at + page, b->data + page, n);
-            programmed = 1;
-          }
-        else if (all_here)
-          {
-            fructus_flash_program_begin (base, CHOOSER_MAGIC, 8);
-            step = FINISHED;
-          }
-        break;
-      }
+      if (!copying)
+        download_page ();
+      else if (at < size)
+        copy_page ();
+      else if (target)
+        {
+          fructus_flash_program_begin (base, CHOOSER_MAGIC, 8);
+          step = FINISHED;
+        }
+      else                              /* section 0 has no magic number */
+        {
+          copy_end ();
+          step = REST;
+        }
+      break;
     case FINISHED:
-      step = REST;
       if (!flash_holds (base, (const uint8_t *) CHOOSER_MAGIC, 8))
-        fail (NOT_VERIFIED);
+        {
+          give_up (NOT_VERIFIED);
+          break;
+        }
+      if (copying)
+        copy_end ();
+      step = REST;
       break;
     case REST:
       break;
@@ -184,18 +305,24 @@ work (void)
 
 static uint32_t length;                 /* the file's, so far */
 static uint16_t next_block;             /* the number the PC should give it */
+static uint8_t bitstream;               /* it is one */
 
 /* Forget the download, wherever it was.  A section half written stays so: it
-   has no magic number.  */
+   has no magic number.  A copy into place goes on, whatever the PC does.  */
 static void
 drop (void)
 {
+  if (copying)
+    {
+      state = MANIFEST;
+      return;
+    }
   step = REST;
   state = DFU_IDLE;
   error = OK;
   length = next_block = at = page = 0;
   blocks[0].n = blocks[1].n = 0;
-  filling = emptying = programmed = wiping = all_here = keeping = erased = 0;
+  filling = emptying = programmed = wiping = all_here = keeping = erased = critical = 0;
 }
 
 static int
@@ -234,23 +361,56 @@ same_program (const struct chooser_entry *e)
          && !memcmp (h.name, e->name, sizeof h.name);
 }
 
+/* Whether it is the one package that a section of the first four may have, by
+   its descriptor; and where to put it for now.  */
+static uint8_t
+check_critical (const struct chooser_entry *e)
+{
+  static const struct { uint8_t kind; char bitstream[CHOOSER_NAME]; } want[CRITICAL] = {
+    { CHOOSER_BITSTREAM, "b-chooser" }, { CHOOSER_BITSTREAM, CHOOSER_UPDATER },
+    { CHOOSER_DATA, "" }, { CHOOSER_PROGRAM, CHOOSER_UPDATER } };
+  if (e->kind != want[section].kind || memcmp (e->bitstream, want[section].bitstream, CHOOSER_NAME)
+      || (section == CHOOSER_HOME && memcmp (e->name[0], "Chooser  ", CHOOSER_FIELD))
+      || (section == 0 && !good_boot_header ()))
+    return NOT_FOR_HERE;
+  for (uint8_t k = CHOOSER_SECTIONS - 1; k >= CRITICAL; k--)
+    {
+      struct head h;
+      read_head (k, &h);
+      if (memcmp (h.magic, CHOOSER_MAGIC, 8))
+        {
+          base = CHOOSER_SECTION (k);
+          target = section;
+          critical = 1;
+          return OK;
+        }
+    }
+  return NO_ROOM;
+}
+
 /* The first block says what the file is, before the flash is touched.  */
 static uint8_t
 look (const uint8_t *p, uint16_t n)
 {
   const struct chooser_entry *e = (const struct chooser_entry *) p;
-  if (section < CHOOSER_CRITICAL / CHOOSER_SECTION_SIZE)
+  if (section < CRITICAL && !may_write_critical ())
     return MAY_NOT_WRITE;
   if (n != BLOCK)
     return NOT_A_PACKAGE;
+  base = CHOOSER_SECTION (section);     /* for a critical one, until check_critical */
+  if (is_blank (p, n) && section < CRITICAL)
+    return MAY_NOT_WRITE;               /* replaced, never wiped */
   if (is_blank (p, n))
     {
       wiping = 1;
       return OK;
     }
+  bitstream = e->kind == CHOOSER_BITSTREAM;
   if (memcmp (e->magic, CHOOSER_MAGIC, 8) || e->version != CHOOSER_VERSION
       || e->kind < CHOOSER_PROGRAM || e->kind > CHOOSER_BITSTREAM)
     return NOT_A_PACKAGE;
+  if (section < CRITICAL)
+    return check_critical (e);
   /* The boot header has the bitstreams' addresses, below CHOOSER_FIRST.  */
   if ((e->kind == CHOOSER_BITSTREAM) != (section < CHOOSER_FIRST))
     return NOT_FOR_HERE;
@@ -275,7 +435,6 @@ block_here (uint16_t n)
           fail (why);
           return;
         }
-      base = CHOOSER_SECTION (section);
       if (!wiping)
         {
           memset (b->data, 0xff, 8);    /* the magic number, for later */
@@ -291,6 +450,16 @@ block_here (uint16_t n)
     {
       give_up (TOO_LONG);
       return;
+    }
+  /* A bitstream starts as icepack's do.  */
+  if (length == CHOOSER_ENTRY_SIZE && bitstream)
+    {
+      static const uint8_t start[8] = { 0xff, 0, 0, 0xff, 0x7e, 0xaa, 0x99, 0x7e };
+      if (n < 8 || memcmp (b->data, start, 8))
+        {
+          give_up (NOT_A_PACKAGE);
+          return;
+        }
     }
   length += n;
   next_block++;
@@ -312,6 +481,28 @@ file_here (void)
       give_up (TOO_SHORT);
       return;
     }
+  else if (critical)
+    {
+      /* All of it and no more: a bitstream, or a program's 64 KB.  */
+      uint32_t whole = CHOOSER_ENTRY_SIZE + (bitstream ? BITSTREAM_SIZE : 0x10000ul);
+      if (length != whole)
+        {
+          give_up (length < whole ? TOO_SHORT : TOO_LONG);
+          return;
+        }
+      if (!may_write_critical ())
+        {
+          give_up (MAY_NOT_WRITE);
+          return;
+        }
+      source = base;
+      size = whole;
+      if (!target)                      /* the header for the descriptor */
+        {
+          source += CHOOSER_ENTRY_SIZE;
+          size += BOOT_HEADER - CHOOSER_ENTRY_SIZE;
+        }
+    }
   all_here = 1;
   state = MANIFEST_SYNC;
 }
@@ -320,6 +511,7 @@ file_here (void)
 
 #define ALTS     CHOOSER_SECTIONS
 #define CONFIG   (9 + 9 * ALTS + 9)
+#define NO_ROOM_STRING 3
 #define SECTION_NAME 4                  /* section 0's string */
 
 /* 0x1209 0x0001 is pid.codes' for tests: ours is still to come.  */
@@ -397,6 +589,8 @@ string (uint8_t k)
     p = put (p, "Fructus", 255);
   else if (k == 2)
     p = put (p, "Fructus Model B updater", 255);
+  else if (k == NO_ROOM_STRING)
+    p = put (p, "No empty section to receive it in", 255);
   else if (k >= SECTION_NAME && k < SECTION_NAME + ALTS)
     p = section_name (p, k - SECTION_NAME);
   else
@@ -426,6 +620,7 @@ get_status (void)
   reply[0] = error;
   reply[1] = ms;
   reply[4] = state;
+  reply[5] = error == NO_ROOM ? NO_ROOM_STRING : 0;
   return 6;
 }
 
@@ -477,7 +672,7 @@ done (void)
 static void
 refuse (void)
 {
-  if (state != DFU_ERROR)
+  if (state != DFU_ERROR && !copying)
     give_up (UNEXPECTED);
   fructus_usbdev_stall ();
 }
@@ -631,6 +826,7 @@ main (void)
   /* The guard, for a flash fresh from the clip.  */
   if ((fructus_flash_status () & FRUCTUS_FLASH_GUARD_BITS) != FRUCTUS_FLASH_GUARD_512K)
     fructus_flash_save_guard (FRUCTUS_FLASH_GUARD_512K);
+  fructus_flash_read (0, boot_header, BOOT_HEADER);
   fructus_usbdev_settings (FRUCTUS_USBDEV_ATTACH, 0);
   for (;;)
     {

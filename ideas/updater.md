@@ -38,8 +38,9 @@ bitstream 3, is a USB device there.
 - **One of the four is replaced in two steps**, as the cable that brings it is
   the board's power too: it is received into an empty section and checked, and
   only then copied into place, without the PC.  With no section empty the
-  update is refused: no installed program is written over for it.  A power cut in the copy, a
-  second or two by estimate, or a chooser that is whole but broken, still
+  update is refused: no installed program is written over for it.  A power cut in the copy, at
+  most 0.65 s for the chooser in simulation, at the flash's typical times,
+  or a chooser that is whole but broken, still
   takes the clip.
 - **Two blocks in memory, not two packets in the engine.**  The program
   takes a 4 KB block, says it is ready, and takes the next while the flash
@@ -108,7 +109,7 @@ Model A has no J11, so there an autostart is undone with iceprog too.
   one being read, and the program could not tell.  The token now clears the
   old event, and the new one's sets the reading back to the first byte.
 
-- **The program's USB side, and packages in sections 4 on**:
+- **The program's USB side, and packages in any section**:
   `updater/updater.c`, and `tests/dfu-check.mjs`, a PC's side as DFU 1.1 has
   it.  No real `dfu-util` has talked to it yet.  A section is erased whole
   before a package goes in, in two 64 KB blocks, so that it then holds the
@@ -117,12 +118,18 @@ Model A has no J11, so there an autostart is undone with iceprog too.
   and written last.  128 KB takes 1.2 s in simulation, at the flash's typical
   times.  Bitstreams go only in 4 and 5, where the header points, and nothing
   else does.
+- **The first four sections in two steps**, with pins 1-2.  The file waits in
+  the last empty section, without a magic number.  It must be the one for its
+  section: a bitstream named `b-chooser` or `updater`, data named Chooser, or
+  a program for the bitstream `updater`; and of exactly the length of one.
+  The copy is read back, and tried three times.  Section 0 keeps the boot header
+  it had.  That a file is the one that was meant, byte for byte, is for
+  `dfu-util`, by the CRC in the suffix that `dfu-suffix` gives it.
 
 ## To do
 
-1. The rest of the program: the two steps for the first four sections, which
-   it refuses until then, pins 1-2 or not; what it is doing on the screen; and
-   the files, a package for each program and `empty.pkg`.
+1. What it is doing on the screen; and the files, a package for each program
+   and bitstream, with a DFU suffix, and `empty.pkg`.
 2. A vendor and product ID, from pid.codes; a udev rule in the .deb, and the
    Microsoft OS descriptors that let Windows bind WinUSB by itself.
 3. On the board: the turnaround on a scope, and D+ idle, which the

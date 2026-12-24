@@ -114,7 +114,7 @@ export const BUILDS = {
     mhz: 25.2, serial: 126,
     ready: false,
     missing: [
-      'the rest of its program, updater/updater.c: the first four sections, and the screen',
+      'the rest of its program, updater/updater.c: the screen, and the files to send it',
       'a USB vendor and product ID, from pid.codes',
     ],
   },
