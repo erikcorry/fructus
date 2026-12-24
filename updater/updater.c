@@ -548,8 +548,9 @@ file_here (void)
 #define NO_ROOM_STRING 3
 #define SECTION_NAME 4                  /* section 0's string */
 
-/* 0x1209 0x0001 is pid.codes' for tests: ours is still to come.  */
-static const uint8_t device[18] = { 18, 1, 0, 2, 0, 0, 0, 64, 0x09, 0x12, 1, 0, 0, 1, 1, 2, 0, 1 };
+/* 1209:fc75, from pid.codes, is this updater's and no other device's; "FCTS".
+   tools/package.mjs's files say that they are for it.  */
+static const uint8_t device[18] = { 18, 1, 0, 2, 0, 0, 0, 64, 0x09, 0x12, 0x75, 0xfc, 0, 1, 1, 2, 0, 1 };
 
 static uint8_t reply[CONFIG];
 

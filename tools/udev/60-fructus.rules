@@ -1,0 +1,5 @@
+# Fructus Model B's updater, for dfu-util, by whoever is at the computer or in
+# plugdev and not only root.  tools/make-deb.sh installs this; by hand,
+#   sudo cp tools/udev/60-fructus.rules /etc/udev/rules.d/
+# and plug the board in again.  1209:fc75 is ours, from pid.codes.
+SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="fc75", MODE="0660", GROUP="plugdev", TAG+="uaccess"

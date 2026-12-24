@@ -21,7 +21,7 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not ready yet | - |
 | `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | 5233 (**99.1%**) | 20 (67%) |
 | `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | 5252 (**99.5%**) | 21 (70%) |
-| `b-updater` | Model B | HDMI | none | USB-C as a full-speed device, SPI | backward taken | 25.2 MHz | 4939 (**93.5%**), not ready yet | 20 (67%) |
+| `b-updater` | Model B | HDMI | none | USB-C as a full-speed device, SPI | backward taken | 25.2 MHz | 4939 (**93.5%**) | 20 (67%) |
 
 The UP5K has 5280 logic cells and 30 block RAMs. Every build with a display uses all
 four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.

@@ -17,8 +17,8 @@
 // from the same functions, so the two always agree.
 //
 // THE LAST 16 BYTES ARE A DFU SUFFIX, DFU 1.1's appendix B: a CRC of the file,
-// by which dfu-util refuses one that was damaged, and the USB ids it is for, here
-// any, until we have our own.  dfu-util doesn't send it.
+// by which dfu-util refuses one that was damaged, and the USB ids it is for, the
+// updater's, so that it goes to no other device.  dfu-util doesn't send it.
 //
 // A BUILD'S BITSTREAM boots from the address rtl/spiboot.sv had when it was
 // made.  One from before that moved would install perfectly and start
@@ -37,6 +37,7 @@ import { ENTRY, makeEntry, plainEntry } from './chooser-entry.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const SECTION = 0x20000, IMAGE = 0x10000;
 export const STORAGE = SECTION - ENTRY.SIZE - IMAGE, DATA = SECTION - ENTRY.SIZE;
+export const USB_ID = { vendor: 0x1209, product: 0xfc75 };   // updater/updater.c's, from pid.codes
 const PREAMBLE = Buffer.from([0xff, 0x00, 0x00, 0xff, 0x7e, 0xaa, 0x99, 0x7e]);   // icepack's files' first
 
 // --- the parts -------------------------------------------------------------------
@@ -105,9 +106,9 @@ export function dfuCrc(bytes) {
 }
 export function withSuffix(bytes) {
   const s = Buffer.alloc(16);
-  s.writeUInt16LE(0xffff, 0);                  // the device's version, and
-  s.writeUInt16LE(0xffff, 2);                  // its product and vendor: any
-  s.writeUInt16LE(0xffff, 4);
+  s.writeUInt16LE(0xffff, 0);                  // the device's version: any
+  s.writeUInt16LE(USB_ID.product, 2);
+  s.writeUInt16LE(USB_ID.vendor, 4);
   s.writeUInt16LE(0x0100, 6);                  // the suffix's own version
   s.write('UFD', 8, 'latin1');
   s[11] = 16;

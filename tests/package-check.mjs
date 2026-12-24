@@ -5,7 +5,7 @@
 //
 //   node tests/package-check.mjs
 //
-// The DFU suffix: its CRC by a known value, its fields, and by the real
+// The DFU suffix: its CRC by a known value, its fields, its ids the updater's own, and by the real
 // dfu-suffix, if there is one on the PATH or as $DFU_SUFFIX.  Then a flash made
 // two ways, which must be the same: tools/flash-image.mjs's, and an erased one
 // that updater/updater.c wrote on tools/fcc-run.mjs from tools/package.mjs's
@@ -16,7 +16,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { bitstreamPackage, dfuCrc } from '../tools/package.mjs';
+import { bitstreamPackage, dfuCrc, USB_ID } from '../tools/package.mjs';
 import { UPDATER } from './dfu-session.mjs';
 
 const DIR = 'build/package-check', SECTION = 0x20000;
@@ -57,7 +57,7 @@ let real = process.env.DFU_SUFFIX ?? 'dfu-suffix';
 if (spawnSync(real, ['-V']).error) real = null;
 for (const [, f] of files) {
   const b = readFileSync(f), s = b.subarray(-16);
-  check(`${f}: the suffix`, s.toString('latin1', 8, 11) === 'UFD' && s[11] === 16 && s.readUInt32LE(12) === dfuCrc(b.subarray(0, -4)));
+  check(`${f}: the suffix`, s.toString('latin1', 8, 11) === 'UFD' && s[11] === 16 && s.readUInt16LE(2) === USB_ID.product && s.readUInt16LE(4) === USB_ID.vendor && s.readUInt32LE(12) === dfuCrc(b.subarray(0, -4)));
   if (real) { const r = spawnSync(real, ['-c', f], { encoding: 'utf8' }); check(`${f}: dfu-suffix`, r.status === 0, r.stdout + r.stderr); }
 }
 
@@ -78,6 +78,8 @@ if (multi) {
 import { download } from '../../tests/dfu-session.mjs';
 export default function* (host) {
   yield* host.enumerate();
+  const d = Buffer.from(host.device), id = [d.readUInt16LE(8), d.readUInt16LE(10)].map((v) => v.toString(16)).join(':');
+  if (id !== '${USB_ID.vendor.toString(16)}:${USB_ID.product.toString(16)}') throw new Error(\`the updater is \${id}, the packages for another\`);
   for (const [k, f] of ${JSON.stringify(files)}) {
     const error = yield* download(host, k, readFileSync(f).subarray(0, -16));
     if (error) throw new Error(\`\${f}: \${error}\`);
@@ -92,6 +94,10 @@ export default function* (host) {
   for (let k = 0; k < 31; k++)                 // the last is where the first four sections' files waited
     check(`section ${k} as flash-image has it`, after.subarray(k * SECTION, (k + 1) * SECTION).equals(image.subarray(k * SECTION, (k + 1) * SECTION)));
 }
+
+// The rule that lets dfu-util at it, by the same ids.
+const rule = readFileSync('tools/udev/60-fructus.rules', 'utf8');
+check('the udev rule\'s ids', rule.includes(`ATTR{idVendor}=="${USB_ID.vendor.toString(16)}", ATTR{idProduct}=="${USB_ID.product.toString(16)}"`));
 
 const refused = (what, words, ...args) => {
   const r = node('tools/package.mjs', ...args, '-o', `${DIR}/no.pkg`);

@@ -112,10 +112,7 @@ export const BUILDS = {
     provides: ['updater', 1],
     fpga: { system: true, hdmi: true, usb: true, usbfs: true, usbdev: true, spi: true, jumpers: true, staticBp: true, warmboot: true },
     mhz: 25.2, serial: 126,
-    ready: false,
-    missing: [
-      'a USB vendor and product ID, from pid.codes',
-    ],
+    ready: true,
   },
   // MODEL A'S CHOOSER, its bitstream 0, AND THE DEFAULT FOR PROGRAMS: an entry
   // that names no other bitstream runs on this one, soft-booted, as the

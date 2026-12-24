@@ -127,6 +127,10 @@ Model A has no J11, so there an autostart is undone with iceprog too.
   `dfu-util`, by the CRC in the file's DFU suffix.
 - **The files**: `tools/package.mjs`, `just packages`.  A build's bitstream whose
   commit had another boot address is refused.
+- **The USB IDs**, 1209:fc75, from pid.codes, this updater's alone: a program
+  that is a USB device needs its own.  The packages' suffix has them, so that
+  `dfu-util` sends one to nothing else, and `tools/udev/60-fructus.rules`, in
+  the .deb, lets it run without root.
 - **The screen**, `updater/screen.cc`: the 32 sections by name, J11's pins 1-2,
   what is being done and how far, why a file was refused, and a red band
   while the board must not be unplugged.  A copy into place starts only once
@@ -137,7 +141,6 @@ Model A has no J11, so there an autostart is undone with iceprog too.
 
 ## To do
 
-1. A vendor and product ID, from pid.codes; a udev rule in the .deb, and the
-   Microsoft OS descriptors that let Windows bind WinUSB by itself.
+1. The Microsoft OS descriptors that let Windows bind WinUSB by itself.
 2. On the board: the turnaround on a scope, and D+ idle, which the
    PC's 15k beside our own should leave near 2.75 V.

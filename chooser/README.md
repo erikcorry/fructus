@@ -142,6 +142,11 @@ dfu-util -a 7 -D build/packages/teletext.pkg        # into section 7
 dfu-util -a 7 -D build/packages/empty.pkg           # and wiped
 ```
 
+Linux keeps the board to root until it has `tools/udev/60-fructus.rules`, which
+the `.deb` installs; by hand, copy it to `/etc/udev/rules.d/` and plug the board
+in again. The files say that they are for the updater, USB's 1209:fc75, and
+`dfu-util` sends them to nothing else.
+
 A program installed over one of the same name keeps its storage, but for the
 4 KB sectors that its own `data` covers.
 

@@ -13,6 +13,7 @@
 #   /usr/bin/fructus-elf-{as,ld,ar,ranlib,nm,objdump,objcopy,readelf}
 #   /usr/bin/fructus-run                     tools/fcc-run.mjs, the simulator
 #   /usr/lib/fructus/                        everything they use
+#   /usr/lib/udev/rules.d/60-fructus.rules   dfu-util for Model B, without root
 #
 # .github/workflows/deb.yml runs it for amd64 and arm64 on a v* tag, in a
 # Debian 12 container - the oldest system it supports, since a binary linked
@@ -153,6 +154,9 @@ for t in as ld ar ranlib nm objdump objcopy readelf; do
     ln -s ../lib/fructus/bin/$TARGET-$t "$D/usr/bin/$TARGET-$t"
 done
 ln -s ../lib/fructus/tools/fcc-run.mjs "$D/usr/bin/fructus-run"
+
+# --- the updater's USB ids, so that dfu-util needs no root ----------------------
+install -D -m 644 tools/udev/60-fructus.rules "$D/usr/lib/udev/rules.d/60-fructus.rules"
 
 # --- the package ------------------------------------------------------------
 doc=$D/usr/share/doc/fructus-toolchain
