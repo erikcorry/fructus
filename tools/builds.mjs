@@ -101,8 +101,8 @@ export const BUILDS = {
   // MODEL B'S UPDATER, its bitstream 3: a PC on the USB-C writes the flash
   // through it, bitstreams and all, with dfu-util.  ideas/updater.md.  The
   // chooser starts it when J11's pins 3-4 are fitted, with its program from
-  // 0x0a0000, CHOOSER_UPDATER_SECTION, and it writes slot 0, the chooser's, only
-  // with pins 1-2.  rtl/usbfs.sv as a device, full speed, and so no host on
+  // 0x0a0000, CHOOSER_UPDATER_SECTION, and it writes the chooser and itself,
+  // bitstreams and programs, only with pins 1-2.  rtl/usbfs.sv as a device, full speed, and so no host on
   // the USB-A sockets: the PC does the driving.  HDMI, as Model B has no
   // VGA, no sound, and no predictor's table: 4939 cells of 5280, 20 block
   // RAMs.

@@ -16,9 +16,12 @@ bitstream 3, is a USB device there.
   chooser shows like any program's: `CHOOSER_UPDATER` in
   `crt/include/fructus/chooser.h`.  The chooser starts it when J11's pins 3-4
   are fitted.
-- **Slot 0, the chooser's bitstream, only with J11's pins 1-2 fitted.**  The
-  check is the updater's; the flash's own /WP is not used.
-
+- **The chooser and the updater only with J11's pins 1-2 fitted**: their
+  bitstreams, sections 0 and 3, and their programs, 4 and 5.  Starting the
+  updater takes all four, as it is the chooser's program that looks at pins
+  3-4, so a write of any of them that failed would leave the clip.  The other
+  sections never need the jumper.  The check is the updater's; the flash's
+  own /WP is not used.
 - **Two blocks in memory, not two packets in the engine.**  The program
   takes a 4 KB block, says it is ready, and takes the next while the flash
   erases and writes the first; it says busy, with DFU's poll timeout, only
@@ -48,9 +51,7 @@ bitstream 3, is a USB device there.
 2. A device port in the simulator, `tools/usb.js`, to run it in `fcc-run`.
 3. What the alt settings are: the four bitstreams, the updater's own image,
    the chooser's, and the entries, perhaps the whole flash as one.
-4. Whether to refuse slot 3 too: an update of the updater that fails leaves
-   the clip.
-5. A vendor and product ID, from pid.codes; a udev rule in the .deb, and the
+4. A vendor and product ID, from pid.codes; a udev rule in the .deb, and the
    Microsoft OS descriptors that let Windows bind WinUSB by itself.
-6. On the board: the turnaround on a scope, and D+ idle, which the
+5. On the board: the turnaround on a scope, and D+ idle, which the
    PC's 15k beside our own should leave near 2.75 V.
