@@ -46,6 +46,8 @@
 // leaves what it was at half done, the lower half of its bytes, and the
 // status registers are the saved ones.
 //
+// `worn' is the address of a byte worn out: after any change near it it is 0.
+//
 // Every other byte reads as 0xff, as the line does with nothing driving it.
 // `log' has each command as it ends, for a test to look at.
 // =============================================================================
@@ -82,6 +84,7 @@ export class Flash {
     this.volatile = false;                     // 0x50 came last
     this.resetNext = false;                    // 0x66 did
     this.refused = 0;
+    this.worn = -1;                            // the address of a byte that stays 0
     this.wel = false;
     this.cs = false;
     this.dirty = false;
@@ -96,6 +99,7 @@ export class Flash {
     if (from < b && a < to) { this.refused++; return false; }
     this.undo = { from, before: this.mem.slice(from, to) };
     fn();
+    if (this.worn >= from && this.worn < to) this.mem[this.worn] = 0;
     this.dirty = true;
     return true;
   }

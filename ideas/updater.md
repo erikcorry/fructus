@@ -52,7 +52,7 @@ bitstream 3, is a USB device there.
   estimate: about 50 us a packet sent again, against the flash's erase and
   writes).
 
-## Proposed: wiping a section
+## Wiping a section
 
 The updater has no keyboard and dfu-util no plain erase, so a section is wiped
 by a file: `empty.pkg`, 4 KB of 0xff, which erases all 128 KB, the storage too,
@@ -108,12 +108,21 @@ Model A has no J11, so there an autostart is undone with iceprog too.
   one being read, and the program could not tell.  The token now clears the
   old event, and the new one's sets the reading back to the first byte.
 
+- **The program's USB side, and packages in sections 4 on**:
+  `updater/updater.c`, and `tests/dfu-check.mjs`, a PC's side as DFU 1.1 has
+  it.  No real `dfu-util` has talked to it yet.  A section is erased whole
+  before a package goes in, in two 64 KB blocks, so that it then holds the
+  file and nothing else; but a program over one of the same name keeps the
+  storage, but for the 4 KB sectors the file itself covers.  Its magic number is overwritten first
+  and written last.  128 KB takes 1.2 s in simulation, at the flash's typical
+  times.  Bitstreams go only in 4 and 5, where the header points, and nothing
+  else does.
+
 ## To do
 
-1. The program: descriptors, control transfers, DFU's states, and the
-   flash's erases and page writes, two blocks deep as above, with what it
-   is doing on the screen; the protect bits, which tools/flash.js has to
-   have too; and the two steps for the first four sections.
+1. The rest of the program: the two steps for the first four sections, which
+   it refuses until then, pins 1-2 or not; what it is doing on the screen; and
+   the files, a package for each program and `empty.pkg`.
 2. A vendor and product ID, from pid.codes; a udev rule in the .deb, and the
    Microsoft OS descriptors that let Windows bind WinUSB by itself.
 3. On the board: the turnaround on a scope, and D+ idle, which the

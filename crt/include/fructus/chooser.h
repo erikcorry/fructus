@@ -32,6 +32,9 @@
    what is in the flash is found by looking at each section's start, and there
    is no directory to keep.  Erased flash reads 0xff.  Whoever installs one
    erases them first and writes them last, so a package half written is none.
+   Model B's updater, updater/updater.c, keeps the storage when a program is
+   installed over one of the same name: it is the program's to cope with what
+   an older version of it left there.
 
    A PACKAGE OF DATA, kind CHOOSER_DATA, has the same descriptor, and up to
    120 KB of anything after it, from 0x02000 to the section's end.  It

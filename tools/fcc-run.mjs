@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -50,8 +50,8 @@
 // icemulti and iceprog would lay it out.  An erase or a program changes the
 // model only; --flash-save FILE writes it out at the end if one did.
 // --flash-guard has the protect bits saved in it that guard the lowest 512
-// KB.  An erase or a program takes its typical time.  Without --flash, or
-// behind the header's selects, every byte reads 0xff.
+// KB, and --flash-worn ADDR a byte that is 0 after any change to its page.
+// An erase or a program takes its typical time.  Without --flash, or behind the header's selects, every byte reads 0xff.
 // --jumpers N is Model B's J11, [cpu.io] jumpers, as a build with
 // FRUCTUS_JUMPERS reads it: N's bit 0 pins 1-2 fitted, bit 1 pins 3-4
 // (fructus/jumpers.h).  Without it, as on a board with none, none.
@@ -154,7 +154,7 @@ import { attachUsbDevice } from './usbdev.js';
 import { UsbHost } from './usb-host.js';
 
 const args = process.argv.slice(2);
-let flashGuard = false, flashFile = null, flashSave = null, unplug = null, hub = false, hubUnplug = null, noise = 0, hold = 0, usbfs = false, noUsbfs = false, fullSpeed = '', max0;
+let flashGuard = false, flashWorn = -1, flashFile = null, flashSave = null, unplug = null, hub = false, hubUnplug = null, noise = 0, hold = 0, usbfs = false, noUsbfs = false, fullSpeed = '', max0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
 let mouseKind = 'wheel', liveMouse = false, staticBp = false;
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
@@ -177,6 +177,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--paced') paced = true;
   else if (args[i] === '--flash') flashFile = args[++i];
   else if (args[i] === '--flash-guard') flashGuard = true;
+  else if (args[i] === '--flash-worn') flashWorn = number(args[i], args[++i]);
   else if (args[i] === '--flash-save') flashSave = args[++i];
   else if (args[i] === '--jumpers') jumpers = number(args[i], args[++i]) & 3;
   else if (args[i] === '--usb-keyboard') texts[0] = readFileSync(args[++i], 'utf8');
@@ -212,7 +213,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
@@ -338,6 +339,7 @@ m.irq = () => {
 
 const flash = new Flash(flashFile ? readFileSync(flashFile) : undefined, undefined,
                         { now: () => m.cyc, status: [flashGuard ? 0x30 : 0, 0, 0] });
+flash.worn = flashWorn;
 // A SOFT BOOT, a store to spi_boot: between this instruction and the next,
 // the 64 KB at page << 16 of the flash becomes memory and the processor
 // starts at 0 as from reset - registers, shadows, interrupts off, the

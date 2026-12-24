@@ -114,7 +114,7 @@ export const BUILDS = {
     mhz: 25.2, serial: 126,
     ready: false,
     missing: [
-      'its program: descriptors, DFU on endpoint 0, and the flash\'s erases and writes',
+      'the rest of its program, updater/updater.c: the first four sections, and the screen',
       'a USB vendor and product ID, from pid.codes',
     ],
   },
