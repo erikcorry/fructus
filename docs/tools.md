@@ -14,6 +14,7 @@
 | `npm test` | everything, `npm run check` included |
 | `just bitstream <build>` | a ready-made build's bitstream, `build/bitstreams/<build>.bin`: see [Builds](#builds). `--list` has them |
 | `just flash-image <build> <prog.bin> <out>` | that bitstream and a program from `tools/fcc` as a flash image for iceprog. `--entry entry.json` adds a chooser entry and its program, `--full` pads to the whole 4 MB |
+| `tools/flash-section.sh <section> <file.pkg>` | one of `tools/package.mjs`'s packages into one section of Model A's flash, by iceprog. A program's storage stays as it is; `--data` replaces it too, for a first install or over another program |
 | `just chooser [<build>]`, `just chooser-show` | [the chooser](../chooser/README.md) and its demo entries as a flash image; on the simulator in a window, with `fcc-run --tty`, so that the terminal entry gets a shell: until the chooser's soft boot its UART lines go to stderr and the shell waits |
 
 Heading for hardware: [docs/fpga-toolchain.md](fpga-toolchain.md) are the

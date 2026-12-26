@@ -11,7 +11,8 @@
 // that updater/updater.c wrote on tools/fcc-run.mjs from tools/package.mjs's
 // files, the suffix taken off as dfu-util does.  And what the tool refuses: a
 // build's bitstream from before the boot address moved, Model A's chooser, a
-// file that is no bitstream.
+// file that is no bitstream.  And tools/flash-section.sh, with an iceprog that
+// erases and writes a file.
 // =============================================================================
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -109,7 +110,52 @@ refused('an ELF', /is an ELF/, '--chooser', `${DIR}/u`);
 refused('a name too long', /name/, '--bitstream', `elevenchars:1:${DIR}/game-bits.bin`);
 check('a bitstream\'s length', bitstreamPackage('game', 1, bits(1)).length === 0x2000 + 104090);
 
+// tools/flash-section.sh: an iceprog of the same options, which erases whole
+// blocks and can only clear bits.
+write('iceprog.mjs', `import { readFileSync, writeFileSync } from 'node:fs';
+const a = process.argv.slice(2), opt = (o, d) => a.includes(o) ? +a[a.indexOf(o) + 1] : d;
+const at = opt('-o', 0), block = opt('-i', 64) * 1024, data = readFileSync(0), f = readFileSync('${DIR}/a.bin');
+if (a.at(-1) !== '-') process.exit(1);
+f.fill(0xff, at - at % block, Math.ceil((at + data.length) / block) * block);
+data.forEach((b, i) => { f[at + i] &= b; });
+writeFileSync('${DIR}/a.bin', f);\n`);
+const old = bytes(32 * SECTION, 10), STORAGE = 0x12000;
+const flash = (...args) => {
+  write('a.bin', old);
+  const r = spawnSync('tools/flash-section.sh', args.map(String), { encoding: 'utf8', env: { ...process.env, ICEPROG: `node ${DIR}/iceprog.mjs` } });
+  return { ...r, after: readFileSync(`${DIR}/a.bin`) };
+};
+const flashed = (what, k, file, keeps, ...opts) => {
+  const r = flash(...opts, k, file), want = Buffer.from(old), at = k * SECTION;
+  const body = readFileSync(file).subarray(0, keeps ? STORAGE : -16);
+  want.fill(0xff, at, at + (keeps ? STORAGE : SECTION));
+  body.copy(want, at);
+  check(`flash-section: ${what}`, r.status === 0 && r.after.equals(want), r.stdout + r.stderr);
+  return r.stdout;
+};
+check('flash-section says what it leaves out', /9001 bytes of storage/.test(flashed('a program, its storage kept', 6, `${DIR}/game.pkg`, true)));
+flashed('a program and its storage', 6, `${DIR}/game.pkg`, false, '--data');
+flashed('a program without any, --data', 31, `${DIR}/plain.pkg`, false, '--data');
+flashed('a bitstream', 4, `${DIR}/game-bits.pkg`, false);
+flashed('data', 8, `${DIR}/sounds.pkg`, false);
+flashed('the chooser', 2, `${DIR}/chooser.pkg`, false);
+flashed('empty', 9, `${DIR}/empty.pkg`, false);
+write('full.bin', bytes(SECTION - 0x2000, 11));
+write('full.json', JSON.stringify({ name: 'Full', id, data: 'full.bin' }));
+flashed('a full section, no suffix in the next', 10, pkg('full', `${DIR}/full.json`), false);
+for (const [what, words, ...args] of [
+  ['section 0', /boot header/, 0, `${DIR}/game-bits.pkg`], ['section 32', /usage/, 32, `${DIR}/game.pkg`],
+  ['a bitstream among the programs', /is a bitstream/, 6, `${DIR}/game-bits.pkg`],
+  ['a program among the bitstreams', /for a bitstream/, 4, `${DIR}/game.pkg`],
+  ['a file without the suffix', /no DFU suffix/, 6, `${DIR}/game.bin`], ['no file', /no file/, 6, `${DIR}/nothing`],
+]) {
+  const r = flash(...args);
+  check(`flash-section refuses ${what}`, r.status !== 0 && words.test(r.stderr) && r.after.equals(old), `exit ${r.status}: ${r.stderr}`);
+}
+write('a.bin', old);
+check('flash-section fails if iceprog does', spawnSync('tools/flash-section.sh', ['6', `${DIR}/game.pkg`], { env: { ...process.env, ICEPROG: 'false' } }).status === 1);
+
 if (bad) process.exit(1);
 rmSync(DIR, { recursive: true, force: true });
 console.log(`ok    tests/package-check.mjs: ${checks} checks - ${files.length} packages${real ? ', their suffixes by dfu-suffix' : ''}, `
-          + `${multi ? 'installed by the updater as tools/flash-image.mjs lays them out, ' : ''}and what is refused`);
+          + `${multi ? 'installed by the updater as tools/flash-image.mjs lays them out, ' : ''}what is refused, and flash-section.sh`);
