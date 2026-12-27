@@ -5,13 +5,13 @@ script, not this file.  JLC assembles from `jlc/fructus-b-jlc-bom.csv`, the same
 parts.  LCSC is the parts' shop; JLC's page says whether a part is a basic
 one (no loading fee) or extended.
 
-## Fitted: 95 parts of 39 kinds
+## Fitted: 99 parts of 40 kinds
 
 | qty | value | part | references | footprint | for | LCSC | JLC |
 |---:|---|---|---|---|---|---|---|
 | 1 | 10u 25V | capacitor | C1 | C_0805_2012Metric | Regulators | [C15850](https://www.lcsc.com/product-detail/C15850.html) | [part](https://jlcpcb.com/partdetail/C15850) |
 | 1 | 22u | capacitor | C2 | C_0805_2012Metric | Regulators | [C45783](https://www.lcsc.com/product-detail/C45783.html) | [part](https://jlcpcb.com/partdetail/C45783) |
-| 2 | 4.7u | capacitor | C3, C4 | C_0603_1608Metric | Regulators | [C19666](https://www.lcsc.com/product-detail/C19666.html) | [part](https://jlcpcb.com/partdetail/C19666) |
+| 3 | 4.7u | capacitor | C3, C4, C52 | C_0603_1608Metric | Regulators; SPI header: four-bit | [C19666](https://www.lcsc.com/product-detail/C19666.html) | [part](https://jlcpcb.com/partdetail/C19666) |
 | 3 | 4.7u | capacitor | C8, C10, C16 | C_0402_1005Metric | FPGA supplies | [C23733](https://www.lcsc.com/product-detail/C23733.html) | [part](https://jlcpcb.com/partdetail/C23733) |
 | 7 | 0.1u | capacitor | C9, C11, C12, C13, C14, C15, C31 | C_0402_1005Metric | FPGA supplies; Flash | [C1525](https://www.lcsc.com/product-detail/C1525.html) | [part](https://jlcpcb.com/partdetail/C1525) |
 | 4 | 0.1u | capacitor | C32, C34, C36, C51 | C_0603_1608Metric | Clock; USB-A ports; SPI header | [C14663](https://www.lcsc.com/product-detail/C14663.html) | [part](https://jlcpcb.com/partdetail/C14663) |
@@ -35,15 +35,16 @@ one (no loading fee) or extended.
 | 1 | 33 | resistor | R16 | R_0603_1608Metric | Clock | [C23140](https://www.lcsc.com/product-detail/C23140.html) | [part](https://jlcpcb.com/partdetail/C23140) |
 | 1 | 2.2k | resistor | R17 | R_0603_1608Metric | Status | [C4190](https://www.lcsc.com/product-detail/C4190.html) | [part](https://jlcpcb.com/partdetail/C4190) |
 | 6 | 1k | resistor | R18, R19, R21, R82, R93, R95 | R_0603_1608Metric | Status; Soft and hard boot; Boot buttons for a case; Jumpers | [C21190](https://www.lcsc.com/product-detail/C21190.html) | [part](https://jlcpcb.com/partdetail/C21190) |
-| 7 | 10k | resistor | R20, R75, R76, R83, R84, R92, R94 | R_0603_1608Metric | Soft and hard boot; SPI header; SPI header: pins 7, 8 and 10; Jumpers | [C25804](https://www.lcsc.com/product-detail/C25804.html) | [part](https://jlcpcb.com/partdetail/C25804) |
+| 9 | 10k | resistor | R20, R75, R76, R83, R84, R92, R94, R97, R98 | R_0603_1608Metric | Soft and hard boot; SPI header; SPI header: pins 7, 8 and 10; Jumpers; SPI header: four-bit | [C25804](https://www.lcsc.com/product-detail/C25804.html) | [part](https://jlcpcb.com/partdetail/C25804) |
 | 6 | 22 | resistor | R39, R40, R43, R44, R87, R88 | R_0603_1608Metric | USB-A ports; USB-C data | [C23345](https://www.lcsc.com/product-detail/C23345.html) | [part](https://jlcpcb.com/partdetail/C23345) |
 | 6 | 15k | resistor | R41, R42, R45, R46, R90, R91 | R_0603_1608Metric | USB-A ports; USB-C data | [C22809](https://www.lcsc.com/product-detail/C22809.html) | [part](https://jlcpcb.com/partdetail/C22809) |
-| 14 | 270 | resistor | R62, R63, R64, R65, R66, R67, R68, R69, R71, R72, R73, R74, R85, R86 | R_0603_1608Metric | HDMI; SPI header; SPI header: pins 7, 8 and 10 | [C22966](https://www.lcsc.com/product-detail/C22966.html) | [part](https://jlcpcb.com/partdetail/C22966) |
+| 11 | 270 | resistor | R62, R63, R64, R65, R66, R67, R68, R69, R73, R74, R86 | R_0603_1608Metric | HDMI; SPI header; SPI header: pins 7, 8 and 10 | [C22966](https://www.lcsc.com/product-detail/C22966.html) | [part](https://jlcpcb.com/partdetail/C22966) |
 | 1 | 47 | resistor | R70 | R_0603_1608Metric | SPI header | [C23182](https://www.lcsc.com/product-detail/C23182.html) | [part](https://jlcpcb.com/partdetail/C23182) |
+| 4 | 100 | resistor | R71, R72, R85, R96 | R_0603_1608Metric | SPI header; SPI header: pins 7, 8 and 10; SPI header: four-bit | [C22775](https://www.lcsc.com/product-detail/C22775.html) | [part](https://jlcpcb.com/partdetail/C22775) |
 | 2 | 0 | resistor | R79, R80 | R_0603_1608Metric | Supply links | [C21189](https://www.lcsc.com/product-detail/C21189.html) | [part](https://jlcpcb.com/partdetail/C21189) |
 | 1 | 1.5k | resistor | R89 | R_0603_1608Metric | USB-C data | [C22843](https://www.lcsc.com/product-detail/C22843.html) | [part](https://jlcpcb.com/partdetail/C22843) |
 | 1 | ICE40UP5K-SG48I | ICE40UP5K-SG48ITR | U1 | QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm |  | [C2678152](https://www.lcsc.com/product-detail/C2678152.html) | [part](https://jlcpcb.com/partdetail/C2678152) |
-| 1 | W25Q32JVSSIM | W25Q32JVSS | U3 | SOIC-8_5.3x5.3mm_P1.27mm |  | [C6000508](https://www.lcsc.com/product-detail/C6000508.html) | [part](https://jlcpcb.com/partdetail/C6000508) |
+| 1 | W25Q128JVSIQ | W25Q128JVS | U3 | SOIC-8_5.3x5.3mm_P1.27mm |  | [C97521](https://www.lcsc.com/product-detail/C97521.html) | [part](https://jlcpcb.com/partdetail/C97521) |
 | 1 | XLH736012.000000I | XLH736012 | U4 | Oscillator_SMD_IDT_JU6-6_7.0x5.0mm_P2.54mm |  | [C1988108](https://www.lcsc.com/product-detail/C1988108.html) | [part](https://jlcpcb.com/partdetail/C1988108) |
 | 1 | AMS1117-3.3 | AMS1117-3.3 | U6 | SOT-223-3_TabPin2 |  | [C6186](https://www.lcsc.com/product-detail/C6186.html) | [part](https://jlcpcb.com/partdetail/C6186) |
 | 1 | AP2127K-1.2TRG1 | AP2127K-1.2 | U7 | SOT-23-5 |  | [C151376](https://www.lcsc.com/product-detail/C151376.html) | [part](https://jlcpcb.com/partdetail/C151376) |

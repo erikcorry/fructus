@@ -305,7 +305,10 @@ fpga = {
     '43': 'TMDS_D2_P', '42': 'TMDS_D2_N', '32': 'TMDS_CLK_P', '31': 'TMDS_CLK_N',
     '6': 'din', '9': 'irq',
     '18': 'usb1_dp', '19': 'usb1_dm', '21': 'usb2_dp', '23': 'usb2_dm',
-    '38': 'spi_cs0_n', '11': 'spi_cs1_n',
+    # The SPI header, with a bus of its own: 'SPI header' below.  25-28 face
+    # the socket, in its rows' order.  The irq pin is also the third data line.
+    '28': 'spi_mosi', '27': 'spi_io3', '26': 'spi_miso', '25': 'spi_sck',
+    '38': 'spi_cs0_n', '11': 'spi_cs1_n', '4': 'spi_cs2_n',
     # The USB-C socket's data, for the bootloader: Model A's serial pins, on
     # the side the socket is.  Pin 10 pulls D+ up, so the bootloader says when
     # the board joins the bus.
@@ -319,9 +322,11 @@ place('U1', 'FPGA_Lattice:ICE40UP5K-SG48ITR', 'ICE40UP5K-SG48I', 50, 90, fpga,
 
 # --- flash and clock -------------------------------------------------------------------
 title('Flash', 380, 20)
-place('U3', 'Memory_Flash:W25Q32JVSS', 'W25Q32JVSSIM', 410, 45,
+# 16 MB, where Model A has the 4 MB W25Q32JV: a JLC basic part, so it costs
+# less, and has no loading fee.
+place('U3', 'Memory_Flash:W25Q128JVS', 'W25Q128JVSIQ', 410, 45,
       {'1': 'FLASH_CS_N', '2': 'FLASH_DO', '3': 'FLASH_WP_N', '4': 'GND', '5': 'FLASH_DI', '6': 'FLASH_CLK',
-       '7': 'FLASH_HOLD_N', '8': '+3V3'}, 'Package_SO:SOIC-8_5.3x5.3mm_P1.27mm', 'C6000508')
+       '7': 'FLASH_HOLD_N', '8': '+3V3'}, 'Package_SO:SOIC-8_5.3x5.3mm_P1.27mm', 'C97521')
 title('12 MHz clock', 380, 75)
 place('U4', 'fructus:XLH736012', 'XLH736012.000000I', 410, 90,
       {'1': '+3V3', '3': 'GND', '4': 'CLK', '6': '+3V3'},
@@ -425,22 +430,21 @@ c = Column(x, c.y + 10, 'HDMI')
 for n in ('D2_P', 'D2_N', 'D1_P', 'D1_N', 'D0_P', 'D0_N', 'CLK_P', 'CLK_N'):
     c.r('270', f'TMDS_{n}', f'HDMI_{n}')
 c.row('D', 'Device:D_Schottky', 'B5819W', 'HDMI_5V', '+5V', 'Diode_SMD:D_SOD-123', 'C8598')
-# The SPI header, rtl/spi.sv: a Pmod socket, Digilent's extended SPI pinout,
-# on the flash's clock and data.  270 ohms in every line but the clock, near
-# Digilent's 200 for their own hosts (interface spec 1.3.1, section 2): it
-# limits the current into a short or a clash at the socket.  In the lines out
-# it sits at the junction, so the header's wiring is a damped stub on the
-# flash's; in MISO, a header device that drives it when it shouldn't loses to
-# the flash.  The clock has 47: a module with three chips on it, as the QSPI
-# Pmod with a flash and two PSRAMs, is some 33 pF, and through 270 its edges
-# would take 20 ns, all of a half cycle.  So a short on the header's clock can
-# stop the flash, and the board's boot, where one on the other lines should
-# not.  The selects are held high while the FPGA is unconfigured, so
-# nothing on the header answers while the flash is programmed or read.
+# The SPI header: a Pmod socket, Digilent's extended SPI pinout, wired for the
+# QSPI Pmod (github.com/mole99/qspi-pmod: a 16 MB flash and two 8 MB PSRAMs,
+# APS6404L) with all four data lines.  Unlike Model A's it shares nothing with
+# the boot flash, so a short on the header can't stop the board's boot, and
+# both can be used at once.  A resistor in every line limits the current into
+# a short or a clash at the socket.  Digilent has 200 ohms in their own hosts
+# (interface spec 1.3.1, section 2), but three chips on a line are some 35 pF,
+# whose edges through 270 would take 20 ns, all of a half cycle at 25 MHz: so
+# 100 in the data lines, 8 ns, and 47 in the clock.  A select has one chip on
+# it and stays at 270.  The selects are held high while the FPGA is
+# unconfigured, so nothing on the header answers.
 c = Column(x - 2 * W, 280, 'SPI header')
-c.r('47', 'FLASH_CLK', 'HDR_SCK')
-c.r('270', 'FLASH_DI', 'HDR_MOSI')
-c.r('270', 'HDR_MISO', 'FLASH_DO')
+c.r('47', 'spi_sck', 'HDR_SCK')
+c.r('100', 'spi_mosi', 'HDR_MOSI')
+c.r('100', 'HDR_MISO', 'spi_miso')
 c.r('270', 'spi_cs0_n', 'HDR_CS0_N')
 c.r('270', 'spi_cs1_n', 'HDR_CS1_N')
 c.r('10k', '+3V3', 'spi_cs0_n')
@@ -476,18 +480,15 @@ c.r('1k', '+3V3', 'SOFT_BOOT_V')
 # flash in the middle of a read, so both are held high.  Digilent has an
 # interrupt and a reset on them, which rest high as well.
 #
-# The irq pin, an ordinary I/O, goes to pin 7, Digilent's interrupt, and to
-# pin 10, a third chip select, which is the QSPI Pmod's second PSRAM: the
-# bitstream says which it is.  As a chip select it moves that module's third
-# data line too, which its memories don't read in single-bit mode (the flash's
-# is /WP, for its status registers only).  The resistors limit the current
-# should a module drive both.  Pin 7's pull-up holds all of it high, the chip
-# select off, while the FPGA is unconfigured.
+# The irq pin, an ordinary I/O, goes to pin 7: Digilent's interrupt, or the
+# third data line, as the bitstream has it.  Pin 10 is a third chip select, the
+# QSPI Pmod's second PSRAM, on an FPGA pin of its own: on Model A it is the irq
+# pin's too, which in four-bit mode would select that PSRAM with data.
 c = Column(SPARE_X, c.y + 10, 'SPI header: pins 7, 8 and 10')
 c.r('10k', '+3V3', 'HDR_IO2')
 c.r('10k', '+3V3', 'HDR_IO3')
-c.r('270', 'irq', 'HDR_IO2')
-c.r('270', 'irq', 'HDR_CS2_N')
+c.r('100', 'irq', 'HDR_IO2')
+c.r('270', 'spi_cs2_n', 'HDR_CS2_N')
 # The USB-C socket's data lines to the FPGA, through 22 ohms as the USB-A
 # ports' are, for either end of the cable.  As a device, for a bootloader,
 # D+ has its full-speed pull-up from pin 10.  As a host, a third connector
@@ -507,9 +508,9 @@ c.r('15k', 'USBC_DM', 'GND')
 # the hardware acts on them.  Pins 1-2 fitted let the updater write slot 0,
 # the chooser's bitstream: without the jumper it refuses, so a lost jumper
 # leaves the board safe.  The protection is the updater's own: one with a
-# bug could still write slot 0, and the flash's /WP, which with its SRP bit
-# would lock the protected range in the chip, stays on its pull-up.  Pins 3-4 fitted
-# make the chooser warm-boot straight into the updater at power-on, for a
+# bug could still write slot 0, and the flash's /WP can't lock it: quad mode is
+# always on in the W25Q128JVSIQ, where that pin is a data line.  Its pull-up and
+# /HOLD's only keep them from floating.  Pins 3-4 fitted make the chooser warm-boot straight into the updater at power-on, for a
 # board whose chooser program is broken but its bitstream not.  Each pin has
 # a 10k pull-up, so an open jumper reads high, and 1k on its way to the
 # header, so a bitstream that drives the pin high into a fitted jumper costs
@@ -519,6 +520,15 @@ c.r('10k', '+3V3', 'slot0_wr_n')
 c.r('1k', 'slot0_wr_n', 'JMP_SLOT0')
 c.r('10k', '+3V3', 'updater_n')
 c.r('1k', 'updater_n', 'JMP_UPDATER')
+# What the header has beyond Model A's, last so the others keep their numbers:
+# the fourth data line; the third select held high and the clock low while the
+# FPGA is unconfigured, as a PSRAM wants while it powers up; and some bulk for
+# three memories.
+c = Column(SPARE_X, c.y + 10, 'SPI header: four-bit')
+c.r('100', 'spi_io3', 'HDR_IO3')
+c.r('10k', '+3V3', 'spi_cs2_n')
+c.r('10k', 'spi_sck', 'GND')
+c.c('4.7u', '+3V3')
 
 # --- regulators, ESD, audio ICs, connectors -------------------------------------------
 group = ''  # placed one by one in the layout

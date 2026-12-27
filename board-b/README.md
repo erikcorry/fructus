@@ -9,7 +9,29 @@ flash is written in place with a SOIC-8 test clip, the FPGA held in reset by
 a jumper on J10's pins 3 and 4: `CLIP` in `gen-pcb.py` keeps the top clear
 round U3.  J11 has two jumpers for software, on FPGA pins 2 and 3, each
 pulled up: 1-2 fitted lets the updater write slot 0, the chooser's
-bitstream, and 3-4 fitted starts the updater from the chooser at power-on.  Parts keep Model A's references, with gaps.  The layout is placed,
+bitstream, and 3-4 fitted starts the updater from the chooser at power-on.
+
+The flash is a W25Q128JVSIQ, 16 MB, where Model A's is 4 MB: it is a basic
+part at JLC, and cheaper.  The software so far uses the first 4 MB.
+
+The Pmod socket, J7, has a bus of its own, apart from the flash's, with all four
+data lines and three selects, for the
+[QSPI Pmod](https://github.com/mole99/qspi-pmod): a flash and two 8 MB PSRAMs.
+The bitstreams don't drive these pins yet, and the socket does nothing until
+they do: `tools/fpga-system.sv` has the header on the flash's pins, as Model A.
+
+| J7 | Pmod's | FPGA pin | net |
+|---:|---|---:|---|
+| 1 | flash select | 38 | `spi_cs0_n` |
+| 2 | data 0, MOSI | 28 | `spi_mosi` |
+| 3 | data 1, MISO | 26 | `spi_miso` |
+| 4 | clock | 25 | `spi_sck` |
+| 7 | data 2, or Digilent's interrupt | 9 | `irq` |
+| 8 | data 3 | 27 | `spi_io3` |
+| 9 | PSRAM A select | 11 | `spi_cs1_n` |
+| 10 | PSRAM B select | 4 | `spi_cs2_n` |
+
+Parts keep Model A's references, with gaps.  The layout is placed,
 not routed; the rest of this file, and `RUN-SIZE.md`, are still Model A's.
 
 # The board
@@ -80,7 +102,8 @@ maker, ideally with a footprint in KiCad's library made from it.
 | `DS1038-15FBNSiA74-0CC-C75754.pdf` | VGA socket; our footprint is from its PCB hole pattern and side view | <https://lcsc.com/datasheet/lcsc_datasheet_2410141456_CONNFLY-Elec-DS1038-15FBNSiA74-0CC_C75754.pdf> |
 | `XL-C1988108.pdf` | 12 MHz oscillator, Renesas `XLH736012.000000I`, 7 x 5 mm; a family sheet, the part name gives the frequency | <https://www.lcsc.com/product-detail/C1988108.html> |
 | `SG-210STF-C17319711.pdf` | not on the board: the 12 MHz oscillator first chosen, sold by the 8, `SG-210STF 12.0000MS3`; a family sheet, the part name gives the frequency | <https://www.lcsc.com/product-detail/C17319711.html> |
-| `W25Q32JV-DTR-C6000508.pdf` | flash | <https://www.lcsc.com/product-detail/C6000508.html> |
+| `W25Q32JV-DTR-C6000508.pdf` | Model A's flash | <https://www.lcsc.com/product-detail/C6000508.html> |
+| `W25Q128JV-C97521.pdf` | flash, `W25Q128JVSIQ`; quad mode is fixed on, so no /WP or /HOLD | <https://www.lcsc.com/product-detail/C97521.html> |
 | `AP2127-C156285.pdf` | 1.2 V regulator, `AP2127K-1.2TRG1` (C151376); the sheet covers the family | <https://www.lcsc.com/product-detail/C156285.html> |
 | `AMS1117-C6186.pdf` | 3.3 V regulators, `AMS1117-3.3`, SOT-223; regulates above 10 mA (note 5), 22 µF on the output | <https://www.lcsc.com/product-detail/C6186.html> |
 | `TYPE-C-31-M-12-C165948.pdf` | USB-C socket | <https://www.lcsc.com/product-detail/C165948.html> |

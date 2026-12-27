@@ -286,6 +286,7 @@ ANCHORS = {
     'Jumpers': (6, 37),  # J11's pull-ups and 1k, behind it
     'SPI header': S(72, 30),
     'SPI header: pins 7, 8 and 10': (72.6, 17.85),  # beside J7
+    'SPI header: four-bit': (72.6, 17.85),
     'USB-A ports': S(20, 42),
     'Soft and hard boot': S(43, 55),
     'Status': S(56, 58),
