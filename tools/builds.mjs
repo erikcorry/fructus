@@ -36,7 +36,7 @@ export const BUILDS = {
   // backward taken, with no table, which is what makes it fit (5228 cells of
   // 5280 against 5486) and makes a program's cycles a property of its code:
   // a frame's budget can be counted.  On Model A too, which has the same pins.
-  // Warm-booted from the chooser: 5239 cells, with the palette RAM doing
+  // Warm-booted from the chooser: 5176 cells, with the palette RAM doing
   // the direct colours too (ideas/lut-savings.md 2).
   'b-game': {
     board: 'Model B, and Model A',
@@ -90,7 +90,7 @@ export const BUILDS = {
   // start the updater, bitstream 3.  The table predictor.  The USB host is
   // rtl/usbfs.sv, full speed too, so that any keyboard will do, and a
   // full-speed hub with devices of either speed behind it, PRE and all:
-  // 5252 cells of 5280, 21 block RAMs.
+  // 5189 cells of 5280, 21 block RAMs.
   'b-chooser': {
     board: 'Model B',
     summary: 'HDMI without sound, two USB connectors at full and low speed, SPI, J11; table predictor',
@@ -104,7 +104,7 @@ export const BUILDS = {
   // 0x060000, CHOOSER_UPDATER_SECTION, and it writes the chooser and itself,
   // bitstreams and programs, only with pins 1-2.  rtl/usbfs.sv as a device, full speed, and so no host on
   // the USB-A sockets: the PC does the driving.  HDMI, as Model B has no
-  // VGA, no sound, and no predictor's table: 4939 cells of 5280, 20 block
+  // VGA, no sound, and no predictor's table: 4868 cells of 5280, 20 block
   // RAMs.
   'b-updater': {
     board: 'Model B',
@@ -123,7 +123,7 @@ export const BUILDS = {
   // THE TERMINAL, terminal/, is why it has a buzzer, for BEL, and its UART
   // the host at the other end.  No sound engine.  The table predictor, and
   // no jmp ra table.  Both screens at once are FRUCTUS_VGA beside
-  // FRUCTUS_HDMI, from the PLL's 25.2 MHz: 5233 cells of 5280, 20 block RAMs.
+  // FRUCTUS_HDMI, from the PLL's 25.2 MHz: 5179 cells of 5280, 20 block RAMs.
   'a-chooser': {
     board: 'Model A',
     summary: 'UART, USB, SPI; VGA and HDMI at once; buzzer; table predictor',

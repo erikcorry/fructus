@@ -57,6 +57,14 @@
 // back to bitstream 0.  Only the first boot looks, as by the next address 0
 // is the program's.  ideas/warmboot.md.
 //
+// THE LIMITS ARE A FEW BITS OF THE COUNT AND NOT COMPARISONS.  BYTES is a
+// power of two, so 8 BYTES is the count's top bit, and the count stops at
+// END + 4: from there on a limit is the top bit and some of the low six.
+// The one near the start, T0, is a flop, `early', as the low bits come round
+// again.  And the command is picked bit by bit with the count, not shifted
+// out of 32 flops.  Together 71 cells fewer beside the microcoded processor
+// than with four comparisons of 20 bits and the shift register.
+//
 // THE END IS A RESET.  The processor's last byte is written in cycle
 // T0 + 8 BYTES - 3, and it is reset in cycle T0 + 8 BYTES, before mar - which
 // wraps at 64 KB - writes another; `boot` drops a cycle later, under the
@@ -65,7 +73,7 @@
 
 module spiboot #(
     parameter logic [23:0] OFFSET = 24'h042000,  // where in the flash the image is
-    parameter int          BYTES  = 65536,       // how much of it: from address 0
+    parameter int          BYTES  = 65536,       // how much of it: from address 0; a power of two, 16 or more
     parameter bit          WARM   = 0            // entered by SB_WARMBOOT: the page from word 0
 ) (
     input  logic       clk,
@@ -83,8 +91,9 @@ module spiboot #(
     output logic       home        // -> SB_WARMBOOT: no record, back to bitstream 0
 );
     localparam int T0  = 40;               // the processor's first cycle out of reset
-    localparam int END = T0 + 8 * BYTES;   // and the first it is reset again
-    localparam int SPI = 32 + 8 * BYTES;   // the last cycle the flash is clocked
+    // END = T0 + 8 BYTES is the first it is reset again, and SPI = 32 + 8 BYTES
+    // the last the flash is clocked.
+    localparam int END = T0 + 8 * BYTES;
     localparam int W   = $clog2(END + 4);
     localparam logic [7:0] HOME = OFFSET[23:16];
     localparam logic [15:0] SKIP = OFFSET[15:0];  // every image is as far into its page
@@ -114,26 +123,27 @@ module spiboot #(
     end
     wire          fresh = start | go_ok;
     wire          again = fresh | turn;
-    // The page is set as the wake begins, or during it, and the read's
-    // command is loaded as it ends: 0xab and 0x03 differ in three bits, and
-    // what follows 0xab is nothing to the flash.
+    // The page is set as the wake begins, or during it, and so is there for
+    // the read's command.  0xab and 0x03 differ in three bits, and what
+    // follows 0xab is nothing to the flash.
     wire  [7:0]   next_page = start ? HOME : go_ok ? go_page : rec_ok ? word0[7:0] : page;
-    wire  [31:0]  cmd = {fresh ? 8'hab : 8'h03, page, SKIP};
-    logic [31:0]  sh = {8'hab, HOME, SKIP};
+    wire  [31:0]  cmd = {wake ? 8'hab : 8'h03, page, SKIP};
+    logic         early = 1'b1;             // before cycle T0 - 1
+    wire          spi_end = n[W-1] & n[5];  // n >= SPI, 32 past the top bit
     logic [7:0]   sr;
     initial begin rst = 1'b1; boot = 1'b1; on = 1'b0; mosi = 1'b0; end
 
     always_ff @(posedge clk) begin
         page <= next_page;
         if (again)     begin n <= '0; done <= 1'b0; end
-        else if (!done) begin n <= n + 1'b1; if (n == W'(END + 3)) done <= 1'b1; end
+        else if (!done) begin n <= n + 1'b1; if (spi_end & n[3] & n[1] & n[0]) done <= 1'b1; end
         wake <= fresh | (wake & ~turn);
-        on   <= ~again & ~(wake & n[7]) & ~done & (n < W'(SPI));
-        sh   <= again ? cmd : {sh[30:0], 1'b0};
-        mosi <= sh[31];
+        on   <= ~again & ~(wake & n[7]) & ~done & ~spi_end;
+        early <= again | (early & n[5:0] != 6'(T0 - 2));
+        mosi <= early & cmd[~n[4:0]];
         sr   <= {sr[6:0], miso};
         if (n[2:0] == 3'd1) byte_q <= sr;  // cycles 41 + 8m
-        rst  <= again | wake | (~done & (n < W'(T0 - 1) | n >= W'(END - 1)));
-        boot <= again | (~done & (n < W'(END)));
+        rst  <= again | wake | (~done & (early | spi_end & (n[3] | &n[2:0])));
+        boot <= again | (~done & ~(spi_end & n[3]));
     end
 endmodule
