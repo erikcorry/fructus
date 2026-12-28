@@ -5,7 +5,7 @@ core, the instruction set or the compiler is judged by more than CoreMark
 or one Smalltalk VM.
 
 ```sh
-tests/fructusmark/run.sh                # the score, -Os -mmul: a minute and a half
+tests/fructusmark/run.sh                # the score, -Os: a minute and a half
 tests/fructusmark/run.sh -O2            # the same programs at -O2
 tests/fructusmark/run.sh --no-mul       # on a core without mul
 tests/fructusmark/run.sh -O2 --no-mul   # both
@@ -13,7 +13,7 @@ tests/fructusmark/run.sh -mno-inc-skip  # any -m option goes to every compile
 just fructusmark                        # the same as the first
 ```
 
-**The baseline is 100**: -Os -mmul on main, 2026-10-17, at the commit
+**The baseline is 100**: -Os on main, 2026-10-17, at the commit
 named in `baseline.txt`. A score is 100 times the geometric mean of each
 entry's speedup over its baseline cycles, so 110 means ten per cent faster
 on the mean. There is one baseline. -O2 and --no-mul are scored against it
@@ -30,7 +30,7 @@ so the four permutations can run at once too.
 
 ## The scores at the baseline
 
-| | -mmul | without |
+| | | --no-mul |
 |-|------:|--------:|
 | -Os | **100.0** | 74.9 |
 | -O2 | 112.8 | 93.4 |
@@ -39,7 +39,7 @@ so the four permutations can run at once too.
 
 Each weighs the same in the mean. Cycles at the baseline:
 
-| Entry | What | -Os -mmul | -Os | -O2 -mmul | -O2 |
+| Entry | What | -Os | -Os -mno-mul | -O2 | -O2 -mno-mul |
 |-------|------|----------:|----:|----------:|----:|
 | coremark | EEMBC CoreMark 1.0, cycles per iteration | 1,069,948 | 2,164,027 | 879,272 | 1,947,716 |
 | som | SOM++'s cut-down AWFY DeltaBlue | 3,439,706 | 3,435,012 | 3,229,124 | 3,230,020 |
@@ -60,7 +60,7 @@ collect garbage the same number of times.
 The multiplier is worth most to CoreMark and jpeg: CoreMark's matrix
 kernel, and jpeg's IDCT, whose 24 constant multiplies a block are calls to
 `__mulhisi3` at -Os without it. At -O2 gcc writes those as shifts and adds,
-which is why jpeg without -mmul is 0.46 at -Os and 0.83 at -O2. SOM++ barely
+which is why jpeg with -mno-mul is 0.46 at -Os and 0.83 at -O2. SOM++ barely
 multiplies, and is a hair faster without.
 
 ## What moves the score, and what doesn't
@@ -83,7 +83,7 @@ gets a score.
 ## A new baseline
 
 ```sh
-tests/fructusmark/run.sh --baseline   # writes baseline.txt, -Os -mmul
+tests/fructusmark/run.sh --baseline   # writes baseline.txt, -Os
 ```
 
 Take one only when the programs themselves change. Moving the baseline

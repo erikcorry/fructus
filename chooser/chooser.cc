@@ -1,6 +1,6 @@
 // chooser.cc - the power-on image: what is in the flash, and start one.
 //
-//   tools/fcc -Os -mmul -T ld/fructus-writethru.ld chooser/chooser.cc terminal/font5.cc \
+//   tools/fcc -Os -T ld/fructus-writethru.ld chooser/chooser.cc terminal/font5.cc \
 //     -o build/chooser
 //   just chooser-show          the demo entries in chooser/entries/, in a window
 //

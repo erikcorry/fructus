@@ -133,7 +133,7 @@ fi
 out=a.out
 prev=
 script="-T $root/ld/fructus-sim.ld"
-mul=
+mul=1
 # QUESTIONS FOR THE DRIVER LINK NOTHING, and go to it as they are:
 # -print-prog-name, --version and the rest, which build tools ask a compiler
 # before using it.  Followed by the link below they printed their answer and
@@ -164,15 +164,15 @@ done
 # and renamed into place, so a compile already linking against the old ones,
 # outside the lock, never sees half of a new one.
 #
-# A LIBRARY FOR EACH -mmul SETTING.  libgcc needs no second copy, because
-# -mmul calls helpers with other names (__mulsi3_mul for __mulsi3), but the C
-# in libc.c, malloc.c and new.cc calls libgcc too, and a program built with
-# -mmul should not carry the shift-and-add multiplies for printf and fwrite.
+# A LIBRARY WITH THE MULTIPLIER, gcc's default, AND ONE FOR -mno-mul, which a
+# part without one needs.  libgcc needs no second copy, because the helpers
+# that use the multiplier have names of their own (__mulsi3_mul for
+# __mulsi3), but the C in libc.c, malloc.c and new.cc is compiled with it.
 # The last of -mmul and -mno-mul wins, as it does in cc1.
 mflags=
-if [ -n "$mul" ]; then
-    crt=$crt/mmul
-    mflags=-mmul
+if [ -z "$mul" ]; then
+    crt=$crt/no-mul
+    mflags=-mno-mul
 fi
 lib=$crt/libc.a
 if [ -z "$installed" ] || [ -n "$FCC_BUILD_LIBC" ]; then

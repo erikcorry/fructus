@@ -3,23 +3,23 @@
 # run.sh - FructusMark: one number for how fast Fructus runs real programs
 # =============================================================================
 #
-#   tests/fructusmark/run.sh             the score: -Os -mmul, the standard
+#   tests/fructusmark/run.sh             the score: -Os, the standard
 #   tests/fructusmark/run.sh -O2         the same programs at -O2
-#   tests/fructusmark/run.sh --no-mul    without the multiply
-#   tests/fructusmark/run.sh --micro     the microcoded core's cycles, --no-mul's
-#                                        programs: it has no multiply
+#   tests/fructusmark/run.sh --no-mul    -mno-mul: without the multiply
+#   tests/fructusmark/run.sh --micro     the microcoded core's cycles
 #   tests/fructusmark/run.sh -mno-X      any -m option, to every compile, so a
 #                                        compiler change can be scored without it
 #   tests/fructusmark/run.sh --baseline  ... and make this run the baseline
 #   tests/fructusmark/run.sh -j 4        four benchmarks at once, not eight
 #
-# THE SCORE IS 100 FOR THE BASELINE, -Os -mmul on main (baseline.txt says
+# THE SCORE IS 100 FOR THE BASELINE, -Os on main (baseline.txt says
 # which commit), and a geometric mean of how much faster each benchmark is than
 # its baseline: 110 is ten per cent faster on the mean.  -O2 and --no-mul are
 # scored against the same baseline, so -O2 is above 100 and --no-mul below.
 # Every benchmark has to pass its own output check, or there is no score.
 #
-# --micro runs the programs --no-mul builds, in its directories, so not beside it.
+# --micro runs the same programs, built in the same directories, so not beside
+# a run without it.
 #
 # THE BENCHMARKS RUN AT ONCE, -j of them, eight by default.  The score is
 # cycles counted by the simulator, not time, so they can't slow each other
@@ -46,7 +46,7 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 opt=-Os
-arch=-mmul
+arch=
 write=
 extra=
 core=
@@ -54,13 +54,13 @@ jobs=8
 while [ $# -gt 0 ]; do
   case $1 in
     -O*) opt=$1 ;;
-    --no-mul) arch="" ;;
-    --micro) arch=""; core=-micro; export FRUCTUS_CORE=micro ;;
+    --no-mul) arch=-mno-mul ;;
+    --micro) core=-micro; export FRUCTUS_CORE=micro ;;
     -m*) extra="$extra $1" ;;
     --baseline) write=1 ;;
     -j) jobs=$2; shift ;;
     -j*) jobs=${1#-j} ;;
-    *) echo "usage: tests/fructusmark/run.sh [-O2] [--no-mul | --micro] [-m...] [--baseline] [-j N]" >&2; exit 2 ;;
+    *) echo "usage: tests/fructusmark/run.sh [-O2] [--no-mul] [--micro] [-m...] [--baseline] [-j N]" >&2; exit 2 ;;
   esac
   shift
 done

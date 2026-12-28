@@ -1,63 +1,63 @@
 # The columns of the microcoded core's ROM, and the bits that are LUTs of them:
 # found by tools/micro-columns.cc, whose header has the format and how to run
-# it again, and followed by tools/gen-micro.js.  Of eight searches of 280
-# seconds this one's answer placed fastest, over sixteen seeds of
-# tools/speed.mjs --micro, and --system with it.
-# 32 columns, seed 20012; in the ROM for speed: asel c1 ct data logic op we
+# it again, and followed by tools/gen-micro.js.  Of fourteen searches of some
+# 280 seconds four got to 32 columns, and this one's answer placed fastest,
+# over sixteen seeds of tools/speed.mjs --boot --micro.
+# 32 columns, seed 25001; in the ROM for speed: asel c1 ct data logic op we
+rom cj.0
 rom fetch.0 cb.0
 rom asel.0
-rom we.0
 rom data.0
 rom wlo.0
+rom we.0
+rom whi.0
 rom next.7 brt.0
 rom next.6 srev.0
-rom next.5 sfill.0
 rom next.4 sleft.0
 rom next.3
-rom next.2
+rom next.2 ccl.3
 rom next.1
 rom next.0
-rom br.5 b8.0 br.3 br.1 sh.0 ch.0
-rom bx.8
+rom late.0 hi.0
+rom br.2 mhi.0
+rom bx.9 bx.7
 rom bx.6
 rom bx.3 bx.1
-rom bx.0
 rom bx.2
+rom bx.0
 rom a3.0
-rom al.2
-rom al.1 ccl.3
 rom al.0
-rom wk.4
+rom al.2
+rom w3.0
 rom wk.5 wk.3 wk.1
+rom wk.4
 rom op.1
 rom op.0
 rom logic.0
-rom ws.0
-rom ct.0
 rom c1.0
-rom ccl.0
-lut bx.4 <- ccl.0 addr.1 addr.2
-lut ccl.2 <- op.1 ccl.0
-lut br.4 mlo.0 cc.1 <- bx.3
-lut bh.0 full.0 cc.0 <- bx.8 bx.3 addr.6 addr.7
-lut disp.0 ccl.1 <- fetch.0 asel.0 next.0 br.5
-lut w3.0 <- asel.0 next.0 br.5 c1.0
-lut wk.0 <- a3.0 c1.0 addr.1 addr.4
-lut br.2 mhi.0 <- asel.0 bx.3 ct.0 addr.4
-lut af.0 w2.0 <- a3.0 al.2 c1.0 addr.8
-lut late.0 hi.0 <- fetch.0 next.0 al.1 addr.7
-lut wk.2 <- bx.3 wk.4 op.1 addr.7
-lut whi.0 <- asel.0 wlo.0 bx.6 al.0
-lut cj.0 <- next.6 wk.5 addr.2 addr.6
-lut dl.0 <- fetch.0 br.5 c1.0
-lut ah.0 <- asel.0 bx.6 ws.0 addr.2
-lut trap.0 <- wlo.0 next.6 br.5 ws.0
-lut cj.1 <- next.7 next.6 al.1 addr.6
-lut bx.9 bx.7 <- bx.8 bx.3 al.2 c1.0
-lut iel.0 <- fetch.0 wlo.0 c1.0 ccl.0
-lut halt.0 <- wlo.0 br.5 bx.3 addr.1
+rom ct.0
+lut cj.2 <- next.7 late.0 addr.7
+lut pu.0 ccl.2 <- w3.0 addr.1 addr.2 addr.6
+lut ws.0 <- asel.0 op.1 logic.0
+lut bh.0 <- fetch.0 bx.3
+lut cj.1 <- next.7 a3.0 addr.6
+lut next.5 sfill.0 <- fetch.0 bx.9 logic.0 addr.5
+lut af.0 w2.0 <- next.7 next.6 a3.0 wk.5
+lut bx.5 <- fetch.0 bx.9 bx.3
+lut wk.0 <- al.2 op.1 logic.0 addr.4
 lut irl.0 <- addr.8
-lut cj.2 <- next.6 next.3 bx.3 wk.5
-lut bx.5 <- bx.8 bx.3
-lut br.0 mlo.1 mhi.1 <- next.7 bx.3 op.1 addr.7
+lut ps.0 ccl.0 <- next.3 w3.0 wk.5 op.0
+lut wk.2 <- asel.0 bx.6 wk.4 addr.7
+lut bx.4 <- data.0 al.0 ct.0
+lut b8.0 br.3 br.5 br.1 sh.0 ch.0 full.0 <- we.0 bx.3 ct.0
+lut br.4 mlo.0 cc.1 <- fetch.0 bx.9 bx.3 al.0
+lut al.1 <- wk.4 addr.1 addr.2 addr.6
+lut bx.8 pl.0 <- late.0 bx.6 logic.0
+lut disp.0 ccl.1 <- asel.0 next.2 bx.9 c1.0
+lut halt.0 <- next.3 late.0 logic.0 ct.0
+lut iel.0 <- we.0 bx.9 al.0 c1.0
+lut ah.0 cc.0 <- next.7 al.2 w3.0 addr.8
+lut trap.0 <- late.0 w3.0 logic.0 addr.6
+lut dl.0 <- fetch.0 next.2 addr.3 addr.8
+lut br.0 mlo.1 mhi.1 <- bx.9 bx.3 al.0 op.1
 

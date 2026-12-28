@@ -53,7 +53,7 @@ cannot carry, such as `brk` being opcode 0, `tools/gen-isa.js` checks it and
 `npm run rtl` fails with the place to change.
 
 **There is a second, smaller processor**, `rtl/micro/cpu.sv`, as a build
-option: microcoded, a byte of memory at a time, without the multiply, in 595
+option: microcoded, a byte of memory at a time, in 614
 cells against 2,984, each with 64 KB and the boot loader. Its microprogram is `tools/micro.js`, which
 `tools/gen-micro.js` turns into `rtl/micro/rom.sv` and `tools/sim.js` counts
 cycles by. `tests/cpu-check.mjs --micro` holds it to the simulator, and
@@ -126,8 +126,8 @@ immediate the ALU already has. `clz` and `popcount` are computed beside it with 
 middle, and taken a cycle later — `extra_cycles` in the spec, which the
 simulator counts.
 
-The instructions that need the DSPs — `mul`, `mulhu` and `mulhs`, all
-optional and emitted by gcc only with `-mmul` — are one block, 0xb8 to 0xcf,
+The instructions that need the DSPs — `mul`, `mulhu` and `mulhs`, which
+a part without DSPs can leave out, with programs built `-mno-mul` — are one block, 0xb8 to 0xcf,
 above 0x80 and away from the base instruction set.
 `mul` takes the low half of a 16×16 product from an `SB_MAC16`, at 0xb8
 (`rd, rd, #imm5`), 0xb9 (`rd, ra, #imm10`) and 0xbe/0xbf (`rd, ra, rb`), in the
@@ -139,12 +139,11 @@ three are one ALU operation; the classifier's `lsel` column, which the
 operation had no use for, drives the DSPs' synchronous `OLOAD` pins, so each
 half not wanted loads zero into its output register and the result is the
 three halves OR'd. The signed high half is a second `SB_MAC16`'s, since the
-DSP's sign is a parameter, not a pin. gcc emits all three only with `-mmul`,
-since a part without a multiplier has none of them; without it a product is a
-call to libgcc's `__mulhi3`. With it a 16×16→32 product is `mul` and `mulhu`
+DSP's sign is a parameter, not a pin. With gcc's `-mno-mul`, for a part without a multiplier, a product is a
+call to libgcc's `__mulhi3`. Otherwise a 16×16→32 product is `mul` and `mulhu`
 or `mulhs` inline, a 32×32→32 is four products inline at `-O2`, and a
 division by a constant is a `mulhu` or `mulhs` by its reciprocal.
-With `-mmul` libgcc's 32- and 64-bit divisions are built on it: the `_mul`
+The 32- and 64-bit divisions are built on it too: the `_mul`
 routines in `libgcc/lib1funcs.s` divide a word at a time by Möller and
 Granlund's method, from the 2/1 reciprocal of a normalised divisor,
 `floor((2³²−1)/d) − 2¹⁶`, which `__recip_mul` makes with `mul` from a

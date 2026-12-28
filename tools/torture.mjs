@@ -3,7 +3,7 @@
 // torture.mjs - GCC's C execute torture tests, on the simulator
 // =============================================================================
 //
-//   node tools/torture.mjs [-O2] [-mmul] [-j N] [name-filter ...]
+//   node tools/torture.mjs [-O2] [-mno-mul] [-j N] [name-filter ...]
 //
 // Compiles every vendor/gcc/gcc/testsuite/gcc.c-torture/execute/*.c with
 // tools/fcc, runs it with tools/fcc-run.mjs, and sorts the outcomes:
@@ -21,7 +21,7 @@
 //
 // Results go to build/torture/results<opt>.txt, one line per test, so two
 // runs can be diffed.  A -m option is passed on to the compiler and becomes
-// part of <opt>: -O2 -mmul writes results-O2-mmul.txt.
+// part of <opt>: -O2 -mno-mul writes results-O2-mno-mul.txt.
 //
 // THE SLOWEST GO FIRST.  A few tests run for a long time on the simulator -
 // arith-rand-ll does 64-bit arithmetic in software, nearly 200 million

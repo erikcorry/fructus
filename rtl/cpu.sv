@@ -237,7 +237,9 @@
 //       UART and USB fits, 5170 cells of 5280 against 5565, and places at
 //       24.04, 25.05 best: every seed's critical path mem_rmar to the
 //       register file or the ALU, the I/O read mux on the load's bypass.
-//       FructusMark -Os -mmul 138.4 to 137.4, all of it the table's
+//       FructusMark -Os -mmul 138.4 to 137.4, all of it the table's.
+//       (-mmul has been gcc's default since 2026-12-28: a figure here at
+//       -Os alone, of before then, is without the multiplier.)
 //     AN ra-JUMP GUESSED WITH ITS OWN BYTES IN       3435    29.70  28.6 .. 31.2
 //       2815 LUT4, and the row below rerun the same day, 30.01, 31.79 best.
 //       A ret, jmp r5 or call r5 with one word in the buffer, and jmp ra or
@@ -1698,7 +1700,7 @@ module cpu (
     // choosing for itself - was the smallest or within 3 of it in every build.
     // THE PRODUCT OF aq AND bq, worked on every cycle and a cycle late: the ALU
     // takes it as op 14 in a mul's second, held cycle.  e_lsel, which op 14
-    // has no other use for, says which half - see rtl/alu.sv's mul.  (clz and popcount chosen
+    // has no other use for, says which half - see rtl/mul.sv.  (clz and popcount chosen
     // whole into ldq in the ALU cycle once measured 26.40 MHz: yosys pushed ldq
     // back into the popcount tree, and the flops it made there took a reset
     // from dispatch.)

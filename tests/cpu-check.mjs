@@ -40,8 +40,8 @@
 // of rtl/, which is how tests/dontcare-check.mjs runs it with its don't-cares
 // filled.  --static-bp builds it with FRUCTUS_STATIC_BP, branches guessed
 // backward taken, and holds it to tools/sim.js's staticBp machine.
-// --micro runs the same programs, but for the multiplies, on the microcoded
-// core, rtl/micro, in tests/micro-bench.mjs.
+// --micro runs the same programs on the microcoded core, rtl/micro, in
+// tests/micro-bench.mjs.
 // =============================================================================
 
 import { loadSpec } from '../tools/isa.js';
@@ -87,7 +87,7 @@ for (let op = 0; op < 256; op++)
     const sem = d.insn.semantics ?? '';
     const ok = d.insn.mnemonic === 'nop'
             || (/^R\[[a-z]\] = /.test(sem) && !/M(8|16)\[|;/.test(sem));
-    if (!ok || (MICRO && /^mul/.test(d.insn.mnemonic))) continue;
+    if (!ok) continue;
     const key = `${d.insn.mnemonic}/${d.form.name}@${op}`;
     if (!forms.has(key)) forms.set(key, { op, nbytes: d.nbytes, b1s: [] });
     forms.get(key).b1s.push(b1);
@@ -998,7 +998,7 @@ ${BLIT_WIRING}
     end
 endmodule
 `);
-const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare']
+const RTL = ['cpu', 'classify', 'alu', 'mul', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare']
   .map((m) => `${process.env.FRUCTUS_RTL ?? 'rtl'}/${m}.sv`);
 execFileSync('iverilog', ['-g2012', ...BP_DEFS, '-o', 'build/cpu-tb.vvp', ...RTL, 'build/cpu-tb.sv'], { stdio: 'inherit' });
 const out = vvp('build/cpu-tb.vvp');

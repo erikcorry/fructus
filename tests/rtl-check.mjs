@@ -519,10 +519,10 @@ endmodule
 endmodule
 `;
   writeFileSync('build/alu-tb.sv', aluTb.replaceAll('\${WHICH}', ''));
-  run('alu', [`${RTL}/alu.sv`], 'alu-tb');
+  run('alu', [`${RTL}/alu.sv`, `${RTL}/mul.sv`], 'alu-tb');
 
   // AND AGAIN WITH THE SB_MAC16 THAT SYNTHESIS GETS.  Everything above runs the
-  // behavioural product rtl/alu.sv gives iverilog; this runs the same vectors
+  // behavioural product rtl/mul.sv gives iverilog; this runs the same vectors
   // through the DSP instance and its parameters, in yosys's own model of the
   // cell, which is what would catch a register or an output select set wrong.
   const cells = have('yosys')
@@ -531,8 +531,8 @@ endmodule
   if (cells && existsSync(cells)) {
     writeFileSync('build/alu-tb.txt', aluRows);
     writeFileSync('build/alu-tb.sv', aluTb.replaceAll('\${WHICH}', ", with yosys's SB_MAC16 model"));
-    run('alu', ['-DCPU_CELLS', cells, `${RTL}/alu.sv`], 'alu-tb');
-  } else console.log("skip  rtl/alu.sv's SB_MAC16: yosys's ice40 cell models not found");
+    run('alu', ['-DCPU_CELLS', cells, `${RTL}/alu.sv`, `${RTL}/mul.sv`], 'alu-tb');
+  } else console.log("skip  rtl/mul.sv's SB_MAC16: yosys's ice40 cell models not found");
 
   // --- the compare unit on its own: cond neg mask lhs rhs want ------------------
   const cmp = [];

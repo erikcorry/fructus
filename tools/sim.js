@@ -595,7 +595,6 @@ export class Machine {
   microStep(at, e, trace) {
     const d = e.d, op = this.mem[at], b1 = this.mem[u16(at + 1)];
     this.pc = u16(at + d.nbytes);
-    if (this.micro.traps.has(op)) throw new Error(`0x${at.toString(16)}: ${d.insn.mnemonic}: the microcoded core has none: build without -mmul`);
     const value = d.insn.extra_cycles ? this.R[d.ops.a] : 0;
     ({ caps: this.caps, access: this.seenAt } = this.micro.cost(op, b1, { blit: this.blit, value }));
     this.bus0 = this.bus;

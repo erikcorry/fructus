@@ -175,7 +175,7 @@ endmodule
     end
 endmodule
 `);
-  await run('iverilog', ['-g2012', '-o', 'build/micro-trap-tb.vvp', `${RTL}/micro/cpu.sv`, `${RTL}/micro/rom.sv`, 'build/micro-trap-tb.sv']);
+  await run('iverilog', ['-g2012', '-o', 'build/micro-trap-tb.vvp', `${RTL}/micro/cpu.sv`, `${RTL}/micro/rom.sv`, `${RTL}/mul.sv`, 'build/micro-trap-tb.sv']);
   const stops = new Set([...(await run('vvp', ['build/micro-trap-tb.vvp'])).stdout.matchAll(/^T (\d+)$/gm)].map((x) => +x[1]));
   const none = microprogram(spec).traps, two = (v) => `0x${v.toString(16).padStart(2, '0')}`;
   const wrong = [...Array(256).keys()].filter((op) => stops.has(op) !== none.has(op));
@@ -210,7 +210,7 @@ endmodule
     end
 endmodule
 `);
-  await run('iverilog', ['-g2012', '-o', 'build/micro-wake-tb.vvp', `${RTL}/micro/cpu.sv`, `${RTL}/micro/rom.sv`, 'build/micro-wake-tb.sv']);
+  await run('iverilog', ['-g2012', '-o', 'build/micro-wake-tb.vvp', `${RTL}/micro/cpu.sv`, `${RTL}/micro/rom.sv`, `${RTL}/mul.sv`, 'build/micro-wake-tb.sv']);
   const woke = [...(await run('vvp', ['build/micro-wake-tb.vvp'])).stdout.matchAll(/^G (\w+)$/gm)].map((x) => x[1]).join(' ');
   const want = [0, VECTOR, 1, 'halted', IVECTORS[LINE], 2, 3, 'halted', IVECTORS[LINE], 4, 5, 'halted', 'halted'].join(' ');
   if (woke !== want) fail(`halt and interrupts: ran ${woke}, not ${want}`);
@@ -218,9 +218,17 @@ endmodule
 
   const outs = await Promise.all(runs.map(async ([, mode, defs]) => {
     const vvp = `build/micro-tb-${mode}.vvp`;
-    await run('iverilog', ['-g2012', ...defs, '-o', vvp, `${RTL}/micro/cpu.sv`, `${RTL}/micro/rom.sv`, 'build/micro-tb.sv']);
+    await run('iverilog', ['-g2012', ...defs, '-o', vvp, `${RTL}/micro/cpu.sv`, `${RTL}/micro/rom.sv`, `${RTL}/mul.sv`, 'build/micro-tb.sv']);
     return (await run('vvp', [vvp, `+mode=${mode}`], { encoding: 'utf8', maxBuffer: 1 << 29 })).stdout;
   }));
+  // AND AGAIN WITH THE SB_MAC16 THAT SYNTHESIS GETS, as tests/cpu-check.mjs
+  // does: yosys's own model of it checks rtl/mul.sv's parameters.
+  const CELLS = '/usr/share/yosys/ice40/cells_sim.v';
+  await run('iverilog', ['-g2012', '-DCPU_CELLS', '-o', 'build/micro-tb-cells.vvp', CELLS, `${RTL}/micro/cpu.sv`, `${RTL}/micro/rom.sv`, `${RTL}/mul.sv`, 'build/micro-tb.sv']);
+  const cells = (await run('vvp', ['build/micro-tb-cells.vvp', '+mode=0'], { encoding: 'utf8', maxBuffer: 1 << 29 })).stdout;
+  const trace = (text) => text.split('\n').filter((l) => !/\$finish/.test(l)).join('\n');
+  if (trace(cells) !== trace(outs[0])) fail("with yosys's SB_MAC16 it runs differently from the plain multiply");
+  else console.log("ok    the microcoded core runs the same with yosys's SB_MAC16");
   for (const [title, mode] of runs) {
     here = 0;
     const got = programs.map(() => ({ disp: [], acc: [], end: null }));

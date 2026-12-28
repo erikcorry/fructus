@@ -84,7 +84,7 @@ jobs:
           printf '#include <stdio.h>\nint main(void) { printf("hello %%d\\n", 6 * 7); return 0; }\n' > hello.c
           printf '#include <stdio.h>\nstruct A { virtual int f() { return 1; } };\nstruct B : A { int f() { return 2; } };\nint main() { A *a = new B; printf("hello %%d\\n", 40 + a->f()); delete a; return 0; }\n' > hello.cc
           fructus-elf-gcc -Os hello.c -o hello
-          fructus-elf-g++ -Os -mmul hello.cc -o hellox
+          fructus-elf-g++ -Os -mno-mul hello.cc -o hellox
           fcc -O2 hello.c -o hello2
           for b in hello hellox hello2; do
             out=$(fructus-run $b.bin)

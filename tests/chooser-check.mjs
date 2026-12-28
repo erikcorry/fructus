@@ -73,7 +73,7 @@ const DIR = 'build/chooser-check';
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
 const fcc = (...args) => execFileSync('tools/fcc', args, { stdio: 'inherit' });
-fcc('-Os', '-mmul', '-T', 'ld/fructus-writethru.ld', 'chooser/chooser.cc', 'terminal/font5.cc', '-o', `${DIR}/chooser`);
+fcc('-Os', '-T', 'ld/fructus-writethru.ld', 'chooser/chooser.cc', 'terminal/font5.cc', '-o', `${DIR}/chooser`);
 fcc('-O2', 'examples/display.c', '-o', `${DIR}/display`);
 fcc('-O2', 'examples/hello.c', '-o', `${DIR}/hello`);
 

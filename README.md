@@ -1,7 +1,7 @@
 # Fructus
 
 A 16-bit retrocomputer instruction set with an implementation of it as an FPGA
-soft-core running at about 30MHz that can take as few as 595 FPGA cells.  A toolchain
+soft-core running at about 30MHz that can take as few as 614 FPGA cells.  A toolchain
 that can compile C, C++, and Smalltalk.
 
 Ports of gcc, g++, gas, gcc, ld, objdump, and SOM are provided.
@@ -51,10 +51,9 @@ iCE40's DSPs. An optional dynamic branch predictor in block RAM.
 
 If performance is not so important to you, and all you need is a 16 bit CPU
 that can run C/C++, you can pick the micro implementation.  This core is only
-595 cells, and most ALU instructions take two cycles, so it runs at about half
-the speed. It has the full barrel shifter too, and runs the same instruction
-set, apart from the multiply instructions. gcc calls helper functions instead, so
-at the source level there is no difference.  This implementation leaves a lot
+614 cells, and most ALU instructions take two cycles, so it runs at about half
+the speed. It has the full barrel shifter and the multiply too, and runs the
+same programs.  This implementation leaves a lot
 of cells for your own FPGA structures, eg for unusual high speed peripheral
 protocols.
 

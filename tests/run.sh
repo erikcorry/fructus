@@ -264,18 +264,22 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
     done
     rm -f build/_as build/_as.bin
 
-    # --- -mmul, and only -mmul, uses the multiplier -------------------------
-    # A part without a DSP has no mul, so the compiler must not emit one
-    # unless asked; asked, the products must be right.  tests/mul.c checks
+    # --- the multiplier, and -mno-mul without it ----------------------------
+    # gcc uses mul by default.  A part without a DSP has none, so with
+    # -mno-mul the compiler must not emit one; either way the products must
+    # be right.  tests/mul.c checks
     # products of every width and divisions by constants against shift and
     # add, and each mode tests something different - mul and mulhu or mulhs
     # inline, the `_mul' helpers, reciprocals, or libgcc's shift-and-add.
-    if tools/fcc -O2 -S tests/mul.c -o - 2>/dev/null | grep -q -E '^[[:space:]]mul(h[su])?[[:space:]]'; then
-        printf 'FAIL  the compiler emits mul, mulhu or mulhs without -mmul\n'; fail=1
+    muls='^[[:space:]]mul(h[su])?[[:space:]]'
+    if tools/fcc -O2 -S tests/mul.c -o build/_mul.s 2>build/_err && grep -q -E "$muls" build/_mul.s \
+       && tools/fcc -O2 -mno-mul -S tests/mul.c -o build/_nomul.s 2>build/_err && ! grep -q -E "$muls" build/_nomul.s; then
+        printf 'ok    the compiler emits mul, mulhu and mulhs, and none with -mno-mul\n'
     else
-        printf 'ok    no mul, mulhu or mulhs without -mmul\n'
+        printf 'FAIL  the compiler emits no mul by default, or one with -mno-mul\n'; fail=1
     fi
-    for o in -O2 -Os "-O2 -mmul" "-Os -mmul"; do
+    rm -f build/_mul.s build/_nomul.s
+    for o in -O2 -Os "-O2 -mno-mul" "-Os -mno-mul"; do
         if tools/fcc $o tests/mul.c -o build/_mul 2>build/_err \
            && node tools/fcc-run.mjs build/_mul.bin; then
             printf 'ok    products and constant divisions are right at %s\n' "$o"
@@ -284,12 +288,21 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
             head -10 build/_err; fail=1
         fi
     done
-    # Linked without -mmul, nothing of libgcc's may reach the multiplier either.
-    tools/fcc -O2 tests/mul.c -o build/_mul 2>/dev/null
-    if fructus-elf-objdump -d build/_mul 2>/dev/null | grep -q -E '[[:space:]]mul(h[su])?[[:space:]]'; then
-        printf 'FAIL  a program built without -mmul links code that uses the multiplier\n'; fail=1
+    # Linked with -mno-mul, nothing of the libraries' may reach the multiplier
+    # either: not in a program, not anywhere in libsupc++, and in libgcc only
+    # in the routines whose names say so.
+    dis=build/cross-bin/fructus-elf-objdump
+    lm=$(tools/fcc -O2 -mno-mul tests/mul.c -o build/_mul 2>build/_err && $dis -d build/_mul | awk '
+           /^[0-9a-f]+ <.*>:$/ { n++ } /[ \t]mul(h[su])?[ \t]/ { bad++ } END { print (n > 5 ? bad + 0 : "none disassembled") }')
+    ls=$($dis -d build/gcc/fructus-elf/libstdc++-v3/libsupc++/.libs/libsupc++.a | awk '
+           /^[0-9a-f]+ <.*>:$/ { n++ } /[ \t]mul(h[su])?[ \t]/ { bad++ } END { print (n > 5 ? bad + 0 : "none disassembled") }')
+    lg=$($dis -d build/gcc/fructus-elf/libgcc/libgcc.a | awk '
+           /^[0-9a-f]+ <.*>:$/ { n++; f = $2 } /[ \t]mul(h[su])?[ \t]/ && f !~ /_mul[>.]|__recip_mul/ { print f }
+           END { if (n <= 5) print "none disassembled" }' | sort -u | tr '\n' ' ')
+    if [ "$lm" = 0 ] && [ "$ls" = 0 ] && [ -z "$lg" ]; then
+        printf 'ok    nothing linked with -mno-mul uses the multiplier\n'
     else
-        printf 'ok    nothing linked without -mmul uses the multiplier\n'
+        printf 'FAIL  the multiplier with -mno-mul: a program %s, libsupc++ %s, libgcc: %s\n' "$lm" "$ls" "$lg"; fail=1
     fi
     rm -f build/_mul build/_mul.bin
 
@@ -428,7 +441,7 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
     printf '\t.text\n\tret\n\t.p2align 2\n\tret\n' > build/_pad.s
     if build/cross-bin/fructus-elf-as build/_pad.s -o build/_pad.o 2>build/_err \
        && [ "$(build/cross-bin/fructus-elf-objdump -d build/_pad.o | grep -c 'nop$')" = 3 ] \
-       && tools/fcc -O2 -mmul -falign-loops=2 tests/mul.c -o build/_al 2>>build/_err \
+       && tools/fcc -O2 -falign-loops=2 tests/mul.c -o build/_al 2>>build/_err \
        && node tools/fcc-run.mjs build/_al.bin; then
         printf 'ok    gas pads code with nop, and -falign-loops code runs\n'
     else
@@ -570,9 +583,9 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
     # --- 32-bit division, against its own identity --------------------------
     # tests/div32.c needs no reference implementation: a quotient and
     # remainder are right exactly when a == q * b + r and r < b, and the
-    # multiply that checks it shares no code with the division.  With -mmul
-    # the divisions are lib1funcs.s's `_mul' routines instead of the C.
-    for o in -O2 -O0 "-O2 -mmul"; do
+    # multiply that checks it shares no code with the division.  The
+    # divisions are lib1funcs.s's `_mul' routines, and with -mno-mul the C.
+    for o in -O2 -O0 "-O2 -mno-mul"; do
         if tools/fcc $o tests/div32.c -o build/_d32 2>build/_err \
            && node tools/fcc-run.mjs build/_d32.bin; then
             printf 'ok    32-bit division at %s\n' "$o"
@@ -585,8 +598,8 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
 
     # --- 64-bit division, the same way ---------------------------------------
     # tests/div64.c reaches each path of libgcc's hand-written __udivmoddi4,
-    # and with -mmul checks __udivmoddi4_mul's with __muldi3_mul's products.
-    for o in -O2 -O0 "-O2 -mmul"; do
+    # with -mno-mul, and __udivmoddi4_mul's with __muldi3_mul's products without.
+    for o in -O2 -O0 "-O2 -mno-mul"; do
         if tools/fcc $o tests/div64.c -o build/_d64 2>build/_err \
            && node tools/fcc-run.mjs build/_d64.bin; then
             printf 'ok    64-bit division at %s\n' "$o"

@@ -129,7 +129,7 @@ cp -R node_modules/smol-toml "$D$P/node_modules/"
 # tools/*.js are ES modules, which node decides from the nearest package.json.
 printf '{ "type": "module", "private": true }\n' > "$D$P/package.json"
 
-# The C library, both -mmul settings, built by tools/fcc itself with the
+# The C library, with the multiplier and without, built by tools/fcc itself with the
 # compiler just staged (FCC_BUILD_LIBC: see tools/fcc), and then the first
 # programs it compiles, run on the simulator: if the staged tree is missing a
 # file either needs, it shows here and not on someone else's machine.
@@ -138,13 +138,13 @@ mkdir -p "$S"
 printf '#include <stdio.h>\nint main(void) { printf("hello %%d\\n", 6 * 7); return 0; }\n' > "$S/hello.c"
 printf '#include <stdio.h>\nstruct A { virtual int f() { return 1; } };\nstruct B : A { int f() { return 2; } };\nint main() { A *a = new B; printf("hello %%d\\n", 40 + a->f()); delete a; return 0; }\n' > "$S/hello.cc"
 FCC_BUILD_LIBC=1 "$D$P/tools/fcc" -Os "$S/hello.c" -o "$S/hello"
-FCC_BUILD_LIBC=1 "$D$P/tools/fcc" -Os -mmul "$S/hello.cc" -o "$S/hellox"
+FCC_BUILD_LIBC=1 "$D$P/tools/fcc" -Os -mno-mul "$S/hello.cc" -o "$S/hellox"
 for b in hello hellox; do
     out=$(node "$D$P/tools/fcc-run.mjs" "$S/$b.bin")
     [ "$out" = "hello 42" ] || { echo "smoke test $b: got '$out'"; exit 1; }
 done
 # Only the two archives and two crt0s stay; the rest is the recipe's working.
-for d in "$D$P/lib/crt" "$D$P/lib/crt/mmul"; do
+for d in "$D$P/lib/crt" "$D$P/lib/crt/no-mul"; do
     find "$d" -maxdepth 1 -type f ! -name libc.a ! -name crt0.o -delete
 done
 

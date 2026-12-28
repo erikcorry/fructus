@@ -139,7 +139,7 @@ run-c file *flags='-O2':
 torture *args='-O2':
     @node tools/torture.mjs {{args}}
 
-# CoreMark on the simulator, at -Os and -O2 with and without -mmul: the
+# CoreMark on the simulator, at -Os and -O2, each with and without -mno-mul: the
 # figures in the README.  Each build runs ten seconds of a 30 MHz clock, as
 # EEMBC's rules ask - about seven minutes in all.  `just coremark 3' runs
 # three iterations instead, the same CoreMark/MHz in seconds, which EEMBC's
@@ -149,13 +149,13 @@ coremark *args:
 
 # The SPEC stand-ins on the simulator - espresso, eqntott, compress and jpeg,
 # each checked against the host's output - in about a minute.  `just spec92
-# -mmul jpeg' runs one with the multiplier; tests/spec92/README.md says what
+# -mno-mul jpeg' runs one without the multiplier; tests/spec92/README.md says what
 # they are.
 spec92 *args:
     @bash tests/spec92/run.sh {{args}}
 
 # FructusMark: CoreMark, SOM++'s DeltaBlue and Richards, and the SPEC
-# stand-ins, as one score against -Os -mmul's 100, eight at once - `just
+# stand-ins, as one score against -Os's 100 at the baseline, eight at once - `just
 # fructusmark -O2', `--no-mul' or `-j 4' for the others, about a minute and
 # a half each.  tests/fructusmark/README.md has the rules.
 fructusmark *args:
@@ -245,7 +245,7 @@ flash-image build prog out *args:
 # simulator, or with `just chooser a-chooser' the bitstream too, for iceprog,
 # and other bitstreams after it: `just chooser b-chooser --slot 1 b-game'.
 chooser build="none" *slots:
-    tools/fcc -Os -mmul -T ld/fructus-writethru.ld chooser/chooser.cc terminal/font5.cc -o build/chooser
+    tools/fcc -Os -T ld/fructus-writethru.ld chooser/chooser.cc terminal/font5.cc -o build/chooser
     tools/fcc -Os -T ld/fructus-writethru.ld -Iterminal terminal/main.cc terminal/terminal.cc \
       terminal/keys.cc terminal/mouse.cc terminal/label.cc terminal/decompose.cc terminal/font.cc \
       terminal/row.cc terminal/bidi.cc -o build/terminal

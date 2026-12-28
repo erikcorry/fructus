@@ -1363,7 +1363,7 @@ values = [15, 0, 1, 2, 3, 4, 6, 8]
 #   they shared mov's, three constants and eight operations in eight opcodes.
 #   Nothing about that was wrong, but the two have nothing to do with each other
 #   and the row read as two half-rows.  mul held the ALU group's shape around
-#   them, +0, +1 and +6/+7, until the -mmul instructions moved to a block of
+#   them, +0, +1 and +6/+7, until the multiply instructions moved to a block of
 #   their own at 0xb8.  The mov constants took the row's other columns when
 #   the memory rows moved up to make room for a second row of one-byte
 #   opcodes.
@@ -1572,7 +1572,7 @@ values = [15, 0, 1, 2, 3, 4, 6, 8]
 #   1100_111b                mulhs rd, ra, rb          2 bytes
 #   1101_0000 .. 1111_1111   -- free, 48 slots
 #
-#   0xb8 .. 0xcf IS -mmul, ALL OF IT: the three instructions that need the
+#   0xb8 .. 0xcf IS THE MULTIPLIES, ALL OF IT: the three instructions that need the
 #   SB_MAC16s, in one block above 0x80 and away from the base instruction set,
 #   since they are optional - a part without the DSPs leaves the block empty
 #   rather than holes in the rows the base set uses.  mul keeps the ALU
@@ -1618,7 +1618,7 @@ values = [15, 0, 1, 2, 3, 4, 6, 8]
 #
 #   0111_1xxx                iseq / isset               see above
 #
-#   1011_1xxx .. 1100_1xxx   -mmul: mul, mulhu, mulhs   see above
+#   1011_1xxx .. 1100_1xxx   mul, mulhu, mulhs   see above
 #   1101_xxxx .. 1111_xxxx   otherwise free, 48 opcodes
 #
 # Note how cheap the one-byte two-register block is: `01dddsss` costs a quarter
@@ -2765,7 +2765,7 @@ extra_cycles = 1
   encoding = "0011_0011  10aa_addd"
 
 # --- mul ---------------------------------------------------------------------
-# The low sixteen bits of a product, at the head of the -mmul block with the
+# The low sixteen bits of a product, at the head of the multiplies' block with the
 # ALU group's shapes: +0 imm5, +1 imm10, +6/+7 three registers.  There is no
 # imm3 form and no mask forms, because a power of two is a shift and a mask
 # is nothing to multiply by.
@@ -2782,7 +2782,7 @@ extra_cycles = 1
 # THE PRODUCT IS AN SB_MAC16's, AND IT IS REGISTERED.  The DSP's own register
 # sits after the adder that combines its four 8x8 partial products, so the
 # whole multiply happens in a mul's first ALU cycle and its second reads a
-# register.  See rtl/alu.sv for why the DSP is instantiated.  A single-cycle
+# register.  See rtl/mul.sv for why the DSP is instantiated.  A single-cycle
 # multiply would be the deepest path in the machine: flop to DSP to flop
 # measures about 16 ns under icetime, half of it routing to and from the
 # DSP's column.  So each form takes two cycles.
@@ -2793,7 +2793,7 @@ extra_cycles = 1
 # nextpnr-ice40 0.7 DOES NOT TIME THROUGH SB_MAC16, so `just speed` cannot see
 # this path at all; icetime can.
 #
-# GCC USES IT WITH -mmul, which is off by default: a part without the DSP has
+# GCC USES IT unless told -mno-mul, which is for a part without the DSP: it has
 # no mul, and a multiply in C is then a call to libgcc's __mulhi3.
 
 [[insn]]
@@ -2858,7 +2858,7 @@ extra_cycles = 1
 # use for - says which half.  Its three bits go straight to the OLOAD pins of
 # two SB_MAC16s, one unsigned and one signed, and each half that is not
 # wanted loads zero into its output register in place of the product; the
-# ALU's op 14 is the three halves OR'd.  See rtl/alu.sv.
+# ALU's op 14 is the three halves OR'd.  See rtl/mul.sv.
 
 [[insn]]
 mnemonic = "mulhu"

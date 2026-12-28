@@ -2,10 +2,8 @@
 // cpu.sv - the microcoded processor: a sixth of the cells, half the speed
 // =============================================================================
 //
-// THE SAME MACHINE AS rtl/cpu.sv TO A PROGRAM, but for three things:
+// THE SAME MACHINE AS rtl/cpu.sv TO A PROGRAM, but for two things:
 //
-//   no multiply     mul, mulhu and mulhs set `trapped', as an empty opcode
-//                   does.  Programs are built without -mmul.
 //   a byte at a time  every access is of one byte, so a word that something
 //                   else writes, or an interrupt's handler, is no more atomic
 //                   than its instruction makes it.  A device's register is
@@ -22,8 +20,8 @@
 // so a dispatch is a ROM read like any other.  A word says what its cycle
 // does and what the three register ports read for the next.
 // tools/micro.js has the microprogram; tools/gen-micro.js writes rom.sv, and
-// with --list prints it.  The word is 81 bits, of which the ROM holds 32, in
-// four block RAMs, and LUTs behind it make the rest from those: all 81 took
+// with --list prints it.  The word is 84 bits, of which the ROM holds 32, in
+// four block RAMs, and LUTs behind it make the rest from those: all 81 it had then took
 // three more, which the builds with HDMI and sound have not got.  The entry word of an instruction of two bytes runs
 // with byte 1 on the bus, and reads the operands byte 1 names straight from
 // it, so `add rd, ra, rb' is two cycles.
@@ -47,6 +45,10 @@
 // in and comes out reversed.  Reversed one way only is bitrev.  Doing it in
 // passes would save some 40 cells, and cost about 5% of the speed.
 //
+// THE PRODUCT IS rtl/mul.sv's, two SB_MAC16s, and is OR'd into what is written.
+// Their output registers are 0 but in the cycle after a word that asks for a
+// half, so it needs no select, only a LUT a bit: 19 cells in all.
+//
 // THE VERDICT GOES INTO A FLOP, `t', and nothing else: a microcode branch, a
 // taken branch's, or a carry in, which makes iseq, isset and ishi.  The
 // longest path of the processor alone is the one to it, through the adder
@@ -67,17 +69,18 @@
 // late, so that a load reading them a cycle apart reads one number.
 //
 // WHAT IT MEASURES, 2026-12-28, beside rtl/cpu.sv on the same tree; medians
-// and best of sixteen seeds of tools/speed.mjs, and tests/fructusmark on
-// programs without multiplies, at equal clocks:
+// and best of sixteen seeds of tools/speed.mjs, and tests/fructusmark at equal
+// clocks.  Each has two SB_MAC16s:
 //
 //                          this                     rtl/cpu.sv
-//   alone                  501 cells, 8 RAMs        2904 cells, 8 RAMs
-//                          29.20 MHz, best 30.3     30.13 MHz, best 31.0
-//   --boot: 64 KB and      595 cells, 8 RAMs        2984 cells, 8 RAMs
-//     rtl/spiboot.sv       28.19 MHz, best 29.9     29.79 MHz, best 30.6
-//   in --system            1997 cells, 16 RAMs      4538 cells, 16 RAMs
-//                          28.36 MHz, best 29.3     28.76 MHz, best 30.1
-//   FructusMark -Os        54.7                     99.9
+//   alone                  522 cells, 8 RAMs        2904 cells, 8 RAMs
+//                          27.98 MHz, best 29.4     30.13 MHz, best 31.0
+//   --boot: 64 KB and      614 cells, 8 RAMs        2984 cells, 8 RAMs
+//     rtl/spiboot.sv       27.88 MHz, best 28.9     29.79 MHz, best 30.6
+//   in --system            2025 cells, 16 RAMs      4538 cells, 16 RAMs
+//                          27.47 MHz, best 28.9     28.76 MHz, best 30.1
+//   FructusMark -Os        71.3                     136.4
+//     with -mno-mul        54.7                     99.9
 // =============================================================================
 `include "rtl/isa.svh"
 module cpu (
@@ -107,7 +110,7 @@ module cpu (
     // --- the microprogram -----------------------------------------------------
     wire [7:0] next;
     wire disp, brt, halt, trap, fetch, irl, dl, asel, data, we, hi, full;
-    wire ah, a3, af, bh, b8, ch, cb, w3, w2, wlo, whi, lgc, c1, ct, ws, sh, srev, sleft, sfill, late, iel;
+    wire ah, a3, af, bh, b8, ch, cb, w3, w2, wlo, whi, lgc, c1, ct, ws, sh, srev, sleft, sfill, late, iel, pl, pu, ps;
     wire [2:0] cj, al;
     wire [5:0] br, wk;
     wire [9:0] bx;
@@ -117,7 +120,7 @@ module cpu (
     ucode u (.clk, .addr(uaddr), .next, .disp, .brt, .halt, .trap, .cj, .fetch, .irl, .dl, .asel, .data,
              .we, .hi, .full, .ah, .a3, .af, .al, .bh, .b8, .br, .bx, .ch, .cb, .w3, .wk, .w2,
              .wlo, .whi, .op, .lgc, .c1, .ct, .ws, .sh, .srev, .sleft, .sfill, .mlo, .mhi, .late,
-             .cc, .ccl, .iel, .spare());
+             .cc, .ccl, .iel, .pl, .pu, .ps, .spare());
 
     logic t, ie, gq;
     logic [7:0] ir;
@@ -236,7 +239,9 @@ module cpu (
     logic [15:0] pc;
     wire  [15:0] m = {(mhi[0] ? dbus : 8'd0) | (mhi[1] ? pc[15:8] : 8'd0),
                       (mlo[0] ? dbus : 8'd0) | (mlo[1] ? pc[7:0]  : 8'd0)};
-    assign w = ws ? sum : sr | m;
+    wire  [15:0] prod;               // 0 but in the cycle after a word with pl, pu or ps
+    mul mu (.clk, .a, .b, .z({~ps, ~pu, ~pl}), .p(prod));
+    assign w = ws ? sum : sr | m | prod;
 
     // --- the verdict --------------------------------------------------------------------
     wire [3:0] tab;

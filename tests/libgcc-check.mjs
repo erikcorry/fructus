@@ -101,7 +101,7 @@ for (let i = 0; i < 2500; i++) pairs.push([r16(), r16()]);
 }
 
 // --- the `_mul' routines, which use the multiplier ---------------------------
-// What gcc -mmul calls.  The sim has mul and mulhu, so they run here like
+// What gcc calls unless told -mno-mul.  The sim has mul and mulhu, so they run here like
 // the rest.  __mulsi3_mul has no branch, so besides the products, the timing
 // is checked to be the same for every operand - a branch slipped in would
 // show.
@@ -393,8 +393,8 @@ for (let i = 0; i < 2500; i++) pairs.push([r16(), r16()]);
   console.log(`ok    the four division helpers: ${signed.length} signed pairs, 2000 unsigned`);
 }
 
-// --- __recip_mul, for the -mmul divisions ------------------------------------
-// The 2/1 reciprocal every wide -mmul division starts from: v = floor((2^32 -
+// --- __recip_mul, for the divisions that use the multiplier ------------------------------------
+// The 2/1 reciprocal every wide one of them starts from: v = floor((2^32 -
 // 1) / d) - 2^16 for d with its top bit set.  Its table, Newton step and
 // count must land exactly for EVERY such d, so all 32768 are tried, with
 // every register but r5 and lr kept.  A clear top bit is set first, so a
@@ -420,7 +420,7 @@ for (let i = 0; i < 2500; i++) pairs.push([r16(), r16()]);
 
 // --- 32-bit division with __recip_mul ----------------------------------------------
 // __udivmodsi4_mul returns the quotient in r0:r1 and the remainder in r2:r3,
-// and is the libfunc gcc -mmul calls for both of a 32-bit / and %.  The cases
+// and is the libfunc gcc calls for both of a 32-bit / and %.  The cases
 // reach every divisor width - the width picks between the two-step 2/1 path
 // and the one-step 3/2 one - with dividends that are exact multiples, one
 // either side of them, and narrower than their divisors.

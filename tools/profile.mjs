@@ -41,7 +41,7 @@
 //
 // CoreMark's timed part, -Os against -O2:
 //
-//   F='-mmul -g -DITERATIONS=10 -Wno-format'
+//   F='-g -DITERATIONS=10 -Wno-format'
 //   tools/fcc -Os $F tests/coremark/core_*.c -o build/cm-Os
 //   tools/fcc -O2 $F tests/coremark/core_*.c -o build/cm-O2
 //   just profile --from start_time --to stop_time --per 10 \

@@ -1,4 +1,4 @@
-# FructusMark baseline, -Os -mmul: name bytes cycles
+# FructusMark baseline, -Os: name bytes cycles
 # c3fe429 2026-10-17 
 # SOMpp fructusmark 474af548
 coremark 8240 1069948

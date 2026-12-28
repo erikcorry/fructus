@@ -15,9 +15,9 @@
 ;       __umulhisi3     16 x 16 -> 32     unsigned widening
 ;       __mulhisi3      16 x 16 -> 32     signed widening
 ;
-; which it does, with __umulsidi3 for 32 x 32 -> 64 as well.  With -mmul a
-; 16 x 16 -> 32 is two instructions inline, and the wider products call the
-; `_mul' routines instead, which are built from the multiplier - see WITH
+; which it does, with __umulsidi3 for 32 x 32 -> 64 as well.  A processor with
+; mul needs none of them: a 16 x 16 -> 32 is two instructions inline, and the
+; wider products call the `_mul' routines instead, which are built from the multiplier - see WITH
 ; THE MULTIPLIER below.
 ;
 ; There is no divide instruction either, so the same again for division:
@@ -36,12 +36,12 @@
 ;
 ;       __udivdi3  __umoddi3  __udivmoddi4  __divdi3  __moddi3  __divmoddi4
 ;
-; With -mmul gcc calls `_mul' versions of the wider ones instead:
+; Unless told -mno-mul gcc calls `_mul' versions of the wider ones instead:
 ; __udivmodsi4_mul and four 32-bit helpers - so that 32-bit division is
 ; assembly too, there - and the six 64-bit ones, all built on __recip_mul.
 ; Like the products' `_mul' routines they are separate names because this
-; library is built once, without -mmul, and has to run on a part with no
-; multiplier.  16 bits keeps __udivmodhi4 under -mmul: its loop beats a
+; library is built once, with -mno-mul, and has to run on a part with no
+; multiplier.  16 bits keeps __udivmodhi4 either way: its loop beats a
 ; reciprocal and its correction for any quotient under about 200.
 ;
 ; And the shifts by a variable count, at the end of the file:
@@ -414,14 +414,14 @@ __umulsidi3:
         jmp     __umulhisi3             ; 5
 
 ; ============================================================================
-; WITH THE MULTIPLIER - what gcc -mmul calls instead
+; WITH THE MULTIPLIER - what gcc calls unless told -mno-mul
 ; ============================================================================
 ; mul is the low half of a 16 x 16 product and mulhu the high, so a part with
 ; a multiplier makes a 16 x 16 -> 32 in two instructions, and gcc puts those
 ; inline.  Anything wider still has helpers - just much faster ones.  They
 ; have names of their own rather than replacing the routines above: this
-; library is built once, without -mmul, and has to run on a part without
-; one.  A program built with -mmul calls these; --gc-sections drops the rest.
+; library is built once, with -mno-mul, and has to run on a part without
+; one.  A program calls these or the others; --gc-sections drops the rest.
 ;
 ;       __mulsi3_mul        32 x 32 -> 32            13 bytes  15 cycles
 ;       __umulsidi3_mul     32 x 32 -> 64 unsigned   75 bytes  18, or 46 on average
@@ -674,7 +674,7 @@ __udivmodhi4:
 ;       d in r5, its top bit set        ->      v in r5
 ;
 ; Moller and Granlund's 2/1 reciprocal, v = floor((2^32 - 1) / d) - 2^16,
-; for the -mmul divisions below.  Every register but r5 and lr is kept, so a
+; for the divisions below that use it.  Every register but r5 and lr is kept, so a
 ; division calls it with what it holds around it.  It replaced the recip
 ; instruction, whose unit cost 204 cells, a block RAM and two DSPs, for about
 ; 75 more cycles a 64-bit division.
@@ -834,12 +834,12 @@ __modhi3:
         ret                             ; 5
 
 ; ============================================================================
-; __udivmodsi4_mul - 32 / 32 -> quotient and remainder, unsigned, -mmul version
+; __udivmodsi4_mul - 32 / 32 -> quotient and remainder, unsigned, with the multiplier
 ; ============================================================================
 ;       n in r0:r1, d in r2:r3          ->      quotient in r0:r1,
 ;                                               remainder in r2:r3
 ;
-; Both results in one 64-bit return, which is what gcc -mmul registers as
+; Both results in one 64-bit return, which is what gcc registers as
 ; the SImode udivmod libfunc: `x / y' and `x % y' on a long are one call.
 ; Four argument registers, so this owns r0-r3 and r5, and saves r4 and lr.
 ;
@@ -1049,7 +1049,7 @@ __udivmodsi4_mul:
 
 
 ; ============================================================================
-; The 32-bit helpers GCC calls, -mmul versions
+; The 32-bit helpers GCC calls, with the multiplier
 ; ============================================================================
 ; Four arguments, so r2 and r3 are the callee's: __udivsi3_mul is a tail
 ; call, and the signed pair carry their sign in r4, which they save.  The
@@ -1178,7 +1178,7 @@ __modsi3_mul:
 ; ----------------------------------------------------------------------------
 ;       divisor bits        1-16       17-32      33-48      49-64
 ;       here                1213-1332  2476-2816  1414-1761  611-891
-;       -mmul, below        288-302    363-369    527-534    392-402
+;       with mul, below     288-302    363-369    527-534    392-402
 ;       libgcc2.c's         ~4100      ~3000      ~3300      1600-2600
 ;
 ; The range is over the widths in each column, 30 dividends a width, on the
@@ -1536,7 +1536,7 @@ __moddi3:
         ret                             ; 5
 
 ; ============================================================================
-; 64-bit division with the reciprocal, for -mmul
+; 64-bit division with the reciprocal, by the multiplier
 ; ============================================================================
 ;       __udivdi3_mul  __umoddi3_mul  __udivmoddi4_mul      unsigned
 ;       __divdi3_mul   __moddi3_mul   __divmoddi4_mul       signed

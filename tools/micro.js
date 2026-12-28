@@ -114,6 +114,9 @@ const FIELDS = {
   cc:    [2, null, 't\'s condition: 0 byte 1\'s cond3, 1 byte 1\'s condimm5, 2 ccl'],
   ccl:   [4, null, '... {neg, cond3}'],
   iel:   [1, 0, 'ie takes the sum\'s bit 0'],
+  pl:    [1, null, 'the next cycle has the product of A and B: its low half'],
+  pu:    [1, null, '... its high half, unsigned'],
+  ps:    [1, null, '... or signed'],
 };
 const rom = new Array(512).fill(null), note = new Array(512).fill('');
 
@@ -151,6 +154,7 @@ const ALU = {
   lsr: { ws: 0, sh: 1, srev: 0, sleft: 0, sfill: 0, mlo: 0, mhi: 0 },
   asr: { ws: 0, sh: 1, srev: 0, sleft: 0, sfill: 1, mlo: 0, mhi: 0 },
   rev: { ws: 0, sh: 1, srev: 1, sleft: 0, sfill: 0, mlo: 0, mhi: 0 },
+  prod: { ws: 0, sh: 0, mlo: 0, mhi: 0 },
   bus: { ws: 0, sh: 0, mlo: 1, mhi: 1 }, zext: { ws: 0, sh: 0, mlo: 1, mhi: 0 }, pc: { ws: 0, sh: 0, mlo: 2, mhi: 2 },
 };
 const COND = { eq: 4, ne: 5, lo: 1, hs: 9 };   // hs: not lo.  B - A borrows on lo
@@ -210,6 +214,13 @@ for (const op of ['add', 'rsb', 'xor', 'or', 'and', 'shl', 'lsr', 'asr'])
 // A three-byte form's second byte: imm10's table is read as it arrives.
 for (const op of ['add', 'rsb', 'xor', 'or', 'and', 'shl', 'lsr', 'asr'])
   u(`i.${op}`, { fetch: 1, A: 'hold', B: 'imm10', to: `x.${op}` }, `byte 2, then ${op}`);
+
+// THE PRODUCTS: rtl/mul.sv's registers take one half of A * B, and the next
+// word writes it.  Three cycles, and four with an imm10.
+u('x.mul', { W: [RD, 'prod'], disp: 1 }, 'rd = the product');
+for (const [n, half] of [['mul', 'pl'], ['mulhu', 'pu'], ['mulhs', 'ps']])
+  u(`f.${n}`, { pl: 0, pu: 0, ps: 0, [half]: 1, to: 'x.mul' }, `${n}: the product`);
+u('i.mul', { fetch: 1, A: 'hold', B: 'imm10', to: 'f.mul' }, 'byte 2, then mul');
 
 // iseq, isset and ishi: the flag, then the flag as a carry into 0 + 0.
 u('x.t', { W: [RD, 'addt'], disp: 1 }, 'rd = t');
@@ -392,13 +403,14 @@ u('boot8', { to: "rst'" });
 // One an opcode, from the spec's own words for what it does.  The cycle an
 // entry word runs in is byte 1's, on the bus: a register it names is read off
 // the bus.  A one-byte form's registers are the word's.
-const MUL = new Set(['mul', 'mulhu', 'mulhs']);
 const ALUOF = [[/^R\[d\] = R\[a\] \+/, 'add'], [/^R\[d\] = (R\[b\]|imm) - R\[a\]/, 'rsb'], [/^R\[d\] = R\[a\] \^/, 'xor'],
   [/^R\[d\] = R\[a\] \|/, 'or'], [/^R\[d\] = R\[a\] & \(?(R|imm)/, 'and'], [/^R\[d\] = imm$/, 'or'],
   [/^R\[d\] = shl/, 'shl'], [/^R\[d\] = lsr/, 'lsr'], [/^R\[d\] = asr/, 'asr'],
   [/^R\[d\] = R\[a\] == /, 'iseq'], [/^R\[d\] = \(R\[a\] & mask\) != 0/, 'isset'], [/^R\[d\] = R\[a\] > R\[b\]/, 'ishi'],
-  [/^R\[d\] = \(\(/, 'movhi']];
-const FLAGGED = new Set(['iseq', 'isset', 'ishi']);
+  [/^R\[d\] = \(\(/, 'movhi'],
+  [/^R\[d\] = R\[a\] \*/, 'mul'], [/^R\[d\] = mulhu/, 'mulhu'], [/^R\[d\] = mulhs/, 'mulhs']];
+// Those with a word between the entry's and the last: a flag's, or a product's.
+const TWO = new Set(['iseq', 'isset', 'ishi', 'mul', 'mulhu', 'mulhs']);
 const tableOf = (d, op) => {
   const ty = Object.values(d.form.fields ?? {}).map((f) => f.split(':')[1].replace(/\[.*$/, '')).find((x) => x !== 'off8' && x !== 'cond3');
   if (ty === 'reg') return ['regs', op & 1];
@@ -419,7 +431,7 @@ const trapped = [];
 for (let op = 0; op < 256; op++) {
   let d = null;
   for (let b1 = 0; b1 < 256 && !d; b1++) d = decode(dec, [op, b1, 0], 0);
-  if (!d || MUL.has(d.insn.mnemonic)) { E(op, { to: 'trap' }, 'trap'); trapped.push(op); continue; }
+  if (!d) { E(op, { to: 'trap' }, 'trap'); trapped.push(op); continue; }
   const sem = d.insn.semantics ?? '', n = d.nbytes, text = `${d.insn.mnemonic}/${d.form.name ?? ''}`;
   const f1 = n > 1 ? { fetch: 1 } : {};
   const regOf = (name) => n === 1 ? d.ops[name] : field1(d, name);
@@ -494,7 +506,7 @@ for (let op = 0; op < 256; op++) {
   }
   // Two-register forms with a table of 32 name one register, rd's: both.
   const B = tableOf(d, op), a = mov ? ZERO : /iiiiiddd$/.test(d.form.encoding.replace(/_/g, '')) ? RD : field1(d, 'a');
-  E(op, { ...f1, A: a, ...(B === 'imm10' ? {} : { B }), to: B === 'imm10' ? `i.${alu}` : alu === 'movhi' ? 'movhi' : FLAGGED.has(alu) ? `f.${alu}` : `x.${alu}` }, text);
+  E(op, { ...f1, A: a, ...(B === 'imm10' ? {} : { B }), to: B === 'imm10' ? `i.${alu}` : alu === 'movhi' ? 'movhi' : TWO.has(alu) ? `f.${alu}` : `x.${alu}` }, text);
 }
 if (!at.has('x.or.5')) u('x.or.5', { W: [R5, 'or'], disp: 1 }, 'r5 = A | B');
 
@@ -527,6 +539,16 @@ for (const [a, name] of uses) {
   f.next = at.get(name) & 255;
   if (f.cj && (f.next & 1)) throw new Error(`${note[a]}: a conditional next that is odd`);
 }
+
+// NO PRODUCT BUT THE ONE ASKED FOR.  What is written is the sum, or the OR of
+// everything else, the product too, so the word before one that writes, and
+// not the sum, has all three halves 0.  After a dispatch that may be any
+// opcode's entry word.  Everywhere else they are x, for the columns' sake.
+rom.forEach((f) => {
+  if (!f || f.pl !== undefined) return;
+  const then = f.next === undefined ? [] : [256 | f.next, ...(f.cj ? [256 | f.next | 1] : [])];
+  if (f.disp || f.halt || then.some((a) => (rom[a].wlo || rom[a].whi) && !rom[a].ws)) f.pl = f.pu = f.ps = 0;
+});
 
 // A SECOND BYTE IS A SUM WITH CARRY IN, and nothing else with a data address
 // is: rtl/micro/cpu.sv tells the two apart by it.

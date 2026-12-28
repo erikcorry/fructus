@@ -3,7 +3,7 @@
 # run.sh - the SPECint92 stand-ins on the simulator
 # =============================================================================
 #
-#   tests/spec92/run.sh [-v] [-O2|-Os|...] [-mmul|-m...] [benchmark ...]
+#   tests/spec92/run.sh [-v] [-O2|-Os|...] [-mno-mul|-m...] [benchmark ...]
 #
 # Builds each benchmark twice from the same sources: for the host with the
 # system's gcc, which makes the reference output, and for Fructus with
@@ -11,7 +11,7 @@
 # its console output is the host's byte for byte, as SPEC's harness compares
 # each run's output with the reference.  Prints the image's bytes and the
 # run's cycles.  -v shows the output; the optimisation level is -Os unless
-# one is given, and -m options, such as -mmul for the multiplier, go to every
+# one is given, and -m options, such as -mno-mul for a part without the multiplier, go to every
 # Fructus compile.  With no names it runs them all.
 #
 # THE SOURCES are the programs SPEC took, or their nearest open relatives;
@@ -21,7 +21,7 @@
 # ours, and modern C.
 #
 # THE DEFAULT LEVEL IS -Os, FructusMark's standard one.  Every benchmark also
-# fits at -O2, with and without -mmul.
+# fits at -O2, with and without -mno-mul.
 #
 # THE CYCLES are the simulator's total from --stats: the whole run, start-up
 # and printing included, as SPEC timed the whole process.
@@ -129,7 +129,8 @@ for b in $names; do
   [ -n "$fobj" ] || exit 1
   flib=$(compile "$root/tools/fcc" "$opt $mflags $SECT $LIB $flags" "$d/fructus" "$here/common/mio.c" "$here/common/qsort.c")
   rm -f "$d/fructus/libspec92.a"; "$root/build/binutils/binutils/ar" rcs "$d/fructus/libspec92.a" $flib
-  "$root/tools/fcc" $fobj "$d/fructus/libspec92.a" -Wl,--gc-sections $ldflags -o "$d/prog"
+  # -mno-mul at the link too: it picks the C library.
+  "$root/tools/fcc" $mflags $fobj "$d/fructus/libspec92.a" -Wl,--gc-sections $ldflags -o "$d/prog"
   node "$root/tools/fcc-run.mjs" "$d/prog.bin" --max 4e9 --stats \
     > "$d/output" 2> "$d/stats" || true
 

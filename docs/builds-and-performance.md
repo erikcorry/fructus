@@ -2,8 +2,8 @@
 
 ## Builds
 
-Various configurations of Fructus are possible. With or without mul instructions,
-and with a performance or micro core (see below). There is support for various
+Various configurations of Fructus are possible, with a performance or micro
+core (see below). There is support for various
 IO engines and peripheral buses.
 
 Not all features fit in the FPGA at once with the performance core, so there are several
@@ -84,7 +84,7 @@ need. To build one:
 
 ```sh
 just bitstream b-game          # build/bitstreams/b-game.bin, and b-game.txt
-tools/fcc -Os -mmul game.cpp -o build/game
+tools/fcc -Os game.cpp -o build/game
 just flash-image b-game build/game.bin build/flash.bin
 iceprog build/flash.bin        # Model A, through its FT2232H
 ```
@@ -128,14 +128,14 @@ SOIC clip. A build of `none` leaves out the bitstream, for
 **CoreMark for each build**, at its clock and with its branch predictor. A
 build's cycles per iteration depend on the predictor, not on the clock:
 
-| Build | Clock | Predictor | `-O2 -mmul` | CoreMark/MHz | `-Os -mmul` | CoreMark/MHz |
+| Build | Clock | Predictor | `-O2` | CoreMark/MHz | `-Os` | CoreMark/MHz |
 |---|---|---|---:|---:|---:|---:|
 | `b-game`, `a-game` | 25.2 MHz | backward taken | **35.96** | 1.427 | 30.83 | 1.223 |
 | `a-embedded` | 30 MHz or more | the table | **44.69** | 1.490 | 37.94 | 1.265 |
 | `a-chooser` | 25.2 MHz | the table | **37.54** | 1.490 | 31.87 | 1.265 |
 
 - **`b-game`'s guess costs about 4%:** 700,697 cycles per iteration at
-  `-O2 -mmul`, against 671,301 with the table (`tests/coremark/run.sh
+  `-O2`, against 671,301 with the table (`tests/coremark/run.sh
   --static-bp`).
 - **`a-embedded`'s figures are at its 30 MHz floor,** and grow with any
   faster clock its seed allows. The `jmp ra` table it is to have is not in
@@ -160,34 +160,34 @@ time, and the known CRCs for both the performance and validation seeds.
 
 | Build | Bytes | Cycles/iteration | CoreMark/MHz | CoreMark at 30 MHz | at 25.2 MHz | µ core at 25.2 MHz |
 |---|---:|---:|---:|---:|---:|---:|
-| `-Os` | 8750 | 1,692,832 | 0.591 | 17.72 | 14.89 | 8.94 |
-| `-Os -mmul` | 8505 | 790,648 | 1.265 | 37.94 | 31.87 | – |
-| `-O2` | 12133 | 1,591,495 | 0.628 | 18.85 | 15.83 | 9.54 |
-| `-O2 -mmul` | 12010 | 671,305 | 1.490 | 44.69 | 37.54 | – |
+| `-Os` | 8499 | 790,648 | 1.265 | 37.94 | 31.87 | 17.02 |
+| `-Os -mno-mul` | 8750 | 1,692,832 | 0.591 | 17.72 | 14.89 | 8.94 |
+| `-O2` | 12004 | 671,305 | 1.490 | 44.69 | 37.54 | 19.36 |
+| `-O2 -mno-mul` | 12133 | 1,591,495 | 0.628 | 18.85 | 15.83 | 9.54 |
 
 The performance core's numbers are _with_ the table predictor. The [µ core](#a-smaller-slower-core)
-has no predictor and no multiply, so no `-mmul`: it takes 2,820,360 cycles an iteration
-at `-Os` and 2,641,407 at `-O2` (`just coremark --micro`). 30 MHz is the processor without a
+has no predictor: it takes 1,480,615 cycles an iteration
+at `-Os` and 1,301,676 at `-O2` (`just coremark --micro`). 30 MHz is the processor without a
 display; with one it runs at the 25.2 MHz pixel clock. [Builds](#builds) has
 each ready-made build's figure, at its clock and with its predictor. Bytes are the whole image — `.text`,
-`.rodata` and `.data`, printf and the libgcc helpers included. `-mmul` uses
-the 16×16 multiply in the DSPs; without it a multiply is a shift-and-add
-call. GCC 16.2.1, `MEM_METHOD` `MEM_STACK`. `just coremark` regenerates the
+`.rodata` and `.data`, printf and the libgcc helpers included. gcc uses
+the 16×16 multiply in the DSPs; with `-mno-mul`, for a part without one, a
+multiply is a shift-and-add call. GCC 16.2.1, `MEM_METHOD` `MEM_STACK`. `just coremark` regenerates the
 table, in about seven minutes, and `just profile` shows where the cycles go —
 `tools/profile.mjs` has CoreMark at `-Os` against `-O2` as its example.
 CoreMark® is a trademark of EEMBC.
 
 [FructusMark](../tests/fructusmark/README.md) puts CoreMark, SOM++'s DeltaBlue
 and Richards, and stand-ins for SPECint92's espresso, eqntott, compress and
-jpeg into one score. It is the geometric mean of the speedups over `-Os
--mmul` at the baseline commit, which scores 100:
+jpeg into one score. It is the geometric mean of the speedups over `-Os`
+at the baseline commit, which scores 100:
 
-| | `-mmul` | without | µ core |
-|-|------:|--------:|---------:|
-| `-Os` | **136.1** | 99.9 | 54.7 |
-| `-O2` | 145.2 | 117.9 | 62.4 |
+| | performance core | with `-mno-mul` | µ core | with `-mno-mul` |
+|-|------:|--------:|---------:|---------:|
+| `-Os` | **136.4** | 99.9 | 71.3 | 54.7 |
+| `-O2` | 145.3 | 117.9 | 74.7 | 62.4 |
 
-`just fructusmark` scores `-Os -mmul` in about a minute and a half, and
+`just fructusmark` scores `-Os` in about a minute and a half, and
 `-O2`, `--no-mul` and `--micro` select the other builds. The score is in cycles, so
 it compares the cores at equal clocks.
 
@@ -201,27 +201,27 @@ ready-made build uses it yet. Measured on 2026-12-28, sixteen seeds each:
 
 | | Pipelined | Microcoded |
 |---|---:|---:|
-| Bootable (`--boot`): logic cells, of 5,280 | 2,984 | 595 |
+| Bootable (`--boot`): logic cells, of 5,280 | 2,984 | 614 |
 | Bootable: block RAMs, of 30 | 8 | 8 |
-| Bootable: clock, median (best) | 29.79 (30.6) MHz | 28.19 (29.9) MHz |
-| With VGA as well (`--system`): logic cells | 4,538 | 1,997 |
-| With VGA as well: clock, median (best) | 28.76 (30.1) MHz | 28.36 (29.3) MHz |
-| FructusMark `-Os`, without `-mmul`, at equal clocks | 99.9 | 54.7 |
+| Bootable: DSPs, of 8 | 2 | 2 |
+| Bootable: clock, median (best) | 29.79 (30.6) MHz | 27.88 (28.9) MHz |
+| With VGA as well (`--system`): logic cells | 4,538 | 2,025 |
+| With VGA as well: clock, median (best) | 28.76 (30.1) MHz | 27.47 (28.9) MHz |
+| FructusMark `-Os`, at equal clocks | 136.4 | 71.3 |
 
 - **Bootable is the least that runs on a board:** the processor, its full
   64 KB, and the loader that fills them from the flash at power-up
   (`rtl/spiboot.sv`), with no peripherals. `node tools/speed.mjs --boot`
   measures it, and `--boot --micro` the µ core's.
-- **It has no multiply.** `mul`, `mulhu` and `mulhs` trap, so programs are built
-  without `-mmul`. Against the pipelined core with `-mmul`, the score is
-  0.40 of its 136.1.
+- **It has the same multiply**, `rtl/mul.sv` and its two DSPs, which costs it
+  19 cells. A multiply takes three cycles, or four with a 10-bit constant.
 - **It accesses memory a byte at a time**, so a word load or store is two
   accesses. A device's register still reads as one word.
-- **It fits every display build.** It takes as many block RAMs as the pipelined
-  core and frees two DSPs. With it `a-game` places in 2,804 cells and 29 block
-  RAMs, `b-game` in 2,876 and all 30, and HDMI with the UART, USB, SPI and sound
-  together in 3,036 and 30. All pass 25.2 MHz at each of eight seeds, but not
-  always HDMI's 126 MHz serial clock: seven, three and three of the eight
+- **It fits every display build.** It takes as many block RAMs and DSPs as the
+  pipelined core. With it `a-game` places in 2,832 cells and 29 block
+  RAMs, `b-game` in 2,904 and all 30, and HDMI with the UART, USB, SPI and sound
+  together in 3,064 and 30. All pass 25.2 MHz at each of eight seeds, but not
+  always HDMI's 126 MHz serial clock: seven, six and four of the eight
   meet both.
 - **Half of its microcode's bits are not in the ROM** but made from the others
   by 24 LUTs, which saves three block RAMs. `tools/micro-columns.cc` found

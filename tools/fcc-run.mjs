@@ -18,9 +18,8 @@
 // every branch guessed taken when it goes backward, with no table.
 //
 // --micro TIMES IT AS THE MICROCODED CORE, rtl/micro: an instruction costs
-// the words of microcode it runs.  That core has no multiply, and a program
-// built with -mmul stops at its first.  FRUCTUS_CORE=micro in the environment
-// is the same, for the scripts that run programs through this.
+// the words of microcode it runs.  FRUCTUS_CORE=micro in the environment is
+// the same, for the scripts that run programs through this.
 //
 // THE MACHINE HAS THE I/O PAGE, [cpu.io] in isa/fructus.toml: its guards
 // trap to [cpu.vectors] io_guard, and the shadows have a word each.  A byte
