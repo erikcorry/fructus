@@ -4,7 +4,7 @@
 // =============================================================================
 //
 //   node tools/speed.mjs [seeds] [--floorplan | --system [--uart] [--usb] [--spi] [--hdmi [--vga]] [--audio]]
-//                        [--static-bp] [--jobs N]
+//                        [--static-bp | --micro] [--jobs N]
 //                                   (or: just speed, just speed-system)
 //
 // Synthesises rtl/ with tools/fpga-top.sv - the processor behind one real
@@ -26,6 +26,9 @@
 //
 // --static-bp builds the processor with FRUCTUS_STATIC_BP: branches guessed
 // backward taken, and no predictor table.
+//
+// --micro measures the microcoded processor, rtl/micro/cpu.sv, in rtl/cpu.sv's
+// place, alone or in the system.
 //
 // --jobs N places N seeds at a time, rather than one a core.  A placement of
 // the system takes the better part of a gigabyte, so one a core fits only
@@ -57,6 +60,7 @@ const o = {
   audio: SYSTEM && args.includes('--audio'),
   vga: SYSTEM && args.includes('--vga'),
   staticBp: args.includes('--static-bp'),
+  micro: args.includes('--micro'),
   floorplan: args.includes('--floorplan'),
 };
 const HDMI = o.hdmi;
@@ -64,7 +68,7 @@ const JOBS = args.includes('--jobs') ? Number(args[args.indexOf('--jobs') + 1]) 
 const SEEDS = Number(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--jobs') ?? 16);
 const OUT = (SYSTEM && (o.uart || o.usb || o.spi || o.hdmi || o.audio)
   ? `build/speed${o.uart ? '-uart' : ''}${o.usb ? '-usb' : ''}${o.spi ? '-spi' : ''}${o.hdmi ? '-hdmi' : ''}${o.hdmi && o.vga ? '-vga' : ''}${o.audio ? '-audio' : ''}`
-  : SYSTEM ? 'build/speed-system' : 'build/speed') + (o.staticBp ? '-static' : '');
+  : SYSTEM ? 'build/speed-system' : 'build/speed') + (o.staticBp ? '-static' : '') + (o.micro ? '-micro' : '');
 
 for (const tool of ['yosys', 'nextpnr-ice40'])
   if (!await have(tool)) {

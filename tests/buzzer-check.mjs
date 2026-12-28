@@ -21,6 +21,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { assemble } from './harness.mjs';
+import { CORE, CORE_DEFS } from './core.mjs';
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -104,9 +105,9 @@ writeFileSync('build/buzz-tb.sv', `module tb;
 endmodule
 `);
 const DIR = process.env.FRUCTUS_RTL ?? 'rtl';
-const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare', 'spiboot', 'uart', 'usb', 'spi',
+const RTL = [...CORE, 'spiboot', 'uart', 'usb', 'spi',
   'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'].map((m) => `${DIR}/${m}.sv`);
-execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', '-DFRUCTUS_UART', '-DFRUCTUS_USB', '-DFRUCTUS_SPI', '-DFRUCTUS_BUZZER',
+execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...CORE_DEFS, '-DFRUCTUS_UART', '-DFRUCTUS_USB', '-DFRUCTUS_SPI', '-DFRUCTUS_BUZZER',
   '-DNO_ICE40_DEFAULT_ASSIGNMENTS', '-o', 'build/buzz-tb.vvp', ...RTL, CELLS, 'tools/fpga-system.sv', 'build/buzz-tb.sv'],
   { stdio: ['ignore', 'ignore', 'inherit'] });
 const out = execFileSync('vvp', ['-n', 'build/buzz-tb.vvp'], { encoding: 'utf8' });

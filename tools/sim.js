@@ -25,6 +25,7 @@
 import { readFileSync } from 'node:fs';
 import { loadSpec, nameIndex } from './isa.js';
 import { buildDecoder, decode, render } from './decode.js';
+import { microprogram } from './micro.js';
 
 // =============================================================================
 // The semantics language
@@ -335,9 +336,12 @@ export class Machine {
   // shadow words are the shadows.  tools/fcc-run.mjs's machine has it; the
   // tests that use memory anywhere do not.  `blit`: loads but pop take their
   // bytes a cycle late, as rtl/cpu.sv's do in blit mode - only the timing.
-  constructor(spec, { io = false, blit = false, staticBp = false } = {}) {
+  // `micro`: the microcoded core's machine, rtl/micro/cpu.sv: its cycles are
+  // its microprogram's words, and a guard's trap is never late.
+  constructor(spec, { io = false, blit = false, staticBp = false, micro = false } = {}) {
     this.spec  = spec;
     this.dec   = buildDecoder(spec);
+    this.micro = micro ? microprogram(spec) : null;
     this.mem   = new Uint8Array(1 << spec.cpu.addr_bits);
     this.R     = new Uint16Array(spec.optype.reg.names.length);
     this.pc    = 0;
@@ -381,6 +385,7 @@ export class Machine {
     this.cyc     = 0;      // cycles, dispatch to dispatch
     this.starve  = 0;      // of them, cycles the fetcher fell behind: see advance()
     this.bus     = 0;      // data bytes read or written
+    this.width   = 1;      // the bytes of the access in progress
     this.xfer    = 0;      // data accesses: a byte, or an aligned word
     this.split   = 0;      // of them, cycles lost to words at odd addresses
     this.penalty = spec.cpu.taken_branch_penalty ?? 0;
@@ -462,11 +467,11 @@ export class Machine {
   // word wide, and rtl/cpu.sv takes a word whole when its address is even.
   // `access` is which of the instruction's accesses a byte is in, for the
   // guard's timing.
-  rd8 (a)    { this.access = this.xfer - this.xfer0; this.bus += 1; this.xfer += 1; return this.peek(a); }
-  wr8 (a, v) { this.access = this.xfer - this.xfer0; this.bus += 1; this.xfer += 1; this.poke(a, v); }
+  rd8 (a)    { this.access = this.xfer - this.xfer0; this.bus += 1; this.xfer += 1; this.width = 1; return this.peek(a); }
+  wr8 (a, v) { this.access = this.xfer - this.xfer0; this.bus += 1; this.xfer += 1; this.width = 1; this.poke(a, v); }
   rd16(a)    {
     const k = this.xfer - this.xfer0;
-    this.bus += 2; this.xfer += a & 1 ? 2 : 1; this.split += a & 1;
+    this.bus += 2; this.xfer += a & 1 ? 2 : 1; this.split += a & 1; this.width = 2;
     this.access = k;
     const lo = this.peek(a);
     this.access = k + (a & 1);
@@ -475,7 +480,7 @@ export class Machine {
   }
   wr16(a, v) {
     const k = this.xfer - this.xfer0;
-    this.bus += 2; this.xfer += a & 1 ? 2 : 1; this.split += a & 1;
+    this.bus += 2; this.xfer += a & 1 ? 2 : 1; this.split += a & 1; this.width = 2;
     const lo = v & 0xff, hi = (v >>> 8) & 0xff;
     this.access = k;
     this.poke(a,     this.little ? lo : hi);
@@ -519,8 +524,11 @@ export class Machine {
     // before this one: the sequencer makes one a cycle.
     // A store writes the memory beneath, which no load can read.
     if ((a & ~3) === io.cycles && v === undefined) {
-      const n = this.fe.t + CYCLES_SKEW + this.xfer - this.xfer0 - 1;
       const byte = this.little ? a & 3 : (a & 2) | (~a & 1);
+      // The microcoded core's: the first dispatch is in cycle 1, and each byte
+      // takes the carry of the one below a cycle late.
+      const n = this.micro ? Math.max(0, 1 + this.cyc + this.caps[this.capAt(a)] - byte)
+                           : this.fe.t + CYCLES_SKEW + this.xfer - this.xfer0 - 1;
       return (n >>> (8 * byte)) & 0xff;
     }
     if (name === null) {
@@ -535,11 +543,29 @@ export class Machine {
     this.mem[a] = v & 0xff;
   }
 
+  // THE CYCLE THE ACCESS IN PROGRESS IS SEEN IN by a device, from its first
+  // byte, on the counter's scale: for the models of the devices.
+  accessCycle() {
+    if (!this.micro) return this.fe.t + CYCLES_SKEW + this.xfer - this.xfer0 - 1;
+    return 1 + this.cyc + this.seenAt[this.bus - this.bus0 - this.width];
+  }
+
+  // Which of the instruction's bytes the one at `a' is.  rd16 counts its two
+  // before it reads either, so the last two bytes are told apart by which is
+  // asked for first.
+  capAt(a) {
+    const n = this.bus - this.bus0;
+    if (n === 1) return 0;
+    const second = this.capLast === u16(a - 1) && this.capN === n;
+    this.capLast = a; this.capN = n;
+    return n - (second ? 1 : 2);
+  }
+
   // One instruction.  `pc` is advanced BEFORE the semantics run, so `pc` inside
   // them means the address of the next instruction - which is what makes
   // `lr = pc` and `pc = pc + off` read the way the spec's summaries describe.
   step(trace = null) {
-    if (this.guardPending && this.fe.t >= this.guardAt) return this.guardTrap(trace);
+    if (this.guardPending && (this.micro || this.fe.t >= this.guardAt)) return this.guardTrap(trace);
     if (this.ie && this.irq !== null) {
       const n = this.irq(this);
       if (n >= 0) return this.trap(trace, this.irq0 + 4 * n);
@@ -547,8 +573,9 @@ export class Machine {
     const at = this.pc;
     const e = this.entry(at);
     if (!e) throw new Error(`no instruction at 0x${at.toString(16)} (first byte 0x${this.mem[at].toString(16)})`);
-    this.dispatch(at);
     const d = e.d;
+    if (this.micro) return this.microStep(at, e, trace);
+    this.dispatch(at);
     this.pc = u16(at + d.nbytes);
     const xfer = this.xfer0 = this.xfer;
     this.wrotePc = false;
@@ -557,6 +584,26 @@ export class Machine {
     if (this.guardHit) { this.guardHit = false; this.guardPending = true; }
     this.timing(d, e.kind, this.xfer - xfer, at);
     this.cyc += this.advance(at, d.nbytes);
+    this.count++;
+    return d;
+  }
+
+  // step()'s body for the microcoded core, which has no fetcher, no predictor
+  // and nothing in flight: an instruction costs the words it runs.  Its loads'
+  // bytes come one at a time, and rtl/micro/cpu.sv's cycle counter can be one
+  // of them, so ioByte() asks `caps' when each is on the bus.
+  microStep(at, e, trace) {
+    const d = e.d, op = this.mem[at], b1 = this.mem[u16(at + 1)];
+    this.pc = u16(at + d.nbytes);
+    if (this.micro.traps.has(op)) throw new Error(`0x${at.toString(16)}: ${d.insn.mnemonic}: the microcoded core has none: build without -mmul`);
+    const value = d.insn.extra_cycles ? this.R[d.ops.a] : 0;
+    ({ caps: this.caps, access: this.seenAt } = this.micro.cost(op, b1, { blit: this.blit, value }));
+    this.bus0 = this.bus;
+    this.wrotePc = false;
+    if (trace) trace(at, d, this);
+    (e.run ??= this.compiled(d))(this, e.o);
+    if (this.guardHit) { this.guardHit = false; this.guardPending = true; }
+    this.cyc += this.micro.cost(op, b1, { blit: this.blit, value, taken: e.kind.branch && this.wrotePc }).n;
     this.count++;
     return d;
   }
@@ -613,7 +660,7 @@ export class Machine {
   // so from where rtl/cpu.sv takes it.
   trap(trace, vector) {
     const at = this.pc, d = decode(this.dec, [0, 0, 0], 0);     // brk, opcode 0
-    this.dispatch(at);
+    if (!this.micro) this.dispatch(at);
     if (trace) trace(at, d, this);
     const sp = this.named.sp, lr = this.named.lr;
     this.shadow_lr = this.R[lr];
@@ -623,8 +670,11 @@ export class Machine {
     this.ie = false;
     this.pc = vector;
     // brk's routine; it has no bytes of its own, so it moves nothing out.
-    this.cost(6, 5);
-    this.cyc += this.advance(at, 0);
+    if (this.micro) this.cyc += this.micro.trapCost(vector === this.spec.cpu.vectors.io_guard);
+    else {
+      this.cost(6, 5);
+      this.cyc += this.advance(at, 0);
+    }
     this.count++;
     return d;
   }

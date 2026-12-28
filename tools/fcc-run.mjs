@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp | --micro] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -16,6 +16,11 @@
 //
 // --static-bp TIMES IT AS THE CORE BUILT WITH FRUCTUS_STATIC_BP, b-game's:
 // every branch guessed taken when it goes backward, with no table.
+//
+// --micro TIMES IT AS THE MICROCODED CORE, rtl/micro: an instruction costs
+// the words of microcode it runs.  That core has no multiply, and a program
+// built with -mmul stops at its first.  FRUCTUS_CORE=micro in the environment
+// is the same, for the scripts that run programs through this.
 //
 // THE MACHINE HAS THE I/O PAGE, [cpu.io] in isa/fructus.toml: its guards
 // trap to [cpu.vectors] io_guard, and the shadows have a word each.  A byte
@@ -156,7 +161,7 @@ import { UsbHost } from './usb-host.js';
 const args = process.argv.slice(2);
 let flashGuard = false, flashWorn = -1, flashFile = null, flashSave = null, unplug = null, hub = false, hubUnplug = null, noise = 0, hold = 0, usbfs = false, noUsbfs = false, fullSpeed = '', max0;
 const keyboards = [null, null], texts = [null, null], mice = [null, null];
-let mouseKind = 'wheel', liveMouse = false, staticBp = false;
+let mouseKind = 'wheel', liveMouse = false, staticBp = false, micro = process.env.FRUCTUS_CORE === 'micro';
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
 let liveKeys = false, jumpers = 0, usbHost = null;
 let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
@@ -173,6 +178,7 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--max') max = number(args[i], args[++i]);
   else if (args[i] === '--stats') stats = true;
   else if (args[i] === '--static-bp') staticBp = true;
+  else if (args[i] === '--micro') micro = true;
   else if (args[i] === '--input') input = readFileSync(args[++i]);
   else if (args[i] === '--paced') paced = true;
   else if (args[i] === '--flash') flashFile = args[++i];
@@ -213,7 +219,7 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp | --micro] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
@@ -234,7 +240,7 @@ if (tty) {
 
 const spec = loadSpec();
 const CONSOLE = spec.cpu.io.console;
-const m = new Machine(spec, { io: true, staticBp });
+const m = new Machine(spec, { io: true, staticBp, micro });
 m.load(readFileSync(file));
 m.pc = 0;
 m.R[m.named.sp] = 0;      // crt0 sets it from __stack_top

@@ -1,6 +1,6 @@
 // Assemble a source file and hand back a machine loaded with it.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadSpec, root } from '../tools/isa.js';
 import { Machine } from '../tools/sim.js';
@@ -8,9 +8,10 @@ import { Machine } from '../tools/sim.js';
 const CA = process.env.CUSTOMASM || 'customasm';
 export const spec = loadSpec();
 
+// The scratch files are this process's own, so that checks can run at once.
 export function assemble(src) {
-  const inp = join(root, 'build/_h.asm');
-  const bin = join(root, 'build/_h.bin');
+  const inp = join(root, `build/_h-${process.pid}.asm`);
+  const bin = join(root, `build/_h-${process.pid}.bin`);
   writeFileSync(inp, readFileSync(join(root, 'build/fructus.asm'), 'utf8') + readFileSync(join(root, src), 'utf8'));
   execFileSync(CA, ['-q', '-f', 'binary', '-o', bin, inp]);
   const syms = new Map();
@@ -19,7 +20,9 @@ export function assemble(src) {
     const m = /^([\w.]+) = (0x[0-9a-f]+|\d+)$/.exec(line.trim());
     if (m) syms.set(m[1], Number(m[2]));
   }
-  return { code: readFileSync(bin), syms };
+  const code = readFileSync(bin);
+  for (const f of [inp, bin]) rmSync(f, { force: true });
+  return { code, syms };
 }
 
 // Call a routine with the given registers and run until it reaches `stopAt`.

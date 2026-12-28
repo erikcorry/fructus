@@ -29,6 +29,7 @@ import { assemble } from './harness.mjs';
 import { loadSpec } from '../tools/isa.js';
 import { Machine } from '../tools/sim.js';
 import { Gpu } from '../tools/gpu.js';
+import { CORE, CORE_DEFS, MICRO } from './core.mjs';
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -125,7 +126,7 @@ function judge(who, word, halted) {
 
 // --- the simulator ---------------------------------------------------------------
 {
-  const m = new Machine(spec, { io: true });
+  const m = new Machine(spec, { io: true, micro: MICRO });
   m.load(code);
   vec.forEach((b, k) => { m.mem[VECTOR + k] = b; });
   const gpu = new Gpu(m);
@@ -180,10 +181,10 @@ if (!have('iverilog') || !existsSync(CELLS)) {
 endmodule
 `);
   const DIR = process.env.FRUCTUS_RTL ?? 'rtl';
-  const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare', 'spiboot']
+  const RTL = [...CORE, 'spiboot']
     .map((m) => `${DIR}/${m}.sv`);
   const VIDEO = ['video', 'timing', 'background', 'foreground', 'sprites'].map((m) => `${DIR}/video/${m}.sv`);
-  execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
+  execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...CORE_DEFS, '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
     '-o', 'build/lirq-tb.vvp', ...RTL, ...VIDEO, CELLS, 'tools/fpga-system.sv', 'build/lirq-tb.sv'],
     { stdio: ['ignore', 'ignore', 'ignore'] });
   const out = execFileSync('vvp', ['-n', 'build/lirq-tb.vvp'], { encoding: 'utf8' });

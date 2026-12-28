@@ -40,6 +40,8 @@
 // of rtl/, which is how tests/dontcare-check.mjs runs it with its don't-cares
 // filled.  --static-bp builds it with FRUCTUS_STATIC_BP, branches guessed
 // backward taken, and holds it to tools/sim.js's staticBp machine.
+// --micro runs the same programs, but for the multiplies, on the microcoded
+// core, rtl/micro, in tests/micro-bench.mjs.
 // =============================================================================
 
 import { loadSpec } from '../tools/isa.js';
@@ -52,6 +54,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 // --static-bp: the core built with FRUCTUS_STATIC_BP, against the simulator's
 // staticBp, so the backward-taken guess is held to the same machine.
 const STATIC_BP = process.argv.includes('--static-bp');
+const MICRO = process.argv.includes('--micro');
 const BP_DEFS = STATIC_BP ? ['-DFRUCTUS_STATIC_BP'] : [];
 const BP_TAG = STATIC_BP ? ' with FRUCTUS_STATIC_BP' : '';
 
@@ -84,7 +87,7 @@ for (let op = 0; op < 256; op++)
     const sem = d.insn.semantics ?? '';
     const ok = d.insn.mnemonic === 'nop'
             || (/^R\[[a-z]\] = /.test(sem) && !/M(8|16)\[|;/.test(sem));
-    if (!ok) continue;
+    if (!ok || (MICRO && /^mul/.test(d.insn.mnemonic))) continue;
     const key = `${d.insn.mnemonic}/${d.form.name}@${op}`;
     if (!forms.has(key)) forms.set(key, { op, nbytes: d.nbytes, b1s: [] });
     forms.get(key).b1s.push(b1);
@@ -848,6 +851,7 @@ for (let p = 0; p < PROGRAMS; p++) {
   // guards, which a random load or store can touch as well as a program
   // written to.
   const io = true;
+  if (MICRO) { programs.push({ bytes, reg }); continue; }
   const m = new Machine(spec, { staticBp: STATIC_BP, io }).load(bytes, 0);
   m.mem[VECTOR] = RTI;
   m.mem[GVECTOR] = HALT;
@@ -915,6 +919,11 @@ for (let p = 0; p < PROGRAMS; p++) {
   programs.push({ bytes, reg, ...plain, io, blit });
   writeFileSync(`build/cpu-prog-${p}.hex`, bytes.map((b) => b.toString(16).padStart(2, '0')).join('\n') + '\n');
   writeFileSync(`build/cpu-reg-${p}.hex`, reg.map(hex4).join('\n') + '\n');
+}
+
+if (MICRO) {
+  const { microBench } = await import('./micro-bench.mjs');
+  process.exit(await microBench(programs, { spec, NOP: oneByte('nop'), RTI, HALT, VECTOR, GVECTOR, IVECTORS, CLOCKED, N_RANDOM }) ? 0 : 1);
 }
 
 writeFileSync('build/cpu-tb.sv', `module tb;

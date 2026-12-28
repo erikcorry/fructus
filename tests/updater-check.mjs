@@ -22,6 +22,7 @@ import { writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { assemble } from './harness.mjs';
 import { BUILDS } from '../tools/builds.mjs';
 import { defines, modules } from '../tools/fpga.mjs';
+import { MICRO } from './core.mjs';
 
 const CELLS = (() => {
   try { return `${execFileSync('yosys-config', ['--datdir'], { encoding: 'utf8' }).trim()}/ice40/cells_sim.v`; }
@@ -129,7 +130,7 @@ module tb;
     end
 endmodule
 `);
-const o = BUILDS['b-updater'].fpga;
+const o = { ...BUILDS['b-updater'].fpga, micro: MICRO };
 execFileSync('iverilog', ['-g2012', ...defines(o).trim().split(/\s+/), '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
   '-o', 'build/updater-tb.vvp', ...modules(o).map((m) => `rtl/${m}.sv`), CELLS, 'tools/fpga-system.sv', 'build/updater-tb.sv'],
   { stdio: ['ignore', 'ignore', 'pipe'] });

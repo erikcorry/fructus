@@ -52,6 +52,14 @@ the generated `rtl/isa.svh`. Where the circuit relies on something a macro
 cannot carry, such as `brk` being opcode 0, `tools/gen-isa.js` checks it and
 `npm run rtl` fails with the place to change.
 
+**There is a second, smaller processor**, `rtl/micro/cpu.sv`, as a build
+option: microcoded, a byte of memory at a time, without the multiply, in 501
+cells against 2,904. Its microprogram is `tools/micro.js`, which
+`tools/gen-micro.js` turns into `rtl/micro/rom.sv` and `tools/sim.js` counts
+cycles by. `tests/cpu-check.mjs --micro` holds it to the simulator, and
+`FRUCTUS_CORE=micro` runs a system test with it. [Builds and
+performance](builds-and-performance.md#a-smaller-slower-core) has its figures.
+
 **It replaced a byte-serial core**, which fetched a byte a cycle through a
 microcoded datapath: smaller — 1371 LUT4s against 1651 — but slower. It is in
 the history, as `rtl/` at commit `9a1d953`, for a part too small for this one.

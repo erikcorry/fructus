@@ -5,6 +5,7 @@
 //
 //   node tests/dontcare-check.mjs                      zeros, ones, random seed 1
 //   node tests/dontcare-check.mjs random:7 --only=x    random seed 7, unread ones
+//   node tests/dontcare-check.mjs --micro              with the microcoded core
 //
 // iverilog carries an x through as x, and a flop or a mux select that sees one
 // mostly stays x or absorbs it.  Synthesis does neither: it picks a 0 or a 1
@@ -32,6 +33,9 @@
 // Only a literal on the right of an = or <= is filled.  An x in a case item
 // or under casex is a pattern, and filling it would change what matches, so
 // one anywhere else stops the check rather than being guessed at.
+//
+// --micro does it to rtl/micro/rom.sv, where most of the microprogram is x, and
+// runs tests/cpu-check.mjs --micro and the system's tests with that core.
 //
 // Needs iverilog.  Skips with a message rather than failing when it is absent.
 // =============================================================================
@@ -92,8 +96,9 @@ function fill(dir, mode) {
 }
 
 const WHAT = { zero: 'zeros', one: 'ones' };
-const TESTS = ['rtl-check', 'cpu-check', 'blit-check', 'boot-check', 'uart-check'];
-const DIR = 'build/dontcare/rtl';
+const MICRO = args.includes('--micro');
+const TESTS = [...(MICRO ? [] : ['rtl-check']), 'cpu-check', 'blit-check', 'boot-check', 'uart-check'];
+const TREE = MICRO ? 'build/dontcare-micro' : 'build/dontcare', DIR = `${TREE}/rtl`;
 const TIMEOUT = 300;    // seconds a test may take; cpu-check, the longest, needs 30
 let failed = false;
 for (const mode of modes) {
@@ -109,16 +114,16 @@ for (const mode of modes) {
   for (const t of TESTS) {
     // A fill that hangs the processor must fail, not wait.  coreutils' timeout
     // signals its whole process group, so the vvp under the test goes too.
-    const r = spawnSync('timeout', [String(TIMEOUT), 'node', `tests/${t}.mjs`],
-                        { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, FRUCTUS_RTL: DIR } });
+    const r = spawnSync('timeout', [String(TIMEOUT), 'node', `tests/${t}.mjs`, ...(MICRO && t === 'cpu-check' ? ['--micro'] : [])],
+                        { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, FRUCTUS_RTL: DIR, ...(MICRO ? { FRUCTUS_CORE: 'micro' } : {}) } });
     const out = (r.stdout ?? '') + (r.stderr ?? '');
     if (r.status === 124) bad.push(`      ${t}: did not finish in ${TIMEOUT} s`);
     else if (r.status !== 0 || /^FAIL/m.test(out))
       bad.push(`      ${t}:\n` + out.split('\n').filter((l) => /^FAIL|MISMATCH|Error|^program/.test(l))
         .slice(0, 12).map((l) => `        ${l}`).join('\n'));
   }
-  if (bad.length === 0) console.log(`ok    rtl/ with its don't-cares as ${what}: ${TESTS.join(', ')} pass`);
-  else { console.log(`FAIL  rtl/ with its don't-cares as ${what}:\n${bad.join('\n')}`); failed = true; }
+  if (bad.length === 0) console.log(`ok    ${MICRO ? 'the microcoded core' : 'rtl/'} with its don't-cares as ${what}: ${TESTS.join(', ')} pass`);
+  else { console.log(`FAIL  ${MICRO ? 'the microcoded core' : 'rtl/'} with its don't-cares as ${what}:\n${bad.join('\n')}`); failed = true; }
 }
-rmSync('build/dontcare', { recursive: true, force: true });
+rmSync(TREE, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);

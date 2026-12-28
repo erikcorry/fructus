@@ -122,12 +122,25 @@ for f in immgen.sv lhs.sv dest.sv cond.sv compare.sv classify.sv ucode.sv isa.sv
     fi
     rm -f "build/_$f"
 done
+node tools/gen-micro.js > build/_rom.sv
+if cmp -s build/_rom.sv rtl/micro/rom.sv; then
+    printf 'ok    rtl/micro/rom.sv is up to date with isa/fructus.toml\n'
+else
+    printf 'FAIL  rtl/micro/rom.sv is stale - run `npm run rtl`\n'; fail=1
+fi
+rm -f build/_rom.sv
 if node tests/rtl-check.mjs; then :; else fail=1; fi
 # The decodes on the slowest paths, held to a LUT depth the opcode map gives
 # them, and to the spec.
 if node tests/depth-check.mjs; then :; else fail=1; fi
 if node tests/cpu-check.mjs; then :; else fail=1; fi
 if node tests/cpu-check.mjs --static-bp; then :; else fail=1; fi
+# The microcoded core, alone and in the system; the rest of the system's tests
+# are in dontcare-check --micro below.
+if node tests/cpu-check.mjs --micro; then :; else fail=1; fi
+for t in line-irq buzzer usb spi reboot; do
+    if FRUCTUS_CORE=micro node "tests/$t-check.mjs"; then :; else fail=1; fi
+done
 if node tests/blit-check.mjs; then :; else fail=1; fi
 if node tests/uart-check.mjs; then :; else fail=1; fi
 # The display's line interrupt, in the RTL and in tools/gpu.js alike.
@@ -153,6 +166,7 @@ if node tests/chooser-check.mjs; then :; else fail=1; fi
 # The same three with rtl/'s don't-cares filled - zeros, ones, random bits - as
 # synthesis may fill them: an x that something reads after all passes as x.
 if node tests/dontcare-check.mjs; then :; else fail=1; fi
+if node tests/dontcare-check.mjs --micro; then :; else fail=1; fi
 if node tests/background-check.mjs; then :; else fail=1; fi
 if node tests/foreground-check.mjs; then :; else fail=1; fi
 if node tests/video-check.mjs; then :; else fail=1; fi

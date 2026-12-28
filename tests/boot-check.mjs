@@ -52,6 +52,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { assemble } from './harness.mjs';
+import { CORE, CORE_DEFS } from './core.mjs';
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -227,10 +228,10 @@ endmodule
 `);
 
 const DIR = process.env.FRUCTUS_RTL ?? 'rtl';
-const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare', 'spiboot',
+const RTL = [...CORE, 'spiboot',
   ...(SPI ? ['spi'] : [])].map((m) => `${DIR}/${m}.sv`);
 const VIDEO = ['video', 'timing', 'background', 'foreground', 'sprites'].map((m) => `${DIR}/video/${m}.sv`);
-execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...(SPI ? ['-DFRUCTUS_SPI'] : []),
+execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...CORE_DEFS, ...(SPI ? ['-DFRUCTUS_SPI'] : []),
   ...(JUMPERS ? ['-DFRUCTUS_JUMPERS', '-DJUMPERS'] : []),
   ...(WARM ? ['-DFRUCTUS_WARMBOOT', '-DWARM_BOOT', '-DFIRST_BASE=65536'] : SPI ? ['-DSOFT_BOOT', '-DFIRST_BASE=0'] : ['-DFIRST_BASE=0']),
   '-DNO_ICE40_DEFAULT_ASSIGNMENTS', '-o', 'build/boot-tb.vvp',

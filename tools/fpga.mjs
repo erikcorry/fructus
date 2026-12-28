@@ -19,6 +19,9 @@
 //   usbdev     with usbfs, FRUCTUS_USBDEV: a device on Model B's USB-C, and no
 //              host on the USB-A sockets
 //   vga        with hdmi, FRUCTUS_VGA: the DACs' pins as well
+//   micro      rtl/micro/cpu.sv in place of rtl/cpu.sv, and FRUCTUS_MICRO, which
+//              tells the system so: a sixth of the cells and half the speed,
+//              without mul, so for programs built without -mmul
 //   staticBp   FRUCTUS_STATIC_BP: branches guessed backward taken, no table
 //   jumpers    FRUCTUS_JUMPERS: Model B's J11, on pins 2 and 3
 //   warmboot   FRUCTUS_WARMBOOT: started by SB_WARMBOOT from bitstream 0, the
@@ -39,15 +42,19 @@ export const have = async (cmd) => {
   try { await run('sh', ['-c', `command -v ${cmd}`]); return true; } catch { return false; }
 };
 
+// Either processor's modules, under rtl/.
+export const core = (micro) => micro ? ['micro/cpu', 'micro/rom']
+  : ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare'];
+
 export function modules(o) {
-  return ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare',
+  return [...core(o.micro),
     ...(o.uart ? ['uart'] : []), ...(o.usb ? [o.usbfs ? 'usbfs' : 'usb'] : []), ...(o.spi ? ['spi'] : []), ...(o.audio ? ['audio'] : []),
     ...(o.hdmi ? ['video/tmds', 'video/tmds_rom'] : []), ...(o.hdmi && o.audio && !o.dac ? ['decimate', 'video/island'] : []),
     ...(o.system ? ['spiboot', 'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'] : [])];
 }
 
 export function defines(o) {
-  return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '') + (o.usb && o.usbfs ? '-DFRUCTUS_USBFS ' : '') + (o.usb && o.usbfs && o.usbdev ? '-DFRUCTUS_USBDEV ' : '')
+  return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.micro ? '-DFRUCTUS_MICRO ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '') + (o.usb && o.usbfs ? '-DFRUCTUS_USBFS ' : '') + (o.usb && o.usbfs && o.usbdev ? '-DFRUCTUS_USBDEV ' : '')
     + (o.spi ? '-DFRUCTUS_SPI ' : '') + (o.hdmi ? '-DFRUCTUS_HDMI ' : '') + (o.audio ? '-DFRUCTUS_AUDIO ' : '')
     + (o.hdmi && o.vga ? '-DFRUCTUS_VGA ' : '') + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '')
     + (o.warmboot ? '-DFRUCTUS_WARMBOOT ' : '')

@@ -30,6 +30,7 @@ import { writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { assemble } from './harness.mjs';
 import { BUILDS } from '../tools/builds.mjs';
 import { defines, modules } from '../tools/fpga.mjs';
+import { MICRO } from './core.mjs';
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -137,7 +138,7 @@ writeFileSync('build/game-tb.sv', `module tb;
     end
 endmodule
 `);
-const o = BUILDS['a-game'].fpga;
+const o = { ...BUILDS['a-game'].fpga, micro: MICRO };
 execFileSync('iverilog', ['-g2012', ...defines(o).trim().split(/\s+/), '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
   '-o', 'build/game-tb.vvp', ...modules(o).map((m) => `rtl/${m}.sv`), CELLS, 'tools/fpga-system.sv', 'build/game-tb.sv'],
   { stdio: ['ignore', 'ignore', 'inherit'] });

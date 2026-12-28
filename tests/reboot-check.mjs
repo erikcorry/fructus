@@ -36,6 +36,7 @@
 import { execFileSync, execFile } from 'node:child_process';
 import { writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { assemble } from './harness.mjs';
+import { CORE, CORE_DEFS } from './core.mjs';
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -244,9 +245,9 @@ endmodule
 `);
 
 const DIR = process.env.FRUCTUS_RTL ?? 'rtl';
-const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare', 'spiboot', 'spi',
+const RTL = [...CORE, 'spiboot', 'spi',
   'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'].map((m) => `${DIR}/${m}.sv`);
-execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', '-DFRUCTUS_SPI', '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
+execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...CORE_DEFS, '-DFRUCTUS_SPI', '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
   '-o', `${tag}.vvp`, ...RTL, CELLS, 'tools/fpga-system.sv', `${tag}.sv`], { stdio: ['ignore', 'ignore', 'inherit'] });
 const run = (c) => new Promise((resolve) =>
   execFile('vvp', ['-n', `${tag}.vvp`, ...c.args], (err, out) => resolve(err ? `${out}\n${err.message}` : out)));

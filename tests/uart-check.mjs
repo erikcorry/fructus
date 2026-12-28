@@ -38,6 +38,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { assemble } from './harness.mjs';
 import { loadSpec } from '../tools/isa.js';
+import { CORE, CORE_DEFS } from './core.mjs';
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -284,10 +285,10 @@ endmodule
 `);
 
 const DIR = process.env.FRUCTUS_RTL ?? 'rtl';
-const RTL = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare', 'uart', 'spiboot']
+const RTL = [...CORE, 'uart', 'spiboot']
   .map((m) => `${DIR}/${m}.sv`);
 const VIDEO = ['video', 'timing', 'background', 'foreground', 'sprites'].map((m) => `${DIR}/video/${m}.sv`);
-execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', '-DFRUCTUS_UART', '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
+execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...CORE_DEFS, '-DFRUCTUS_UART', '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
   '-o', 'build/uart-tb.vvp', ...RTL, ...VIDEO, CELLS, 'tools/fpga-system.sv', 'build/uart-tb.sv'],
   { stdio: ['ignore', 'ignore', 'inherit'] });
 const out = execFileSync('vvp', ['-n', 'build/uart-tb.vvp'], { encoding: 'utf8' });

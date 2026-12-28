@@ -6,6 +6,8 @@
 #   tests/fructusmark/run.sh             the score: -Os -mmul, the standard
 #   tests/fructusmark/run.sh -O2         the same programs at -O2
 #   tests/fructusmark/run.sh --no-mul    without the multiply
+#   tests/fructusmark/run.sh --micro     the microcoded core's cycles, --no-mul's
+#                                        programs: it has no multiply
 #   tests/fructusmark/run.sh -mno-X      any -m option, to every compile, so a
 #                                        compiler change can be scored without it
 #   tests/fructusmark/run.sh --baseline  ... and make this run the baseline
@@ -16,6 +18,8 @@
 # its baseline: 110 is ten per cent faster on the mean.  -O2 and --no-mul are
 # scored against the same baseline, so -O2 is above 100 and --no-mul below.
 # Every benchmark has to pass its own output check, or there is no score.
+#
+# --micro runs the programs --no-mul builds, in its directories, so not beside it.
 #
 # THE BENCHMARKS RUN AT ONCE, -j of them, eight by default.  The score is
 # cycles counted by the simulator, not time, so they can't slow each other
@@ -45,23 +49,25 @@ opt=-Os
 arch=-mmul
 write=
 extra=
+core=
 jobs=8
 while [ $# -gt 0 ]; do
   case $1 in
     -O*) opt=$1 ;;
     --no-mul) arch="" ;;
+    --micro) arch=""; core=-micro; export FRUCTUS_CORE=micro ;;
     -m*) extra="$extra $1" ;;
     --baseline) write=1 ;;
     -j) jobs=$2; shift ;;
     -j*) jobs=${1#-j} ;;
-    *) echo "usage: tests/fructusmark/run.sh [-O2] [--no-mul] [-m...] [--baseline] [-j N]" >&2; exit 2 ;;
+    *) echo "usage: tests/fructusmark/run.sh [-O2] [--no-mul | --micro] [-m...] [--baseline] [-j N]" >&2; exit 2 ;;
   esac
   shift
 done
 base=$here/baseline.txt
 out=$root/build/fructusmark
 arch="$arch$extra"
-run=$out/run$opt${arch// /}
+run=$out/run$opt${arch// /}$core
 rm -rf "$run"
 mkdir -p "$run"
 res=$run/results.txt
@@ -110,7 +116,7 @@ fi
 # first file for awk: FNR == NR would otherwise take the results for it.
 base_in=$run/base-in.txt
 { echo "# baseline"; [ -f "$base" ] && cat "$base"; } > "$base_in"
-awk -v opt="$opt" -v arch="$arch" '
+awk -v opt="$opt" -v arch="$arch${core:+ on the microcoded core}" '
   FNR == NR { if ($1 !~ /^#/) base[$1] = $3; next }
   {
     name[++n] = $1; bytes[$1] = $2; cyc[$1] = $3; ok[$1] = $4

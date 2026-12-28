@@ -182,3 +182,33 @@ jpeg into one score. It is the geometric mean of the speedups over `-Os
 
 `just fructusmark` scores `-Os -mmul` in about a minute and a half, and
 `-O2` and `--no-mul` select the other builds.
+
+### A smaller, slower core
+
+`rtl/micro/cpu.sv` is a microcoded processor that runs the same programs as
+`rtl/cpu.sv` in a sixth of the cells, at about half the speed. `micro: true` in a
+build's options (`tools/fpga.mjs`) puts it in a system, and `--micro` selects
+it in `tools/speed.mjs`, `tools/fcc-run.mjs` and `just fructusmark`. No
+ready-made build uses it yet. Measured on 2026-12-28, sixteen seeds each:
+
+| | Pipelined | Microcoded |
+|---|---:|---:|
+| Processor alone: logic cells, of 5,280 | 2,904 | 501 |
+| Processor alone: block RAMs, of 30 | 8 | 8 |
+| Processor alone: clock, median (best) | 30.13 (31.0) MHz | 29.20 (30.3) MHz |
+| With memory and VGA (`--system`): logic cells | 4,599 | 2,075 |
+| With memory and VGA: clock, median (best) | 28.37 (29.6) MHz | 28.72 (29.3) MHz |
+| FructusMark `-Os`, without `-mmul`, at equal clocks | 99.9 | 54.7 |
+
+- **It has no multiply.** `mul`, `mulhu` and `mulhs` trap, so programs are built
+  without `-mmul`. Against the pipelined core with `-mmul`, the score is
+  0.40 of its 136.1.
+- **It accesses memory a byte at a time**, so a word load or store is two
+  accesses. A device's register still reads as one word.
+- **It fits every display build.** It takes as many block RAMs as the pipelined
+  core and frees two DSPs. With it `a-game` places in 2,887 cells and 29 block
+  RAMs, and `b-game` in 2,934 and all 30, both past 25.2 MHz at each of eight
+  seeds. HDMI with the UART, USB, SPI and sound together takes 3,117 and 30.
+- **Half of its microcode's bits are not in the ROM** but made from the others
+  by 24 LUTs, which saves three block RAMs. `tools/micro-columns.cc` found
+  which; run it again if `tools/gen-micro.js` says its recipe no longer fits.

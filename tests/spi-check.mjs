@@ -44,6 +44,7 @@ import { Machine } from '../tools/sim.js';
 import { Gpu } from '../tools/gpu.js';
 import { Flash, FLASH_SIZE } from '../tools/flash.js';
 import { attachSpi } from '../tools/spi.js';
+import { CORE, CORE_DEFS, MICRO } from './core.mjs';
 
 const have = (cmd) => {
   try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; }
@@ -82,7 +83,7 @@ const hex = (v) => `0x${v.toString(16)}`;
 
 // --- the model -------------------------------------------------------------------
 const spec = loadSpec();
-const m = new Machine(spec, { io: true });
+const m = new Machine(spec, { io: true, micro: MICRO });
 m.load(image);
 const flash = new Flash(flashImage);
 let gpu = null;
@@ -210,9 +211,9 @@ writeFileSync('build/spi-tb.sv', `module tb;
     end
 endmodule
 `);
-const files = ['cpu', 'classify', 'alu', 'ucode', 'lhs', 'dest', 'immgen', 'cond', 'compare', 'spiboot', 'spi',
+const files = [...CORE, 'spiboot', 'spi',
   'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'].map((f) => `rtl/${f}.sv`);
-execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', '-DFRUCTUS_SPI', '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
+execFileSync('iverilog', ['-g2012', '-DFRUCTUS_BLIT', ...CORE_DEFS, '-DFRUCTUS_SPI', '-DNO_ICE40_DEFAULT_ASSIGNMENTS',
   '-o', 'build/spi-tb.vvp', ...files, CELLS, 'tools/fpga-system.sv', 'build/spi-tb.sv'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const out = execFileSync('vvp', ['-n', 'build/spi-tb.vvp'], { encoding: 'utf8', maxBuffer: 1 << 26 });
 for (const f of ['build/spi-tb.vvp', 'build/spi-tb.sv', 'build/spi-lo.hex', 'build/spi-hi.hex']) rmSync(f, { force: true });

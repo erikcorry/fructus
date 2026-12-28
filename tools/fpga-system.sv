@@ -405,6 +405,7 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // `io_word' is it; see the registers below.  Both are decoded from `ra`,
     // the processor's mar, which in the cycle a load's word arrives is the
     // address it was read at.  They reach only the late port.
+    // The microcoded processor, FRUCTUS_MICRO, has no mar, and `ra` is addr_w.
     wire [15:0] ra; wire rld;          // rld: a load's word arrives
     wire io_q; wire [15:0] io_word;
     wire [15:0] rdata = src ? hi_word : lo_word;
@@ -434,8 +435,18 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     wire [15:0] fb_cpu_word;
     logic hi1, hi2, fbq;
     logic [15:0] held;
+`ifdef FRUCTUS_MICRO
+    // THE MICROCODED PROCESSOR TAKES A WORD A BYTE AT A TIME, and a register's
+    // two must be of one moment: a device that finished between them would
+    // show the old byte and no longer busy.  So `held' keeps the word read
+    // for the first through the second, and `rld' is with the first.
+    wire second;
+`else
+    wire second = 1'b0;
+`endif
     always_ff @(posedge clk) begin
         hi1 <= hi;  hi2 <= hi1;
+        if (!second)
 `ifdef FRUCTUS_JUMPERS
         held <= jmp_hit ? {14'd0, jumpers} : io_q ? io_word : rdata;
 `else
@@ -455,7 +466,12 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
     // sixteen seeds, floorplanned.  The price is the optimisations across its
     // ports, which here are wiring.
     (* keep_hierarchy *)
-    cpu u (.clk(clk), .rst(rst), .boot(boot), .mem_addr(addr), .mem_whi(whi), .mem_rmar(ra), .mem_rld(rld),
+    cpu u (.clk(clk), .rst(rst), .boot(boot), .mem_addr(addr), .mem_whi(whi), .mem_rld(rld),
+`ifdef FRUCTUS_MICRO
+                .mem_2nd(second),
+`else
+                .mem_rmar(ra),
+`endif
                 .mem_rdata(rdata),
                 .mem_wdata(wdata), .mem_we(lanes), .blit(late_m), .mem_late(late), .mem_data(dword),
                 .irq(irq_s), .irqn(irq_n),
@@ -482,6 +498,9 @@ module top #(parameter bit BOOT = 1)    // 0: memory is preloaded, as the tests 
         addr_w <= addr; wword_w <= wdata; we_w <= we & ~boot; mask_w <= mask;
         fb_w <= fb_st; to_a_w <= !want_a; to_a_2 <= to_a_w;
     end
+`ifdef FRUCTUS_MICRO
+    assign ra = addr_w;                // the address read at the last edge
+`endif
     // [0] front porch, [1] sync, [2] back porch, [3] pixels or lines.
     logic [3:0][9:0] h_len = {10'd640, 10'd48, 10'd96, 10'd16};
     logic [3:0][9:0] v_len = {10'd480, 10'd33, 10'd2,  10'd10};
