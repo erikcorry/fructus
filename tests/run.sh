@@ -171,6 +171,7 @@ if node tests/background-check.mjs; then :; else fail=1; fi
 if node tests/foreground-check.mjs; then :; else fail=1; fi
 if node tests/video-check.mjs; then :; else fail=1; fi
 if node tests/hdmi-check.mjs; then :; else fail=1; fi
+if node tests/hdmi-audio-check.mjs; then :; else fail=1; fi
 # tools/gpu.js, the simulator's display around tools/display.js; skips
 # without the compiler.
 if node tests/display-check.mjs; then :; else fail=1; fi
@@ -533,6 +534,21 @@ if [ -x build/gcc/gcc/xgcc ] && [ -x build/cross-bin/fructus-elf-as ]; then
         fi
     done
     rm -f build/_cl build/_cl.bin
+
+    # --- __builtin_return_address (0) is lr on entry -----------------------
+    # A leaf never stores it, so a compiler that looks for it on the stack
+    # returns some other word.  tests/return-address.c checks it against the
+    # call instruction before it.  -w: level 1 is asked for, and GCC warns.
+    for o in -O2 -Os -O1 -O0; do
+        if tools/fcc $o -w tests/return-address.c -o build/_ra 2>build/_err \
+           && node tools/fcc-run.mjs build/_ra.bin; then
+            printf 'ok    __builtin_return_address is the return address at %s\n' "$o"
+        else
+            printf 'FAIL  __builtin_return_address is wrong at %s (check %s)\n' "$o" "$?"
+            head -10 build/_err; fail=1
+        fi
+    done
+    rm -f build/_ra build/_ra.bin
 
     # --- a masked shift count may lose its mask -----------------------------
     # fructus.h says SHIFT_COUNT_TRUNCATED, so GCC may drop the `& 15', `& 31'
