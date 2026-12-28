@@ -21,9 +21,9 @@
 //
 // EVERY REGISTER OPERAND IN THE ISA IS IN ONE OF THREE PLACES: byte1[2:0],
 // byte1[5:3], or {byte1[7:6], opcode[0]}.  The third is port B's, and
-// the byte-serial core's rhs.sv takes it; the other two are this block's.  The only exceptions are
-// the one-byte forms, whose operands are all pinned, and `mov rd, #imm16`, whose
-// register is in the opcode and is never read.
+// rtl/cpu.sv's decode takes it; the other two are this block's.  The only
+// exceptions are the one-byte forms, whose operands are all pinned, and
+// `mov rd, #imm16`, whose register is in the opcode and is never read.
 //
 // FOUND BY DECODING, every multi-byte form whose left-hand side is a register
 // from the instruction:
@@ -43,8 +43,7 @@
 //
 // So the choice is a microcode bit rather than a decode of opcode[2:0].  That
 // is also the cheaper place for it on its own merits: a registered microcode
-// line arrives at LUT level zero, which is the lesson rtl/immgen.sv's cimm
-// measurement already paid for.
+// line arrives at LUT level zero.
 //
 // THE REGISTERS THE MICROCODE NAMES are the one-byte forms' pinned left-hand
 // sides and the stack pointer:
@@ -53,36 +52,12 @@
 //               xor/r0_not, or/mov_r1_r0, or/mov_r2_r0, add/inc_r0,
 //               add/dec_r0, add/inc2_r0, shl/r0_dbl
 //     r1        or/mov_r0_r1, ldm
-//     r5        sei, stm
+//     r5        jmp/r5, call/r5, sei, stm
 //     sp (r6)   ld/r0_sp, st/r0_sp, push, pop
 //     lr (r7)   ret, rti
 //
-// `ret` and `jmp r5` are not here: they take their target on port B, through
-// rhs.sv's lr and r5 codes.  Port A could carry them just as well - nothing
-// below cares - which would put every pc-from-register transfer on one port.
-//
-// NOTHING IS HELD.  The byte-serial core's insn.sv puts byte 1 at insn[15:8] from the cycle it
-// arrives until the next dispatch, so the fields do not move when byte 2 is
-// fetched, and the imm10 forms read ra in the same cycle as their immediate.
-//
-// This file once sat on a shifting immreg, where byte 1 moved up as byte 2 came
-// in, and it needed a microcode line and a transparent latch - a flop and a
-// bypass - to keep its choice across the shift.  MEASURED, that version against
-// this one, on an iCE40 UP5K, yosys 0.52 -nobram + nextpnr-ice40 0.7, beside a
-// real 8x16 register file whose other port is idle; logic cells and the median
-// of five placement seeds:
-//
-//                                     file read -> flop    read + add -> flop
-//     latch on immreg                     362   58.5 MHz        341   39.8 MHz
-//     THIS FILE, on insn.sv               316   64.0            332   44.8
-//
-// So the fixed register gives back what holding the choice cost: 46 cells and
-// a tenth of the clock on the read, an eighth through the add.
-//
-// An address straight out of a flop is faster still, and with insn.sv it needs
-// no new mechanism: register this block's output from insn.sv's `view`, which
-// shows byte 1 in the cycle it is on the bus.  The byte-serial core's insn.sv's header measures
-// that placement against the others.
+// EVERY TRANSFER TO A REGISTER IS HERE, `ret` and `jmp r5` with `jmp ra`, so
+// the pc takes a register from one port only.
 //
 // Two traps in measuring this, both of which produced plausible numbers first.
 // A parity of the outputs let yosys push the XOR through the read mux and read

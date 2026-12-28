@@ -35,7 +35,10 @@
 // are equal, so the subtract mode's Z is the NOR of lhs ^ rhs, beside the adder
 // rather than after it; the mask mode's is the NOR of lhs & rhs.
 //
-// MEASURED - see the byte-serial core's alu.sv, which had the numbers for both units.
+// MEASURED ON THE BYTE-SERIAL CORE, rtl/ as of commit 9a1d953, whose alu.sv has
+// the whole table: with the comparison inside the ALU its datapath made 23.4
+// MHz in 1061 cells, and with this unit beside it 25.2 in 1055.
+// rtl/micro/cpu.sv, which is after cells, compares in its one adder.
 // =============================================================================
 
 module compare (

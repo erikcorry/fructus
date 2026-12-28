@@ -3,10 +3,9 @@
 // =============================================================================
 //
 // Read by tools/gen-classify.js, which builds rtl/classify.sv from them.
-// They were written for the byte-serial core's predecode.sv - see rtl/cpu.sv
-// for where that core is - and the codes are still that core's, which is why
-// some comments below speak of its datapath.  Each row carries the selects,
-// the instruction's length and its mnemonics.
+// The codes are tools/control.js's.  Each row carries the selects, the
+// instruction's length and its mnemonics.  They are rtl/cpu.sv's alone; the
+// microcoded core's opcodes have their entry words, in tools/micro.js.
 // =============================================================================
 
 import { loadSpec } from './isa.js';
@@ -36,23 +35,20 @@ const aluCode = (insn) => {
 const modeCode = (label) => 8 + Number(Object.keys(RHS_MODE).find((k) => RHS_MODE[k] === label));
 const konCode = (v) => {
   const k = Object.keys(RHS_KON).find((c) => RHS_KON[c] === v);
-  if (k === undefined) throw new Error(`rhs.sv has no constant ${v}`);
+  if (k === undefined) throw new Error(`no rhs code is the constant ${v}`);
   return 8 + Number(k);
 };
 const rhsCode = (d) => {
   const { insn, form } = d, sem = insn.semantics ?? '', fix = form.fix ?? {};
   if (ALU_LATER.has(insn.mnemonic)) return X;
-  // A call's right-hand side is the pc adder's sum, which the byte-serial
-  // core forced to pc + 2 while this code was selected; rtl/cpu.sv reads it
-  // as the next pc.  It is checked first because a call
-  // names a register on the left of the pc as well, and that is port A's.
-  // Both of these come before the one-byte forms because they hold whatever
-  // the length: `call r5' and `push lr' are one byte.
+  // A call's right-hand side is its return address, the next pc.  It is
+  // checked first because a call names a register on the left of the pc as
+  // well, and that is port A's.  Both of these come before the one-byte forms
+  // because they hold whatever the length: `call r5' and `push lr' are one byte.
   if (WRITES_LR.test(sem)) return RHS_PCSUM;
-  // AN INSTRUCTION THAT WALKS A POINTER WRITES IT BACK AS A RIGHT-HAND OPERAND:
-  // the byte-serial core read its address unit before the flop, exactly as a
-  // call read the pc adder; rtl/cpu.sv makes it from the pointer in its ALU
-  // cycle.  It names the pointer on both sides of a step - `sp = sp - 2` for
+  // AN INSTRUCTION THAT WALKS A POINTER takes its first access's offset from
+  // it as the right-hand operand, for the ALU to add.  It names the pointer on
+  // both sides of a step - `sp = sp - 2` for
   // push, `r5 = r5 + 2` for stm - and the digit is what keeps `pc = pc + off`
   // out, since a branch's displacement is not a constant here.
   if (/\b[a-z][a-z0-9]* = base [-+] \d/.test(sem)) return RHS_ADR;
@@ -141,19 +137,6 @@ for (let op = 0; op < 256; op++) {
     if (!d || seen.has(d.form)) continue;
     const v = { alu: aluCode(d.insn), lhs: lhsCode(d, op), rhs: rhsCode(d), dest: destCode(d, op),
                 cond: condCode(d.insn), pc: pcCode(d) };
-    // THE PC ADDER READS THIS FIELD, so a row with a relative target may not
-    // leave it to the mapper.  The byte-serial core forced the adder's addend to 1 when
-    // the rhs code is RHS_PCSUM - that is how a call gets pc + 2 - so an x on a
-    // row whose target is pc + the displacement would let the mapper pick that
-    // code and make the jump one byte short.  It is a don't-care to the ALU and
-    // NOT to the pc, which is the whole hazard: the field acquired a second
-    // reader.  Such a row takes a definite code instead, and the one it takes
-    // is what its neighbours already use, so the table pays nothing for it.
-    if (v.pc === 1) {
-      if (v.rhs === RHS_PCSUM)
-        throw new Error(`0x${op.toString(16)} ${d.insn.mnemonic}: a relative target cannot also take the pc adder's sum as its right-hand side`);
-      if (v.rhs === X) v.rhs = modeCode('immgen, normal');
-    }
     seen.set(d.form, { who: `${d.insn.mnemonic}/${d.form.name}`, v, insn: d.insn, nbytes: d.nbytes,
                       fix: d.form.fix ?? {} });
   }

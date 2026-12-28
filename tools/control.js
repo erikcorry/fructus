@@ -3,10 +3,11 @@
 // =============================================================================
 //
 // The rules that turn an instruction's `semantics` into control, and the codes
-// the RTL uses to carry that control, in one place.  Each rtl generator that
-// used to hold one of these imports it from here, and the byte-serial core's gen-predecode.js
-// imports all of them - so the predecoded table and the blocks it drives cannot
-// disagree about what a code means or which instruction needs it.
+// the RTL uses to carry that control, in one place.  The rtl generators and
+// tools/predecode-rows.js import them from here - so the predecoded table and
+// the blocks it drives cannot disagree about what a code means or which
+// instruction needs it.  They are rtl/cpu.sv's; the microcoded core has its
+// own, in tools/micro.js.
 //
 // Nothing here writes anything; it only reads the spec.
 // =============================================================================
@@ -26,9 +27,10 @@ const regIndex = (name) => regs.names.indexOf(regs.aliases?.[name] ?? name);
 //
 //   the destination        R[x] = ...           written, not read
 //   memory write data      M16[...] = R[x]      goes to the bus, not the ALU
-//   port B                 the operand whose low bit is opcode[0]; rhs.sv
-//                          reaches it, and br's registers are deliberately
-//                          swapped so that it is `a` there and `b` here
+//   port B                 the operand whose low bit is opcode[0];
+//                          rtl/cpu.sv's `bn` reaches it, and br's
+//                          registers are deliberately swapped so that it is
+//                          `a` there and `b` here
 //
 // What is left is at most one register.  `pc = R[x]` is kept apart: it is a
 // transfer to the pc rather than an ALU operation, but in a multi-byte form it
@@ -38,7 +40,7 @@ const regIndex = (name) => regs.names.indexOf(regs.aliases?.[name] ?? name);
 // `sp = sp +/- n` step rather than listed.
 export function lhsOf(insn, form) {
   // A one-byte form has no fields at all; its pinned `b` is port B, which is
-  // how the byte-serial core's gen-rhs.js reads it too.
+  // how tools/predecode-rows.js reads it too.
   const portB = Object.values(form.fields ?? {}).find((v) => /^[a-z]:reg\[0\]$/.test(v))?.[0]
              ?? ('b' in (form.fix ?? {}) ? 'b' : undefined);
   const reads = new Set();
@@ -60,7 +62,7 @@ export function lhsOf(insn, form) {
     // `pc = lr' names its register rather than taking it from a field, and it
     // is still a register the ADDRESS PATH reads - so it belongs on port A
     // with `jmp ra' and `call ra' rather than arriving as a right-hand side.
-    // the byte-serial core's cpu.sv's address mux then has one source for all three.
+    // The pc then has one source for all three.
     if (/\bpc\s*$/.test(left) && regIndex(right.trim()) >= 0) pcNamed = right.trim();
     if (!dest) all(left).forEach((r) => reads.add(r));
     if (!memw) all(right).forEach((r) => reads.add(r));
@@ -83,7 +85,7 @@ export const LHS_FIELD = { rd: { code: 8, bits: 'insn[10:8]', of: (b) => b & 7 }
 
 // Port B's field read on port A, which push needs for its third register.  It
 // is not in LHS_FIELD because nothing DECODES to it - no instruction's
-// left-hand operand follows it, so the byte-serial core's gen-predecode.js must not offer it as
+// left-hand operand follows it, so tools/predecode-rows.js must not offer it as
 // a candidate; only a microcode step names it.
 export const LHS_PORTB = 10;
 
@@ -110,7 +112,7 @@ export const destWritesOf = (insn) => [...(insn.semantics ?? '').matchAll(/(?:^|
   .filter((w) => w.operand || regs.names.includes(regs.aliases?.[w.named] ?? w.named));
 
 // =============================================================================
-// the byte-serial core's rhs.sv
+// the right-hand operand: rtl/cpu.sv's decode, `bval` and `bn`
 // =============================================================================
 
 // --- the sixteen codes -------------------------------------------------------
@@ -122,11 +124,11 @@ export const destWritesOf = (insn) => [...(insn.semantics ?? '').matchAll(/(?:^|
 //
 // Codes 2, 3 and 4 are in the register half but are not registers, and between
 // them they have spent every code this field had left.  4 is the 16-bit
-// immediate, straight off the bytes.  2 is a call's return address: the byte-serial core's cpu.sv's
-// pc adder, read before its flop, with its addend forced to 1 so that the sum is
-// pc + 2.  3 is the ADDRESS UNIT's sum, read the same way - which is how push,
-// pop, stm and ldm write back the pointer they walked, through the ALU's
-// pass-through, without a mux on the register file's write port.
+// immediate, straight off the bytes.  2 is a call's return address: the next
+// pc, which dispatch had already, and which lr takes through the ALU's
+// pass-through, without a mux on the register file's write port.  3 is a block
+// move's offset from its pointer, -2n for a push of n and 0 otherwise, which
+// the ALU adds to make the first address.
 export const RHS_REG   = { 0: 'r0', 1: 'r1', 5: 'r5', 6: 'sp (r6)', 7: 'lr (r7)' };
 export const RHS_IMM16 = 4;
 export const RHS_PCSUM = 2;
@@ -166,20 +168,13 @@ export const ALU_OPS = [
   { code: 18, name: 'ishi',  does: 'lhs > rhs, unsigned, as 0 or 1: the borrow out of rhs - lhs' },
 ];
 
-// The operations whose result is registered, so that an instruction using one
-// must declare `extra_cycles` and nothing else may: the byte-serial core's ucode.sv gives exactly
-// those the SLOW step.
-export const ALU_REGISTERED = new Set(['slow', 'mul', 'mulhu', 'mulhs']);
-
 // --- which operation each instruction needs, from its semantics ---------------
 export const ALU_RULES = [
-  // A LOAD ASKS THE ALU FOR NOTHING BUT THE PASS-THROUGH.  Its address is the
-  // address unit's add, not this one's; and the bytes that come back are
-  // assembled where they land, because each SHIFTS INTO the right-hand operand
-  // flop - two of them make a little-endian word in place, one zero extends.
-  // So what reaches the register file is the operand itself, which is the same
-  // pass-through the short movs and a call's return address already use.
-  [/^R\[d\] = M(8|16)\[R\[a\] \+ (off|R\[b\])\]$/,          'rhs',   'the bytes, assembled by the capture'],
+  // A LOAD'S CODE, AND A BLOCK MOVE'S, IS NOT READ: tools/gen-classify.js gives
+  // every memory instruction `add`, for its first address, and what comes back
+  // reaches the register file as the sequencer's word, the fast group's
+  // member 5.  They are here so that every instruction has a rule.
+  [/^R\[d\] = M(8|16)\[R\[a\] \+ (off|R\[b\])\]$/,          'rhs',   'the word, from the sequencer'],
   [/^R\[d\] = imm$/,                                      'rhs'],
   [/^R\[d\] = R\[a\] \+ (R\[b\]|imm)$/,                    'add'],
   [/^R\[d\] = (R\[b\]|imm) - R\[a\]$/,                     'rsb'],
@@ -196,26 +191,15 @@ export const ALU_RULES = [
   [/^R\[d\] = R\[a\] > R\[b\]$/,                         'ishi'],
   [/^R\[d\] = \(\((R\[b\]|imm) & 0xff\) << 8\) \| \(R\[a\] & 0xff\)$/, 'movhi'],
   [/^R\[d\] = \(R\[a\] & mask\) != 0$/,                    'isset'],
-  // A call's return address is not computed by the ALU: the byte-serial core's rhs.sv hands it the
-  // pc adder's sum and the pass-through carries it to the register file, which
-  // is what lets the write port be wired straight from the ALU.
+  // A call's return address is not computed by the ALU: it is the right-hand
+  // operand, and the pass-through carries it to the register file, which is
+  // what lets the write port be wired straight from the ALU.
   [/^lr = pc; pc = /,                                      'rhs',   'the return address'],
-  // THE BLOCK MOVES ASK THE ALU FOR THE PASS-THROUGH AND NOTHING ELSE, like a
-  // load.  Their addresses are the address unit's, walked a byte at a time;
-  // what reaches the register file is the right-hand operand flop, carrying
-  // either the words a pop assembled or the stepped pointer the address unit
-  // handed to the byte-serial core's rhs.sv.  One operation covers every register they write.
   [/^base = [a-z][a-z0-9]*; M16\[base/,                     'rhs',   'the stepped pointer'],
   [/^base = [a-z][a-z0-9]*; R\[a\] = M16\[base/,            'rhs',   'the words, then the pointer'],
-  // THE EXCEPTIONS ASK FOR THE PASS-THROUGH AND NOTHING ELSE, like a load.
-  // Every value brk and rti move is already a whole 16-bit word - the pc, or
-  // one of the three shadows - so what the register file needs is a ROUTE from
-  // the byte-serial core's cpu.sv's right-hand operand flop, not an operation.  That flop's input
-  // mux had a spare arm (`dcap` 3) and taking it is the whole datapath cost.
-  //
-  // It has to be the pass-through and not a don't-care: these steps write sp
-  // and lr through the ordinary write port, so whatever the ALU is doing IS
-  // what lands in the register file.
+  // NOR IS AN EXCEPTION'S.  brk and rti are the sequencer's routines, in
+  // tools/ucode.js, and every value they move - the pc, or one of the three
+  // shadows - is its word too.
   [/^shadow_lr = lr;/,                                      'rhs',   'the shadows, through the flop'],
   [/^pc = lr; lr = shadow_lr;/,                             'rhs',   'the shadows, through the flop'],
 ];
@@ -244,20 +228,16 @@ export const ALU_LATER = new Set([]);
 // rtl/cpu.sv's program counter
 // =============================================================================
 
-// Where the next address comes from.  Every one of these is prepared in the
-// cycle BEFORE it is needed - the sequential address by the incrementer, the
-// relative target by the second adder, the wide target by the instruction
-// bytes, and a register by the operand flop - so the cycle that presents an
-// address only chooses between them.
+// Where the next address comes from.
 export const PC_SRC = {
-  0: 'the next byte: pc + 1',
-  1: 'a relative target: pc + the displacement byte',
+  0: 'the next instruction',
+  1: 'a relative target: the next pc + the displacement byte',
   2: 'a wide target: the instruction bytes',
-  3: 'a register, through the right-hand operand',
+  3: 'a register, through the left-hand operand',
 };
 
 // Which source an instruction wants, from its semantics.  An instruction that
-// never writes the pc takes 0 and the microcode never loads it.
+// never writes the pc takes 0.
 export const PC_RULES = [
   [/\bpc = pc \+ off\b/,      1],
   [/\bpc = pc \+ target\b/,   1],
@@ -266,9 +246,9 @@ export const PC_RULES = [
 ];
 
 // An instruction whose semantics writes lr before the pc is a call: its
-// right-hand side is the pc adder's sum, and the ALU's pass-through carries
-// that to the register file like any other result.  The byte-serial core's gen-predecode.js
-// selects RHS_PCSUM from this.
+// right-hand side is the next pc, and the ALU's pass-through carries that to
+// the register file like any other result.  tools/predecode-rows.js selects
+// RHS_PCSUM from this.
 export const WRITES_LR = /^lr = pc;/;
 
 export const COND_SRC = [
@@ -279,12 +259,12 @@ export const COND_SRC = [
 ];
 
 // =============================================================================
-// the byte-serial core's unary.sv - which unary operation sits where
+// rtl/alu.sv's unary group - which unary operation sits where
 // =============================================================================
 // A unary form is a two-byte encoding whose byte 1 is two literal bits followed
-// by \`aaaddd\`.  {byte1[7:6], opcode[0]} is an imm3 index; the byte-serial core's unary.sv sees the
-// imm3 VALUE on the rhs bus, and an operation that declares extra cycles has its
-// result registered.  So the fast operations must share an opcode, the slow
+// by \`aaaddd\`.  {byte1[7:6], opcode[0]} is an imm3 index; rtl/alu.sv sees the
+// imm3 VALUE on the rhs bus, and an operation that declares an extra cycle works
+// in two halves.  So the fast operations must share an opcode, the slow
 // ones must share the other, and one bit of the value has to tell each pair's
 // two operations apart - the same bit for both, since it is one wire.
 //

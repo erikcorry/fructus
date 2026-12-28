@@ -60,13 +60,6 @@ cycles by. `tests/cpu-check.mjs --micro` holds it to the simulator, and
 `FRUCTUS_CORE=micro` runs a system test with it. [Builds and
 performance](builds-and-performance.md#a-smaller-slower-core) has its figures.
 
-**It replaced a byte-serial core**, which fetched a byte a cycle through a
-microcoded datapath: smaller — 1371 LUT4s against 1651 — but slower. It is in
-the history, as `rtl/` at commit `9a1d953`, for a part too small for this one.
-Its instruction register, its microcode-field blocks and its predecode table
-are gone with it; `tools/predecode-rows.js` still holds the rows the
-classifier is built from.
-
 **Loads, stores, block moves and the exception instructions** enter the pipeline
 and stop dispatch behind them. The ALU computes the first address, and a
 sequencer then makes an access a cycle - a whole word if the first address is

@@ -21,14 +21,13 @@
 //               half2  (q[8] ? 8 : 0) + the leading zeros of q[7:0], 8 for 0
 //
 // CODE 13 IS THE MEMORY SEQUENCER'S WORD, which is how a load's bytes and a
-// block move's pointer reach the register file: through the ALU's result, as
-// the byte-serial core's loads did through its pass-through, so the register
-// file's write port has no second source in front of it.
+// block move's pointer reach the register file: through the ALU's result, so
+// the register file's write port has no second source in front of it.
 //
-// The fast unary operations are selected as the byte-serial core selected
-// them - by bits 2:1 of the right-hand operand, which for a unary
-// instruction is the imm3 value its encoding carries.  No separate select:
-// rhs is a flop, and for a unary instruction it always holds that value.
+// The fast unary operations are selected by bits 2:1 of the right-hand
+// operand, which for a unary instruction is the imm3 value its encoding
+// carries.  No separate select: rhs is a flop, and for a unary instruction it
+// always holds that value.
 // =============================================================================
 
 // The unary select, from isa/fructus.toml.
@@ -62,7 +61,7 @@ module alu (
     wire [15:0] hiv  = {rhs[7:0], lhs[7:0]};
     wire [3:0]  amt  = rhs[3:0];
 
-    // --- the fast unary pair, as the byte-serial core had them -------------------
+    // --- the fast unary pair -----------------------------------------------------
     wire [15:0] a   = lhs;
     wire [15:0] sxt = {{8{a[7]}}, a[7:0]};
     wire [15:0] rev = { a[0],  a[1],  a[2],  a[3],  a[4],  a[5],  a[6],  a[7],

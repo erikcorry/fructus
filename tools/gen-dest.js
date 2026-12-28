@@ -6,9 +6,9 @@
 //   node tools/gen-dest.js > rtl/dest.sv
 //
 // Chooses the register file's WRITE address: a register the microcode names,
-// or one of the four places in the byte-serial core's insn.sv where an instruction carries a
-// register number.  Whether anything is written at all is a separate microcode
-// line and not this block's business.
+// or one of the four places in an instruction that carry a register number.
+// Whether anything is written at all is a separate microcode line and not this
+// block's business.
 //
 // WHICH REGISTERS AN INSTRUCTION WRITES is read off each instruction's
 // `semantics` - every statement of the form `R[x] = ...` - and WHERE EACH SITS
@@ -140,12 +140,9 @@ ${microText}
 // levels in front of that decode - the critical path goes from two cells to
 // four.
 //
-// IT IS NOT THE SLOWEST PATH YET.  Reading a register through rtl/lhs.sv or
-// the byte-serial core's rhs.sv and adding measured 37 to 45 MHz, below both numbers here.  But it
-// is the next one, and the cure is the one the byte-serial core's insn.sv already measured for
-// port addresses: the instruction's fields do not move, so this block's output
-// can be registered a cycle before the write, at the price of the microcode
-// naming the destination one step early.
+// SO IT IS NOT IN THE WRITE'S CYCLE.  rtl/cpu.sv reads this block in decode
+// and holds the register, decoded, in eight flops - \`e_we' - which are the
+// enables a cycle later.
 // =============================================================================
 
 module dest (

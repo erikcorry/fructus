@@ -19,7 +19,8 @@
 // place level: 28.20 MHz for it and 27.70 for this one, medians of sixteen
 // seeds.  It is in the history: rtl/ as of commit 9a1d953.  "The byte-serial
 // core" below means that one, and its figures were measured on its own
-// harness.  It suits a part too small for this one.
+// harness.  rtl/micro/cpu.sv, the core for a part too small for this one, is
+// another machine and not that one.
 //
 // AN INTERRUPT IS A brk DISPATCHED IN PLACE OF THE INSTRUCTION IT PREEMPTS,
 // with the pc left on that instruction, so brk's routine saves its address
@@ -84,11 +85,9 @@
 //
 // `call lr` IS UNDEFINED.  Its semantics, `lr = pc; pc = R[a]`, write lr
 // before they read it, so taken literally it goes to the next instruction;
-// the byte-serial core read the register a cycle early and went to the OLD
-// lr.  This core goes wherever its guess or the operand flop says, and
-// isa/fructus.toml promises neither.  The byte-serial core also left lr =
-// 0x0103 after a two-byte `call ra` at 0x100, where tools/sim.js and this
-// core leave 0x0102; its tests called only absolute targets, so none saw it.
+// rtl/micro/cpu.sv reads the register first and goes to the OLD lr.  This
+// core goes wherever its guess or the operand flop says, and
+// isa/fructus.toml promises neither.
 //
 // A LOAD, A STORE OR A BLOCK MOVE ENTERS THE PIPELINE AND STOPS DISPATCH.  The
 // ALU computes the first address - base plus offset, op 0 - and a load puts it
@@ -480,14 +479,14 @@
 // or eight LUTs and two thirds of it wire, and placement only decides which
 // of the two reports.  More clock needs fewer levels in both.
 //
-// WHAT FIXED IT WAS MOVING THE READ, NOT THE SHIFTERS.  the byte-serial core's cpu.sv as of
-// 735e301, which reads its operands a cycle early with the same shifters,
-// measured 33.96 on this harness; the shifters were only too slow with a
-// register read in front of them.  With the read in decode the ALU loop is
-// operand flop, ALU, result mux, and then either the register file or - one
-// LUT - the bypass into the operand flops, and it is off the critical path:
-// every seed's path now runs from the SPRAM's data out, through decode, to an
-// operand flop or the pc, in six or seven cells.
+// WHAT FIXED IT WAS MOVING THE READ, NOT THE SHIFTERS.  The byte-serial
+// core's cpu.sv as of 735e301, which reads its operands a cycle early with
+// the same shifters, measured 33.96 on this harness; the shifters were only
+// too slow with a register read in front of them.  With the read in decode the
+// ALU loop is operand flop, ALU, result mux, and then either the register file
+// or - one LUT - the bypass into the operand flops, and it is off the critical
+// path: every seed's path now runs from the SPRAM's data out, through decode,
+// to an operand flop or the pc, in six or seven cells.
 // =============================================================================
 
 // The vector, sp and lr, and the unary select, from isa/fructus.toml.
@@ -1121,10 +1120,10 @@ module cpu (
     // ALU
     // =========================================================================
     // THE OPERANDS ARE READ IN DECODE, into flops, so the ALU stage is those
-    // two flops, the ALU and the write - as in the byte-serial core's cpu.sv, which measures 34
-    // on the same harness for that reason.  Read in the ALU stage instead, the
-    // register file's read put two more levels in front of the shifters, and
-    // that measured 27.54.
+    // two flops, the ALU and the write - as in the byte-serial core, which
+    // measured 34 on the same harness for that reason.  Read in the ALU stage
+    // instead, the register file's read put two more levels in front of the
+    // shifters, and that measured 27.54.
     //
     // THE ONE HAZARD IS THE INSTRUCTION DIRECTLY AHEAD.  It is in the ALU
     // stage while this one decodes, and its result reaches the register file
@@ -1269,12 +1268,12 @@ module cpu (
     alu a (.clk(clk), .lhs(aq), .rhs(bq), .op(e_op), .lsel(e_lsel), .two(e_two), .prod(prod), .mdata(ldq),
            .y(y), .sum(asum));
 
-    // THE CONDITION HAS ITS OWN UNIT, as in the byte-serial core's cpu.sv: rtl/compare.sv's
-    // subtractor reads the same operand flops as the ALU and none of its
-    // result.  Its verdict is REGISTERED, so the comparison never reaches the
-    // memory's address pins in the cycle it is made.  That costs a cycle on a
-    // taken branch: the target dispatches two cycles after the branch's ALU
-    // cycle, four after its own dispatch.
+    // THE CONDITION HAS ITS OWN UNIT: rtl/compare.sv's subtractor reads the
+    // same operand flops as the ALU and none of its result.  Its verdict is
+    // REGISTERED, so the comparison never reaches the memory's address pins in
+    // the cycle it is made.  That costs a cycle on a taken branch: the target
+    // dispatches two cycles after the branch's ALU cycle, four after its own
+    // dispatch.
     // A JUMP TO A REGISTER GOES THROUGH taken_q, a cycle late, as rti does:
     // its target, aq, goes into tgt_q, which already takes aq for rti, and
     // the fetch goes there through taken_q's arm.  So aq - the operand flop
