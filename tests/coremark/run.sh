@@ -3,13 +3,14 @@
 # run.sh - CoreMark on the simulator
 # =============================================================================
 #
-#   tests/coremark/run.sh [-v] [--static-bp] [iterations]
+#   tests/coremark/run.sh [-v] [--static-bp | --micro] [iterations]
 #
 # Builds CoreMark at -Os and -O2, each with and without -mmul, runs each on
 # tools/fcc-run.mjs and prints its size, cycles per iteration, CoreMark/MHz
 # and CoreMark at 30 MHz.  -v prints each run's EEMBC report as well.
 # --static-bp times it as the core built with FRUCTUS_STATIC_BP does,
-# b-game's: branches guessed backward taken, no table.  The
+# b-game's: branches guessed backward taken, no table.  --micro times it as
+# the microcoded core, rtl/micro, which has no multiply, so without -mmul.  The
 # cycles are the I/O page's counter, which tests/cpu-check.mjs holds to
 # rtl/cpu.sv's, so the figure is the hardware's, not an estimate.
 #
@@ -43,9 +44,13 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 verbose=
 bp=
 [ "$1" = -v ] && { verbose=1; shift; }
-[ "$1" = --static-bp ] && { bp=--static-bp; shift; }
+muls="-mno-mul -mmul"
+case $1 in
+  --static-bp) bp=--static-bp; shift ;;
+  --micro) bp=--micro; muls=-mno-mul; shift ;;
+esac
 iter=${1:-0}
-out=$root/build/coremark${bp:+-static}
+out=$root/build/coremark${bp#-}
 mkdir -p "$out"
 src=$root/tests/coremark
 (cd "$src" && md5sum --quiet -c coremark.md5) ||
@@ -53,7 +58,7 @@ src=$root/tests/coremark
 
 printf '%-22s %6s %12s %13s %9s\n' Configuration Bytes Cycles/iter CoreMark/MHz CoreMark
 for opt in -Os -O2; do
-  for mul in -mno-mul -mmul; do
+  for mul in $muls; do
     name=cm$opt$mul
     "$root/tools/fcc" $opt $mul -DITERATIONS="$iter" \
       -DCOMPILER_FLAGS="\"$opt $mul\"" -Wno-format \

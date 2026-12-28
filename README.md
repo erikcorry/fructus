@@ -1,8 +1,8 @@
 # Fructus
 
-A 16-bit retrocomputer instruction set with an implementation of it
-as an FPGA soft-core running at 30MHz.  A toolchain that can compile
-C, C++, and Smalltalk.
+A 16-bit retrocomputer instruction set with an implementation of it as an FPGA
+soft-core running at about 30MHz that can take as few as 595 FPGA cells.  A toolchain
+that can compile C, C++, and Smalltalk.
 
 Ports of gcc, g++, gas, gcc, ld, objdump, and SOM are provided.
 A minimal libc and libgcc are provided. A rudimentary
@@ -44,10 +44,27 @@ hand!
 
 ## ISA and FPGA implementation
 
-Most instructions take one cycle, whatever their length, in a three-stage pipeline.
-Full barrel shifter and 16×16 multiply, using the iCE40's DSPs. An optional
-dynamic branch predictor in block RAM.  No cache.  No memory controller
-for off-chip memory, no virtual memory, no floating point hardware.
+There are two FPGA implementations.  In the performance implementation of the
+core (2984 cells), most instructions take one cycle, whatever their length, in
+a three-stage pipeline.  Full barrel shifter and 16×16 multiply, using the
+iCE40's DSPs. An optional dynamic branch predictor in block RAM.
+
+If performance is not so important to you, and all you need is a 16 bit CPU
+that can run C/C++, you can pick the micro implementation.  This core is only
+595 cells, and most ALU instructions take two cycles, so it runs at about half
+the speed. It has the full barrel shifter too, and runs the same instruction
+set, apart from the multiply instructions. gcc calls helper functions instead, so
+at the source level there is no difference.  This implementation leaves a lot
+of cells for your own FPGA structures, eg for unusual high speed peripheral
+protocols.
+
+Both counts include the full 64k of memory and the loader that fills it from
+flash at power-up, but no peripherals.
+
+Common for both is that there is no cache, no memory controller
+for off-chip memory, no virtual memory, and no floating point hardware.
+Memory is flat-addressable 64k plus 2x32k for the optional dual frame
+buffers.
 
 ![The Fructus opcode map: 169 assigned first bytes in an eight-column grid, coloured by addressing mode, with a key](docs/opcodes.svg)
 

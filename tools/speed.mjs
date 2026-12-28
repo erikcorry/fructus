@@ -3,14 +3,15 @@
 // speed.mjs - how fast rtl/ runs on an iCE40 UP5K
 // =============================================================================
 //
-//   node tools/speed.mjs [seeds] [--floorplan | --system [--uart] [--usb] [--spi] [--hdmi [--vga]] [--audio]]
+//   node tools/speed.mjs [seeds] [--floorplan | --boot | --system [--uart] [--usb] [--spi] [--hdmi [--vga]] [--audio]]
 //                        [--static-bp | --micro] [--jobs N]
 //                                   (or: just speed, just speed-system)
 //
 // Synthesises rtl/ with tools/fpga-top.sv - the processor behind one real
 // SPRAM, read a word at a time - places it once per seed, and reports the
 // median maximum frequency.  --floorplan places it with tools/fpga-top.py,
-// whose region CPU_FP in the environment overrides.
+// whose region CPU_FP in the environment overrides.  --boot gives it all 64 KB
+// and rtl/spiboot.sv, which fills them from the flash at power-up.
 //
 // --system measures tools/fpga-system.sv instead: the processor built with
 // FRUCTUS_BLIT, its 64 KB, the display and its frame buffers, floorplanned by
@@ -53,6 +54,7 @@ const args = process.argv.slice(2);
 const SYSTEM = args.includes('--system');
 const o = {
   system: SYSTEM,
+  boot: !SYSTEM && args.includes('--boot'),
   uart: SYSTEM && args.includes('--uart'),
   usb: SYSTEM && args.includes('--usb'),
   spi: SYSTEM && args.includes('--spi'),
@@ -68,7 +70,7 @@ const JOBS = args.includes('--jobs') ? Number(args[args.indexOf('--jobs') + 1]) 
 const SEEDS = Number(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--jobs') ?? 16);
 const OUT = (SYSTEM && (o.uart || o.usb || o.spi || o.hdmi || o.audio)
   ? `build/speed${o.uart ? '-uart' : ''}${o.usb ? '-usb' : ''}${o.spi ? '-spi' : ''}${o.hdmi ? '-hdmi' : ''}${o.hdmi && o.vga ? '-vga' : ''}${o.audio ? '-audio' : ''}`
-  : SYSTEM ? 'build/speed-system' : 'build/speed') + (o.staticBp ? '-static' : '') + (o.micro ? '-micro' : '');
+  : SYSTEM ? 'build/speed-system' : o.boot ? 'build/speed-boot' : 'build/speed') + (o.staticBp ? '-static' : '') + (o.micro ? '-micro' : '');
 
 for (const tool of ['yosys', 'nextpnr-ice40'])
   if (!await have(tool)) {

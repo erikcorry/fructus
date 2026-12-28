@@ -2,8 +2,13 @@
 
 ## Builds
 
-Not all features fit in the FPGA at once, so there are several preconfigured builds
-that fit and make sense.
+Various configurations of Fructus are possible. With or without mul instructions,
+and with a performance or micro core (see below). There is support for various
+IO engines and peripheral buses.
+
+Not all features fit in the FPGA at once with the performance core, so there are several
+preconfigured builds that fit and make sense, currently all using the performance
+core.
 
 Each bitstream sets its own clock, using the board's 12 MHz oscillator and the
 UP5K's one PLL, whose settings are part of the bitstream. So one board can run
@@ -16,12 +21,12 @@ the board it is for. Bitstream 0 is a chooser on both boards, `a-chooser` or
 
 | Build | Board | Display | Sound | I/O | Branch prediction | Clock | Logic cells | Block RAMs |
 | --- | --- | --- | --- | --- | --- | --- | ---: | ---: |
-| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | 5239 (**99.2%**) | 29 (97%) |
-| `a-game` | Model A | VGA and HDMI at once | the jack | USB ×2 at full and low speed, SPI | backward taken | 25.2 MHz | 5187 (**98.2%**) | 28 (93%) |
+| `b-game` | Model B, and Model A | HDMI | HDMI | USB ×2, SPI | backward taken | 25.2 MHz | 5176 (**98.0%**) | 29 (97%) |
+| `a-game` | Model A | VGA and HDMI at once | the jack | USB ×2 at full and low speed, SPI | backward taken | 25.2 MHz | 5112 (**96.8%**) | 28 (93%) |
 | `a-embedded` | Model A | none | the jack | UART, USB ×2, SPI | the table, plus the `jmp ra` table | 30 MHz or more | not ready yet | - |
-| `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | 5233 (**99.1%**) | 20 (67%) |
-| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | 5252 (**99.5%**) | 21 (70%) |
-| `b-updater` | Model B | HDMI | none | USB-C as a full-speed device, SPI | backward taken | 25.2 MHz | 4939 (**93.5%**) | 20 (67%) |
+| `a-chooser` | Model A | VGA and HDMI at once | buzzer | UART, USB ×2, SPI | the table | 25.2 MHz | 5179 (**98.1%**) | 20 (67%) |
+| `b-chooser` | Model B | HDMI | none | USB ×2 at full and low speed, SPI | the table | 25.2 MHz | 5189 (**98.3%**) | 21 (70%) |
+| `b-updater` | Model B | HDMI | none | USB-C as a full-speed device, SPI | backward taken | 25.2 MHz | 4868 (**92.2%**) | 20 (67%) |
 
 The UP5K has 5280 logic cells and 30 block RAMs. Every build with a display uses all
 four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
@@ -153,14 +158,16 @@ The cycles are the I/O page's counter, which `tests/cpu-check.mjs` holds to
 an estimate. Every build passes EEMBC's validation: ten seconds of run
 time, and the known CRCs for both the performance and validation seeds.
 
-| Build | Bytes | Cycles/iteration | CoreMark/MHz | CoreMark at 30 MHz | at 25.2 MHz |
-|---|---:|---:|---:|---:|---:|
-| `-Os` | 8749 | 1,720,263 | 0.581 | 17.44 | 14.65 |
-| `-Os -mmul` | 8504 | 790,650 | 1.265 | 37.94 | 31.87 |
-| `-O2` | 12132 | 1,563,370 | 0.640 | 19.19 | 16.12 |
-| `-O2 -mmul` | 12009 | 671,301 | 1.490 | 44.69 | 37.54 |
+| Build | Bytes | Cycles/iteration | CoreMark/MHz | CoreMark at 30 MHz | at 25.2 MHz | µ core at 25.2 MHz |
+|---|---:|---:|---:|---:|---:|---:|
+| `-Os` | 8750 | 1,692,832 | 0.591 | 17.72 | 14.89 | 8.94 |
+| `-Os -mmul` | 8505 | 790,648 | 1.265 | 37.94 | 31.87 | – |
+| `-O2` | 12133 | 1,591,495 | 0.628 | 18.85 | 15.83 | 9.54 |
+| `-O2 -mmul` | 12010 | 671,305 | 1.490 | 44.69 | 37.54 | – |
 
-These are with the table predictor. 30 MHz is the processor without a
+The performance core's numbers are _with_ the table predictor. The [µ core](#a-smaller-slower-core)
+has no predictor and no multiply, so no `-mmul`: it takes 2,820,360 cycles an iteration
+at `-Os` and 2,641,407 at `-O2` (`just coremark --micro`). 30 MHz is the processor without a
 display; with one it runs at the 25.2 MHz pixel clock. [Builds](#builds) has
 each ready-made build's figure, at its clock and with its predictor. Bytes are the whole image — `.text`,
 `.rodata` and `.data`, printf and the libgcc helpers included. `-mmul` uses
@@ -175,40 +182,47 @@ and Richards, and stand-ins for SPECint92's espresso, eqntott, compress and
 jpeg into one score. It is the geometric mean of the speedups over `-Os
 -mmul` at the baseline commit, which scores 100:
 
-| | `-mmul` | without |
-|-|------:|--------:|
-| `-Os` | **138.4** | 100.7 |
-| `-O2` | 146.5 | 119.4 |
+| | `-mmul` | without | µ core |
+|-|------:|--------:|---------:|
+| `-Os` | **136.1** | 99.9 | 54.7 |
+| `-O2` | 145.2 | 117.9 | 62.4 |
 
 `just fructusmark` scores `-Os -mmul` in about a minute and a half, and
-`-O2` and `--no-mul` select the other builds.
+`-O2`, `--no-mul` and `--micro` select the other builds. The score is in cycles, so
+it compares the cores at equal clocks.
 
 ### A smaller, slower core
 
-`rtl/micro/cpu.sv` is a microcoded processor that runs the same programs as
-`rtl/cpu.sv` in a sixth of the cells, at about half the speed. `micro: true` in a
+`rtl/micro/cpu.sv` is a microcoded processor (the µ core) that runs the same programs as
+`rtl/cpu.sv` in a fifth of the cells, at about half the speed. `micro: true` in a
 build's options (`tools/fpga.mjs`) puts it in a system, and `--micro` selects
 it in `tools/speed.mjs`, `tools/fcc-run.mjs` and `just fructusmark`. No
 ready-made build uses it yet. Measured on 2026-12-28, sixteen seeds each:
 
 | | Pipelined | Microcoded |
 |---|---:|---:|
-| Processor alone: logic cells, of 5,280 | 2,904 | 501 |
-| Processor alone: block RAMs, of 30 | 8 | 8 |
-| Processor alone: clock, median (best) | 30.13 (31.0) MHz | 29.20 (30.3) MHz |
-| With memory and VGA (`--system`): logic cells | 4,599 | 2,075 |
-| With memory and VGA: clock, median (best) | 28.37 (29.6) MHz | 28.72 (29.3) MHz |
+| Bootable (`--boot`): logic cells, of 5,280 | 2,984 | 595 |
+| Bootable: block RAMs, of 30 | 8 | 8 |
+| Bootable: clock, median (best) | 29.79 (30.6) MHz | 28.19 (29.9) MHz |
+| With VGA as well (`--system`): logic cells | 4,538 | 1,997 |
+| With VGA as well: clock, median (best) | 28.76 (30.1) MHz | 28.36 (29.3) MHz |
 | FructusMark `-Os`, without `-mmul`, at equal clocks | 99.9 | 54.7 |
 
+- **Bootable is the least that runs on a board:** the processor, its full
+  64 KB, and the loader that fills them from the flash at power-up
+  (`rtl/spiboot.sv`), with no peripherals. `node tools/speed.mjs --boot`
+  measures it, and `--boot --micro` the µ core's.
 - **It has no multiply.** `mul`, `mulhu` and `mulhs` trap, so programs are built
   without `-mmul`. Against the pipelined core with `-mmul`, the score is
   0.40 of its 136.1.
 - **It accesses memory a byte at a time**, so a word load or store is two
   accesses. A device's register still reads as one word.
 - **It fits every display build.** It takes as many block RAMs as the pipelined
-  core and frees two DSPs. With it `a-game` places in 2,887 cells and 29 block
-  RAMs, and `b-game` in 2,934 and all 30, both past 25.2 MHz at each of eight
-  seeds. HDMI with the UART, USB, SPI and sound together takes 3,117 and 30.
+  core and frees two DSPs. With it `a-game` places in 2,804 cells and 29 block
+  RAMs, `b-game` in 2,876 and all 30, and HDMI with the UART, USB, SPI and sound
+  together in 3,036 and 30. All pass 25.2 MHz at each of eight seeds, but not
+  always HDMI's 126 MHz serial clock: seven, three and three of the eight
+  meet both.
 - **Half of its microcode's bits are not in the ROM** but made from the others
   by 24 LUTs, which saves three block RAMs. `tools/micro-columns.cc` found
   which; run it again if `tools/gen-micro.js` says its recipe no longer fits.

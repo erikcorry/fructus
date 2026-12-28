@@ -73,8 +73,10 @@
 //                          this                     rtl/cpu.sv
 //   alone                  501 cells, 8 RAMs        2904 cells, 8 RAMs
 //                          29.20 MHz, best 30.3     30.13 MHz, best 31.0
-//   in --system            2075 cells, 16 RAMs      4599 cells, 16 RAMs
-//                          28.72 MHz, best 29.3     28.37 MHz, best 29.6
+//   --boot: 64 KB and      595 cells, 8 RAMs        2984 cells, 8 RAMs
+//     rtl/spiboot.sv       28.19 MHz, best 29.9     29.79 MHz, best 30.6
+//   in --system            1997 cells, 16 RAMs      4538 cells, 16 RAMs
+//                          28.36 MHz, best 29.3     28.76 MHz, best 30.1
 //   FructusMark -Os        54.7                     99.9
 // =============================================================================
 `include "rtl/isa.svh"

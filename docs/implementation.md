@@ -53,8 +53,8 @@ cannot carry, such as `brk` being opcode 0, `tools/gen-isa.js` checks it and
 `npm run rtl` fails with the place to change.
 
 **There is a second, smaller processor**, `rtl/micro/cpu.sv`, as a build
-option: microcoded, a byte of memory at a time, without the multiply, in 501
-cells against 2,904. Its microprogram is `tools/micro.js`, which
+option: microcoded, a byte of memory at a time, without the multiply, in 595
+cells against 2,984, each with 64 KB and the boot loader. Its microprogram is `tools/micro.js`, which
 `tools/gen-micro.js` turns into `rtl/micro/rom.sv` and `tools/sim.js` counts
 cycles by. `tests/cpu-check.mjs --micro` holds it to the simulator, and
 `FRUCTUS_CORE=micro` runs a system test with it. [Builds and

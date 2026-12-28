@@ -11,6 +11,8 @@
 //   system     tools/fpga-system.sv, the processor with its 64 KB and the
 //              display, built with FRUCTUS_BLIT; else tools/fpga-top.sv, the
 //              processor behind one SPRAM
+//   boot       without system: tools/fpga-top.sv with all 64 KB and
+//              rtl/spiboot.sv, the least that runs on a board
 //   uart usb spi hdmi audio
 //              FRUCTUS_UART, _USB, _SPI, _HDMI, _AUDIO: tools/fpga-system.sv's
 //              header says what each adds
@@ -50,11 +52,12 @@ export function modules(o) {
   return [...core(o.micro),
     ...(o.uart ? ['uart'] : []), ...(o.usb ? [o.usbfs ? 'usbfs' : 'usb'] : []), ...(o.spi ? ['spi'] : []), ...(o.audio ? ['audio'] : []),
     ...(o.hdmi ? ['video/tmds', 'video/tmds_rom'] : []), ...(o.hdmi && o.audio && !o.dac ? ['decimate', 'video/island'] : []),
+    ...(o.boot && !o.system ? ['spiboot'] : []),
     ...(o.system ? ['spiboot', 'video/video', 'video/timing', 'video/background', 'video/foreground', 'video/sprites'] : [])];
 }
 
 export function defines(o) {
-  return (o.system ? '-DFRUCTUS_BLIT ' : '') + (o.micro ? '-DFRUCTUS_MICRO ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '') + (o.usb && o.usbfs ? '-DFRUCTUS_USBFS ' : '') + (o.usb && o.usbfs && o.usbdev ? '-DFRUCTUS_USBDEV ' : '')
+  return (o.system ? '-DFRUCTUS_BLIT ' : o.boot ? '-DFRUCTUS_BOOT ' : '') + (o.micro ? '-DFRUCTUS_MICRO ' : '') + (o.uart ? '-DFRUCTUS_UART ' : '') + (o.usb ? '-DFRUCTUS_USB ' : '') + (o.usb && o.usbfs ? '-DFRUCTUS_USBFS ' : '') + (o.usb && o.usbfs && o.usbdev ? '-DFRUCTUS_USBDEV ' : '')
     + (o.spi ? '-DFRUCTUS_SPI ' : '') + (o.hdmi ? '-DFRUCTUS_HDMI ' : '') + (o.audio ? '-DFRUCTUS_AUDIO ' : '')
     + (o.hdmi && o.vga ? '-DFRUCTUS_VGA ' : '') + (o.staticBp ? '-DFRUCTUS_STATIC_BP ' : '')
     + (o.warmboot ? '-DFRUCTUS_WARMBOOT ' : '')
