@@ -1,5 +1,10 @@
 # The board
 
+![Fructus Model A with its parts fitted, in JLC's 3D preview: USB-A, USB-C, HDMI, VGA, audio and the Pmod and Qwiic connectors around the edge](model-a-3d.jpeg)
+
+Model A in JLC's 3D preview of the order; the magenta lines and dots are the
+viewer's marks, not on the board.
+
 `gen-schematic.py` writes `fructus.kicad_sch` and `jlc/fructus-jlc-bom.csv`, the BOM
 for JLC's assembly: fitted parts only, matched by LCSC number.  `BOM.md` is the
 same list to read, with links to each part at LCSC and JLC, and the parts not
@@ -25,6 +30,12 @@ at the Pi 4's 85 x 56 mm, balances the tracks into small parts' pads against
 tombstoning, takes out the router's dead stubs and vias, splits tracks where
 another ends on their middle (KiCad calls those dangling), and stitches the
 back's ground fill to layer 2's plane with vias.
+
+![Model A's four copper layers side by side: the front, the ground plane, the 3.3 V plane with signals, and the back](model-a-layers.png)
+
+The four copper layers, all seen from the front: signals and power on the
+front, an unbroken ground plane under it, 3.3 V and signals on the third, and
+signals in a ground fill on the back.
 
 `gen-jlc.py` then writes JLC's order files into `jlc/`: `fructus-gerbers.zip`
 (gerbers and drill files) and `fructus-cpl.csv` (the placements of the BOM's
