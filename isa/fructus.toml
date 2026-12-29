@@ -1,5 +1,5 @@
 # =============================================================================
-# Fructus - a 16-bit retrocomputer instruction set.
+# Fructus - a 16-bit compact 8-register instruction set.
 #
 # This file is the single source of truth for the encoding.  The assembler,
 # the disassembler and the simulator are all generated from / driven by it, so

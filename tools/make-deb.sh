@@ -252,7 +252,7 @@ Suggests: fpga-icestorm, dfu-util
 Homepage: https://github.com/erikcorry/fructus
 Description: C and C++ compiler, binutils and simulator for Fructus
  GCC $(cat vendor/gcc/gcc/BASE-VER) and GNU Binutils for the Fructus 16-bit
- retrocomputer, with its C library and a cycle-counting simulator.
+ computer, with its C library and a cycle-counting simulator.
  .
  fructus-elf-gcc (also fcc) compiles and links a program and writes the flat
  image prog.bin beside it; fructus-run prog.bin runs that image.

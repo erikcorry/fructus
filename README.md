@@ -1,6 +1,6 @@
 # Fructus
 
-A 16-bit retrocomputer instruction set with an implementation of it as an FPGA
+A 16-bit compact 8-register instruction set with an implementation of it as an FPGA
 soft-core running at about 30MHz that can take as few as 614 FPGA cells.  A toolchain
 that can compile C, C++, and Smalltalk.
 

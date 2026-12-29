@@ -1,7 +1,7 @@
 {
   "name": "fructus",
   "version": "0.1.0",
-  "description": "Fructus - a 16-bit retrocomputer: instruction set spec and toolchain",
+  "description": "Fructus - a 16-bit compact 8-register: instruction set spec and toolchain",
   "type": "module",
   "license": "ISC",
   "scripts": {
