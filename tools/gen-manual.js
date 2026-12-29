@@ -12,10 +12,12 @@
 // each [[insn]] and [[insn.form]] - so the manual cannot describe an encoding
 // the assembler does not produce.
 //
-// The cycle counts come from tools/sim.js's own reading of the semantics,
+// The cycle counts are given for both processors.  The performance core's,
+// rtl/cpu.sv, come from tools/sim.js's own reading of the semantics,
 // Machine.classify, turned into text with the rules of Machine.timing.  A
 // change to the cost model has to be made in both places; the cost model in
-// the spec says which rule each class follows.
+// the spec says which rule each class follows.  The microcoded core's,
+// rtl/micro, are counted from its microprogram, tools/micro.js.
 // =============================================================================
 
 import { readFileSync } from 'fs';
@@ -23,12 +25,14 @@ import { execFileSync } from 'child_process';
 import { join } from 'path';
 import { loadSpec, root, decodeEncoding, encodedBits, intRange } from './isa.js';
 import { Machine } from './sim.js';
+import { microprogram } from './micro.js';
 import { Pdf, A4, width } from './pdf.js';
 import { brEquivalents, spellings } from './brequiv.js';
 
 const spec  = loadSpec();
 const types = spec.optype;
 const machine = new Machine(spec);
+const micro = microprogram(spec);
 
 // --- notes: the comments the spec keeps beside each entry -------------------
 //
@@ -214,7 +218,7 @@ function constraints(insn, form, info) {
 
 // --- cycles ------------------------------------------------------------------
 //
-// tools/sim.js's Machine.timing, as the text of its cases, with the fetcher
+// The performance core's: tools/sim.js's Machine.timing, as the text of its cases, with the fetcher
 // keeping up.  Which case is Machine.classify's to say.  A redirect's target
 // is read the cycle after the redirect and dispatches the cycle after that,
 // one later if its instruction reaches into a second word.
@@ -233,6 +237,47 @@ function cycles(insn, info) {
   if (k.ret) return '2, wrong 5';
   if (/(^|;\s*)pc = /.test(sem)) return '5';
   return '1';
+}
+
+// THE MICROCODED CORE'S are the words of microcode the form runs, counted for
+// every value of its first two bytes, which must agree: the text has no way to
+// say otherwise.  clz and popcount loop, by their operand; LOOPS has their
+// cost as a formula, checked here against the microcode for every operand.
+const LOOPS = {
+  clz: {
+    cost: (v) => (v === 0 ? 6 : 8 + 2 * Math.clz32(v << 16)),
+    text: 'On the microcoded core clz is a loop, and takes 8 cycles and 2 more for each leading zero, or 6 if ra is 0.',
+  },
+  popcount: {
+    cost: (v) => (v === 0 ? 10 : 70 - 4 * (31 - Math.clz32(v & -v))),
+    text: 'On the microcoded core popcount is a loop that ends when no ones are left, and takes 70 cycles less 4 for each trailing zero, or 10 if ra is 0.',
+  },
+};
+
+function microCycles(insn, info) {
+  const what = `gen-manual: ${insn.mnemonic}: the microcoded core's cycles`;
+  const free = info.bits.slice(0, 16).map((b, i) => (b.lit === undefined ? i : -1)).filter((i) => i >= 0);
+  const fixed = info.bits.slice(0, 16).map((b) => b.lit ?? '0').join('').padEnd(16, '0');
+  const word = parseInt(fixed, 2);
+  const loop = LOOPS[insn.mnemonic];
+  if (loop) {
+    let lo = Infinity, hi = 0;
+    for (let value = 0; value < 0x10000; value++) {
+      const { n } = micro.cost(word >> 8, word & 255, { value });
+      if (n !== loop.cost(value)) throw new Error(`${what}: ${n} for ${value}, not ${loop.cost(value)}`);
+      lo = Math.min(lo, n); hi = Math.max(hi, n);
+    }
+    return `${lo}\u2013${hi}`;
+  }
+  const found = new Set();
+  for (let v = 0; v < 1 << free.length; v++) {
+    const w = free.reduce((acc, at, i) => acc | ((v >> i) & 1) << (15 - at), word);
+    if (micro.traps.has(w >> 8)) throw new Error(`${what}: it has no microcode`);
+    const n = micro.cost(w >> 8, w & 255).n, taken = micro.cost(w >> 8, w & 255, { taken: true }).n;
+    found.add(taken === n ? String(n) : `${n}, taken ${taken}`);
+  }
+  if (found.size !== 1) throw new Error(`${what} vary: ${[...found].join('; ')}`);
+  return [...found][0];
 }
 
 // --- layout ------------------------------------------------------------------
@@ -673,16 +718,18 @@ function instructionPages(g) {
   if (all.length) {
     flow.table([
       { title: 'Opcode', w: 78, font: 'C' },
-      { title: 'Instruction', w: 136, font: 'C' },
+      { title: 'Instruction', w: 120, font: 'C' },
       { title: 'Bytes', w: 30 },
-      { title: 'Cycles', w: 50 },
-      { title: 'Form', w: 72 },
-      { title: 'Operands', w: W - 366 },
+      { title: 'Cycles, performance', w: 58 },
+      { title: 'Cycles, micro', w: 40 },
+      { title: 'Form', w: 70 },
+      { title: 'Operands', w: W - 396 },
     ], all.map(({ insn, form, info }) => [
       byteTokens(info).join(' '),
       formSyntax(insn, form, info),
       String(info.nbytes),
       cycles(insn.aliasOf ?? insn, info),
+      microCycles(insn.aliasOf ?? insn, info),
       formName(form, insn),
       constraints(insn, form, info).join('; '),
     ]));
@@ -731,7 +778,8 @@ function instructionPages(g) {
         .filter((n) => insn.form.some((f) => [...formInfo(insn, f).encType].some(([op, et]) => et === n && !(usedBits(insn, op) < types[n].bits))));
       if (signed.length) flow.para(`${signed.join(' and ')} ${signed.length > 1 ? 'are' : 'is'} sign-extended to 16 bits before use.`, { size: 8.5 });
       if (insn.swap_operands) flow.para(`A condition the encoding lacks is written by exchanging ${insn.swap_operands.join(' and ')}; see the condition table.`, { size: 8.5 });
-      if (insn.extra_cycles) flow.para(`Takes ${insn.extra_cycles} cycle${insn.extra_cycles > 1 ? 's' : ''} beyond the one an ALU instruction costs.`, { size: 8.5 });
+      if (insn.extra_cycles) flow.para(`On the performance core, takes ${insn.extra_cycles} cycle${insn.extra_cycles > 1 ? 's' : ''} beyond the one an ALU instruction costs.`, { size: 8.5 });
+      if (LOOPS[insn.mnemonic]) flow.para(LOOPS[insn.mnemonic].text, { size: 8.5 });
     }
 
     const noted = g.insns.filter((insn) => insnNotes[spec.insn.indexOf(insn)].some((l) => l.trim()));
@@ -759,7 +807,9 @@ function instructionPages(g) {
 const LEGEND = [
   ['Opcode', 'The instruction\'s bytes in hex, byte 0 first.  A range such as 3E–3F means the low bits of that byte belong to an operand field, so any value in the range is this instruction; xx is a byte made entirely of operand fields.  The first byte alone decides the length of an instruction.'],
   ['Instruction', 'The assembly syntax for that encoding.  rd, ra, rb, rs and rc are any of r0–r7 (sp is r6 and lr is r7); a name such as r0 is a register the encoding pins.  imm5, imm10, off8 and similar are signed fields of that many bits, sign-extended to 16 bits; immbit5, immask5, imm3 and shift3 are table fields whose values are listed on the page.'],
-  ['Bytes, Cycles', 'Length, and the cycles from this instruction\'s dispatch to the next one\'s, when the fetcher keeps up - see The cost model.  "odd" is the cost when a word in memory is at an odd address; "taken" is a conditional branch that branches, guessed right; "wrong" is a branch guessed wrong, or a jump, call or ret through a register whose target was not guessed or guessed wrong.  A taken branch, a jump, a call, a return, brk and rti cost one more when the instruction at their target reaches into a second word: two bytes at an odd address, or three at any - but not a call that went straight to its target, which holds dispatch while the second word comes in.'],
+  ['Bytes', 'Length in memory.'],
+  ['Cycles, performance', 'On the performance core, the cycles from this instruction\'s dispatch to the next one\'s, when the fetcher keeps up - see Cycle Counts.  "odd" is the cost when a word in memory is at an odd address; "taken" is a conditional branch that branches, guessed right; "wrong" is a branch guessed wrong, or a ret whose target was guessed wrong.  A taken branch, a jump, a call, a return, brk and rti cost one more when the instruction at their target reaches into a second word: two bytes at an odd address, or three at any - but not a call that went straight to its target, which holds dispatch while the second word comes in.'],
+  ['Cycles, micro', 'On the microcoded core, the cycles from this instruction\'s dispatch to the next one\'s.  "taken" is a conditional branch that branches; the other number is one that does not.  A range is an instruction whose time depends on its operand, as its page explains.'],
   ['Form', 'The form\'s name in isa/fructus.toml, which also labels its diagram under Encodings.  The assembler picks the shortest form that can hold the operands written.'],
   ['Operation', 'The spec\'s semantics, which tools/sim.js executes.  pc is already the address of the next instruction; R[n] is a register, M8[] and M16[] are memory (16-bit values little-endian); everything is truncated to 16 bits when stored.'],
 ];
@@ -767,10 +817,20 @@ const LEGEND = [
 // What the counts on the instruction pages mean - isa/fructus.toml's cost
 // model, in short.
 const CYCLES = [
+  'There are two processors that run this instruction set, and each instruction page gives the cycles for both.  The performance core, rtl/cpu.sv, is a pipeline that dispatches up to one instruction a cycle.  The microcoded core, rtl/micro/cpu.sv, is a fifth of its size and runs one instruction at a time.  Where the notes on an instruction page count cycles, they mean the performance core unless they say otherwise.',
+];
+
+const CYCLES_PERFORMANCE = [
   'The processor reads instructions ahead of itself: a fetcher brings in a word, two bytes, in every cycle the bus is free, into a buffer of three words, and an instruction dispatches once all its bytes are there.  The count on each page is the instruction\'s own, from its dispatch to the next one\'s, when the next one\'s bytes are already in the buffer.',
   'Usually they are.  An ALU instruction of one or two bytes takes no more than the fetcher brings, and an instruction of two cycles or more - mul, a load, a store - lets it gain.  The fetcher falls behind in a run of three-byte instructions, which take more than two bytes a cycle, and after a run of loads and stores, which take the bus.  A taken branch, a jump, a call, a return, brk and rti empty the buffer and read their target, and their count includes that, the target arriving with nothing to spare.  On the benchmark kernels in tests/bench, 6% of all cycles are spent waiting for the fetcher; tools/sim.js models it, and its counts are exact.',
   'Built in blit mode, for a system whose data can be at the far side of the chip, ld, ld8 and ldm take a cycle more.',
-  'Code may not write just ahead of itself.  A store to the six bytes after the instruction being dispatched reaches memory but not the fetcher\'s copy.  Code that writes instructions must reach them through a taken branch, a jump, a call, a return or rti, each of which empties the buffer and reads memory afresh.',
+  'On this core code may not write just ahead of itself.  A store to the six bytes after the instruction being dispatched reaches memory but not the fetcher\'s copy.  Code that writes instructions must reach them through a taken branch, a jump, a call, a return or rti, each of which empties the buffer and reads memory afresh.',
+];
+
+const CYCLES_MICRO = [
+  'Memory is read and written a byte a cycle, and an instruction\'s count is the words of microcode it runs, reading its own bytes included.  There is no fetcher to wait for, so the counts are exact as they stand.  Most ALU instructions take two cycles, and one with an imm10 a third, for its third byte.',
+  'Nothing is guessed, so a branch costs the same whether or not it was predictable, and neither the alignment of a branch\'s target nor that of a word in memory makes a difference.',
+  `Taking an interrupt costs ${micro.trapCost(false)} cycles, and a guard trap ${micro.trapCost(true)}, before the first instruction at its vector.  In blit mode ld, ld8 and ldm take a cycle more, as on the performance core.`,
 ];
 
 // The version is the date and hash of the commit the spec is at.  A spec with
@@ -858,6 +918,10 @@ function frontMatter(entries, offset) {
 
   flow.heading('Cycle Counts');
   for (const text of CYCLES) flow.para(text, { size: 8.5 });
+  for (const [title, texts] of [['The performance core', CYCLES_PERFORMANCE], ['The microcoded core', CYCLES_MICRO]]) {
+    flow.para(title, { font: 'HB', size: 9, gap: 1 });
+    for (const text of texts) flow.para(text, { size: 8.5 });
+  }
 
   flow.heading('Contents');
   const lead = 12.5;
