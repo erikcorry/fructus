@@ -12,6 +12,11 @@
 #                                            simulator's link and the .bin
 #   /usr/bin/fructus-elf-{as,ld,ar,ranlib,nm,objdump,objcopy,readelf}
 #   /usr/bin/fructus-run                     tools/fcc-run.mjs, the simulator
+#   /usr/bin/fructus-package                 tools/package.mjs, a program as a
+#                                            file for the board's flash
+#   /usr/bin/fructus-flash-section           tools/flash-section.sh, which
+#                                            writes one to a Model A
+#   /usr/bin/fructus-flash-image             tools/flash-image.mjs, a whole flash
 #   /usr/lib/fructus/                        everything they use
 #   /usr/lib/udev/rules.d/60-fructus.rules   dfu-util for Model B, without root
 #
@@ -118,19 +123,20 @@ rmdir "$D$P/share" 2>/dev/null || true
 
 # --- fcc, the simulator, and what they read -----------------------------------
 mkdir -p "$D$P/tools" "$D$P/isa" "$D$P/ld" "$D$P/libc" "$D$P/node_modules"
-# The simulator is fcc-run.mjs and every file of tools/ it imports, and they
-# import, followed from the import lines: a list kept here by hand missed the
-# USB devices, and v0.2.0 had no package for it.
-sim=fcc-run.mjs todo=$sim
+# The commands, and every file of tools/ they import, and those import,
+# followed from the import lines: a list kept here by hand missed the USB
+# devices, and v0.2.0 had no package for it.
+cmds="fcc-run.mjs package.mjs flash-image.mjs"
+js=$cmds todo=$cmds
 while [ -n "$todo" ]; do
     found=$(cd tools && sed -n "s/.*\(from\|import(\) *'\.\/\([^']*\)'.*/\2/p" $todo | sort -u)
     todo=
     for f in $found; do
-        case " $sim " in *" $f "*) ;; *) sim="$sim $f" todo="$todo $f" ;; esac
+        case " $js " in *" $f "*) ;; *) js="$js $f" todo="$todo $f" ;; esac
     done
 done
-install -m 755 tools/fcc tools/fcc-run.mjs "$D$P/tools/"
-for f in ${sim#fcc-run.mjs}; do install -m 644 "tools/$f" "$D$P/tools/"; done
+for f in $js; do install -m 644 "tools/$f" "$D$P/tools/"; done
+for f in fcc flash-section.sh $cmds; do install -m 755 "tools/$f" "$D$P/tools/"; done
 install -m 644 isa/fructus.toml "$D$P/isa/"
 install -m 644 ld/*.ld "$D$P/ld/"
 install -m 644 libc/*.s "$D$P/libc/"
@@ -164,6 +170,18 @@ for t in as ld ar ranlib nm objdump objcopy readelf; do
     ln -s ../lib/fructus/bin/$TARGET-$t "$D/usr/bin/$TARGET-$t"
 done
 ln -s ../lib/fructus/tools/fcc-run.mjs "$D/usr/bin/fructus-run"
+ln -s ../lib/fructus/tools/package.mjs "$D/usr/bin/fructus-package"
+ln -s ../lib/fructus/tools/flash-section.sh "$D/usr/bin/fructus-flash-section"
+ln -s ../lib/fructus/tools/flash-image.mjs "$D/usr/bin/fructus-flash-image"
+
+# The same first program for the board, through those links.
+printf '{ "name": ["Hello"], "program": "hello.bin" }\n' > "$S/hello.json"
+"$D/usr/bin/fructus-package" "$S/hello.json" -o "$S/hello.pkg"
+"$D/usr/bin/fructus-flash-image" none "$S/hello.bin" -o "$S/hello.img" --entry "$S/hello.json"
+printf 'cat > "%s"\n' "$S/hello.sec" > "$S/iceprog.sh"
+ICEPROG="sh $S/iceprog.sh" "$D/usr/bin/fructus-flash-section" 6 "$S/hello.pkg"
+[ "$(wc -c < "$S/hello.sec")" = 73728 ] && [ -s "$S/hello.img" ] ||
+    { echo "smoke test: no package or image"; exit 1; }
 
 # --- the updater's USB ids, so that dfu-util needs no root ----------------------
 install -D -m 644 tools/udev/60-fructus.rules "$D/usr/lib/udev/rules.d/60-fructus.rules"
@@ -171,6 +189,11 @@ install -D -m 644 tools/udev/60-fructus.rules "$D/usr/lib/udev/rules.d/60-fructu
 # --- the package ------------------------------------------------------------
 doc=$D/usr/share/doc/fructus-toolchain
 mkdir -p "$doc"
+# How to describe a program for the chooser, and a whole example.
+install -m 644 chooser/README.md "$doc/chooser.md"
+install -m 644 chooser/entries/display.json chooser/entries/display.ppm chooser/entries/display-looks.ppm \
+               examples/display.c "$doc/"
+sed -i 's|"\.\./\.\./build/examples/|"|' "$doc/display.json"
 gcc_sha=$(git -C vendor/gcc rev-parse HEAD)
 bu_sha=$(git -C vendor/binutils-gdb rev-parse HEAD)
 cat > "$doc/copyright" <<EOF
@@ -225,6 +248,7 @@ Section: devel
 Priority: optional
 Installed-Size: $(du -sk --exclude=DEBIAN "$D" | cut -f1)
 Depends: $shlibs, nodejs (>= 18)
+Suggests: fpga-icestorm, dfu-util
 Homepage: https://github.com/erikcorry/fructus
 Description: C and C++ compiler, binutils and simulator for Fructus
  GCC $(cat vendor/gcc/gcc/BASE-VER) and GNU Binutils for the Fructus 16-bit
@@ -232,6 +256,10 @@ Description: C and C++ compiler, binutils and simulator for Fructus
  .
  fructus-elf-gcc (also fcc) compiles and links a program and writes the flat
  image prog.bin beside it; fructus-run prog.bin runs that image.
+ .
+ fructus-package makes a program into a file for the board's flash, and
+ fructus-flash-section writes that to a Fructus Model A, with fpga-icestorm's
+ iceprog.  A Model B takes it from dfu-util.
 EOF
 
 out=$W/fructus-toolchain_${VERSION}_$arch.deb

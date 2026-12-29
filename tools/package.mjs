@@ -28,7 +28,7 @@
 // =============================================================================
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BUILDS } from './builds.mjs';
@@ -66,6 +66,10 @@ const bootAddress = (sv) => /OFFSET\s*=\s*24'h([0-9a-f]+)/i.exec(sv)?.[1];
 export function builtBitstream(name) {
   const file = join(ROOT, `build/bitstreams/${name}.bin`), again = `\`just bitstream ${name}\` makes it`;
   if (!BUILDS[name].ready) throw new Error(`${name} is not ready yet: tools/bitstream.mjs --list`);
+  // Installed from the .deb there is no rtl/ to have built one from.
+  if (!existsSync(join(ROOT, 'rtl')))
+    throw new Error(`${name} is a file of the release, ${name}.bin: download it and give its path, `
+                  + `${BUILDS[name].provides ? `${BUILDS[name].provides.join(':')}:${name}.bin` : `${name}.bin`}`);
   if (!existsSync(file)) throw new Error(`no ${file}: ${again}`);
   const now = bootAddress(readFileSync(join(ROOT, 'rtl/spiboot.sv'), 'utf8'));
   let made = null, commit = null;
@@ -147,7 +151,8 @@ function main(args) {
   writeFileSync(out, withSuffix(bytes));
   console.log(`${out}: ${bytes.length} bytes and the suffix; dfu-util -a N -D ${out}, N being ${where}`);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpath: the .deb's /usr/bin/fructus-package is a link to this file.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { main(process.argv.slice(2)); }
   catch (err) { console.error(`package.mjs: ${err.message}`); process.exit(1); }
 }

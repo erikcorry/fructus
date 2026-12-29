@@ -154,7 +154,9 @@ curl -fsSL -o /tmp/fructus-toolchain.deb https://github.com/erikcorry/fructus/re
 It installs `fructus-elf-gcc` and `fructus-elf-g++` (also `fcc`), the
 binutils as `fructus-elf-as`, `-ld`, `-ar`, `-objdump` and the rest, and
 `fructus-run`, the simulator: `fructus-elf-gcc -O2 hello.c -o hello &&
-fructus-run hello.bin`.  `tools/make-deb.sh` builds it and says what is in it;
+fructus-run hello.bin`.  `fructus-package` and `fructus-flash-section` put a
+program on a Model A; the release's page says how, and has a flash image for a
+new board.  `tools/make-deb.sh` builds it and says what is in it;
 `.github/workflows/deb.yml` builds and tests it for each `v*` tag.
 
 The g++ compiler supports a subset of C++: No exceptions, std collections, RTTI.  See below.

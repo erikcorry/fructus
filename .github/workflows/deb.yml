@@ -13,6 +13,11 @@
 # Ubuntu 24.04, and one linked on 13 would not install on 12.  Each package is
 # installed with apt on every supported system and compiles and runs a C and a
 # C++ program there before it is released.
+#
+# The release's text is release/<tag>.md and release/files.md, and a tag
+# without the first fails at once.  The bitstreams and flash images are not
+# made here: `just release <tag>' makes them on a machine with the yosys they
+# were measured with, to be uploaded beside the packages.
 name: deb
 
 on:
@@ -51,6 +56,10 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git submodule update --init --depth 1
       - run: npm ci
+      # Before the long build: a release has its notes, release/<tag>.md.
+      - name: notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node tools/release.mjs --notes "$GITHUB_REF_NAME" > /dev/null
       - name: build
         run: |
           sh tools/make-deb.sh
@@ -91,6 +100,12 @@ jobs:
             echo "$b: $out"
             [ "$out" = "hello 42" ]
           done
+          printf '{ "name": ["Hello"], "program": "hello.bin" }\n' > hello.json
+          fructus-package hello.json -o hello.pkg
+          fructus-flash-image none hello.bin -o hello.img --entry hello.json
+          printf 'cat > hello.sec\n' > iceprog.sh
+          ICEPROG='sh iceprog.sh' fructus-flash-section 6 hello.pkg
+          [ "$(wc -c < hello.sec)" = 73728 ]
           fructus-elf-objdump -d hello | head -20
           fructus-elf-gcc --version | head -1
           fructus-elf-as --version | head -1
@@ -100,6 +115,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: deb-*
@@ -109,10 +125,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          node tools/release.mjs --notes "$TAG" > notes.md
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes \
-              "Debian 12, Ubuntu 24.04 or newer:
-          \`\`\`
-          curl -fsSL -o /tmp/fructus-toolchain.deb https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/fructus-toolchain_\$(dpkg --print-architecture).deb && sudo apt install /tmp/fructus-toolchain.deb
-          \`\`\`"
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber fructus-toolchain_*.deb

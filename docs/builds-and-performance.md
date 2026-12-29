@@ -146,8 +146,18 @@ build's cycles per iteration depend on the predictor, not on the clock:
 
 **The release's bitstreams are built locally, then uploaded.** `just
 bitstreams` builds every ready build, using the yosys that the figures in this
-README were measured with. Then `build/bitstreams/*.bin` and their `.txt` files
-are attached to the release, beside the toolchain's `.deb`.
+README were measured with. `just release v0.3.1` does that if they are not the
+current commit's, and puts them in `build/release/v0.3.1/` with everything else
+to attach to the release beside the toolchain's `.deb`: the packages, and
+`model-a-flash.bin`, a whole flash for a new Model A. To make a release:
+
+1. Write what is new in `release/v0.3.1.md`, and commit.
+2. `sh tools/make-deb.sh`, which builds the `.deb` and tries it: CI does the
+   same only once there is a tag.
+3. `just release v0.3.1`.
+4. Tag and push. CI builds and tests the `.deb`s and publishes the release,
+   with that text and `release/files.md`, which says how to use the files.
+5. Attach the files, with `gh release upload` or in a browser.
 
 ## Performance
 

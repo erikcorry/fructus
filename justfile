@@ -235,6 +235,12 @@ bitstream *args:
 bitstreams:
     @node tools/bitstream.mjs --all
 
+# A release's files but for the .debs, in build/release/: `just release v0.3.1',
+# with what is new written in release/v0.3.1.md and all committed.
+# tools/release.mjs says how the two halves of a release go.
+release *args:
+    @node tools/release.mjs {{args}}
+
 # A build's bitstream and a program from tools/fcc, as a flash image for
 # iceprog: `just flash-image b-game build/game.bin build/flash.bin'.
 flash-image build prog out *args:

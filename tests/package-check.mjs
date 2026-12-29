@@ -16,7 +16,7 @@
 // =============================================================================
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { bitstreamPackage, dfuCrc, USB_ID } from '../tools/package.mjs';
 import { UPDATER } from './dfu-session.mjs';
 
@@ -94,6 +94,13 @@ export default function* (host) {
   const after = readFileSync(`${DIR}/after.bin`);
   for (let k = 0; k < 31; k++)                 // the last is where the first four sections' files waited
     check(`section ${k} as flash-image has it`, after.subarray(k * SECTION, (k + 1) * SECTION).equals(image.subarray(k * SECTION, (k + 1) * SECTION)));
+}
+
+// The .deb's /usr/bin/fructus-package is a link to it.
+symlinkSync('../../tools/package.mjs', `${DIR}/fructus-package`);
+{
+  const r = node(`${DIR}/fructus-package`, `${DIR}/plain.json`, '-o', `${DIR}/linked.pkg`);
+  check('through a link', r.status === 0 && /linked\.pkg/.test(r.stdout), r.stderr);
 }
 
 // The rule that lets dfu-util at it, by the same ids.
