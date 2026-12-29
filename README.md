@@ -23,7 +23,7 @@ USB-C, USB-A, VGA, HDMI, analog audio, Pmod, Qwiic. A USB-C
 to serial chip provides a virtual serial port and the ability
 to update the flash from a PC.
 
-The Fructus Model B cuts down on the components for better manufacurability.
+The Fructus Model B cuts down on the components for better manufacturability.
 Audio and video over HDMI only, no VGA. No serial chip: software updates are handled
 by an updater program, running on the softcore, exposing the DFU protocol over USB-C.
 
@@ -207,17 +207,17 @@ the instruction.
 
 # Other documentation
 
-The (FPGA implementation)[docs/implementation] for a small FPGA: an iCE40 with just over 5000 LUTs.
+The [FPGA implementation](docs/implementation.md) for a small FPGA: an iCE40 with just over 5000 LUTs.
 
-The (tests, mostly vibed by Claude)[docs/tests.md].
+The [tests, mostly vibed by Claude](docs/tests.md).
 
-The (instruction set architecture)[docs/isa.md], a RISC-inspired 16 bit variable length instruction set, optimized for small internal memory banks.
+The [instruction set architecture](docs/isa.md), a RISC-inspired 16 bit variable length instruction set, optimized for small internal memory banks.
 
-The (peripheral support)[docs/io.md], implemented in the FPGA with drivers in C/C++.
+The [peripheral support](docs/io.md), implemented in the FPGA with drivers in C/C++.
 
-The (builds and their performance)[docs/builds.md]. Not all features fit in all builds, for example the branch predictors are not always dynamic. The system clock is sometimes limited to match the pixel clock of the display. A Fructus board can fit many FPGA bitstreams and programs in flash and you can pick one when booting into the chooser.
+The [builds and their performance](docs/builds-and-performance.md). Not all features fit in all builds, for example the branch predictors are not always dynamic. The system clock is sometimes limited to match the pixel clock of the display. A Fructus board can fit many FPGA bitstreams and programs in flash and you can pick one when booting into the chooser.
 
-(Tools)[docs/tools]: Compilers, library, minimal embedded OS. Programming support for peripherals.
+[Tools](docs/tools.md): Compilers, library, minimal embedded OS. Programming support for peripherals.
 
 ## Repository overview:
 
@@ -235,6 +235,7 @@ rom/                  a minimal ROM image, built by `just rom`
 docs/                 the generated opcode maps and instruction set reference
 ideas/                proposals, not yet built
 tests/                the test suite
+```
 
 ## License
 
