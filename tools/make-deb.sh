@@ -118,9 +118,19 @@ rmdir "$D$P/share" 2>/dev/null || true
 
 # --- fcc, the simulator, and what they read -----------------------------------
 mkdir -p "$D$P/tools" "$D$P/isa" "$D$P/ld" "$D$P/libc" "$D$P/node_modules"
+# The simulator is fcc-run.mjs and every file of tools/ it imports, and they
+# import, followed from the import lines: a list kept here by hand missed the
+# USB devices, and v0.2.0 had no package for it.
+sim=fcc-run.mjs todo=$sim
+while [ -n "$todo" ]; do
+    found=$(cd tools && sed -n "s/.*\(from\|import(\) *'\.\/\([^']*\)'.*/\2/p" $todo | sort -u)
+    todo=
+    for f in $found; do
+        case " $sim " in *" $f "*) ;; *) sim="$sim $f" todo="$todo $f" ;; esac
+    done
+done
 install -m 755 tools/fcc tools/fcc-run.mjs "$D$P/tools/"
-install -m 644 tools/sim.js tools/isa.js tools/decode.js tools/gpu.js tools/display.js \
-               tools/png.js tools/x11.js tools/flash.js tools/spi.js "$D$P/tools/"
+for f in ${sim#fcc-run.mjs}; do install -m 644 "tools/$f" "$D$P/tools/"; done
 install -m 644 isa/fructus.toml "$D$P/isa/"
 install -m 644 ld/*.ld "$D$P/ld/"
 install -m 644 libc/*.s "$D$P/libc/"
