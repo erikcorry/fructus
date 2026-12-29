@@ -1,5 +1,7 @@
 # Instruction set architecture
 
+![The Fructus opcode map: 169 assigned first bytes in an eight-column grid, coloured by addressing mode, with a key](opcodes.svg)
+
 ## Design principles
 
 **Instruction length comes from the first byte alone.** The decoder is a

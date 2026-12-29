@@ -5,7 +5,7 @@ build and Model B's `b-chooser`. It shows what is in the flash, a strip of
 icons with a sprite each, and starts the one chosen. The boot button always
 comes back to it, from any bitstream.
 
-![The chooser on the simulator, with the four demo entries](screenshot.png)
+![The chooser on the simulator, with the updater and the four demo entries](screenshot.png)
 
 ```sh
 just chooser-show            # the demo entries, in a window, on the simulator
@@ -67,7 +67,7 @@ JSON, or the current git commit.
 same 8 KB descriptor. It is for a program that needs more than its own
 section, which finds it by its id. The chooser doesn't show it.
 
-`entries/` has four demo entries.
+`entries/` has four demo entries, and the updater's.
 
 ### The text
 

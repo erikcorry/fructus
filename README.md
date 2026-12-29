@@ -14,6 +14,10 @@ iCE40 UltraPlus chip with just over 5000 LUTs.  They provide
 a flat 64k on-chip memory map with two 32k frame buffers for
 tear-free display updates at VGA resolution with 216 colours.
 
+![The chooser, the program at power-up, on the simulator: the Fructus logo, five programs' icons, and the chosen one's description and QR code](chooser/screenshot.png)
+
+This is [the chooser](chooser/README.md), which starts the programs in the flash.
+
 The Fructus Model A has
 USB-C, USB-A, VGA, HDMI, analog audio, Pmod, Qwiic. A USB-C
 to serial chip provides a virtual serial port and the ability
@@ -65,11 +69,10 @@ for off-chip memory, no virtual memory, and no floating point hardware.
 Memory is flat-addressable 64k plus 2x32k for the optional dual frame
 buffers.
 
-![The Fructus opcode map: 169 assigned first bytes in an eight-column grid, coloured by addressing mode, with a key](docs/opcodes.svg)
-
 The [instruction set reference](docs/fructus-isa.pdf) (PDF) has a page for every
 instruction: each of its encodings in hex and drawn bit by bit, its cycle
-counts, its semantics and the spec's notes on it.
+counts, its semantics and the spec's notes on it.  The opcode map and the design
+principles are in [`docs/isa.md`](docs/isa.md).
 
 The design is RISC-inspired:
 - The only memory operations are load, store, push, pop, store-multiple, load-multiple.
