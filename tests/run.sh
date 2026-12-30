@@ -175,6 +175,8 @@ if node tests/hdmi-audio-check.mjs; then :; else fail=1; fi
 # tools/gpu.js, the simulator's display around tools/display.js; skips
 # without the compiler.
 if node tests/display-check.mjs; then :; else fail=1; fi
+# How tools/fcc-run.mjs ends a program that never does; skips likewise.
+if node tests/fcc-run-check.mjs; then :; else fail=1; fi
 # crt/events.c, the event queue, with the UART's and the line interrupts;
 # skips without the compiler.
 if node tests/events-check.mjs; then :; else fail=1; fi

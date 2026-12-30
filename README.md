@@ -164,7 +164,31 @@ new board.  `tools/make-deb.sh` builds it and says what is in it;
 
 The g++ compiler supports a subset of C++: No exceptions, std collections, RTTI.  See below.
 
-To work on Fructus itself, from a checkout:
+### Your own project
+
+[fructus-grav](https://github.com/erikcorry/fructus-grav) is a small demo to
+start from: one C file and a Makefile, with sprites and pixels, built with only
+the package above and no checkout of this repository.  A project needs no more
+than this:
+
+```sh
+fructus-elf-gcc -O2 game.c -o game                      # game.bin, 64K of memory from 0
+fructus-run game.bin --keyboard                         # in a window, at the board's speed
+fructus-run game.bin --frames frames --max-frames 60    # or a PNG a frame, without one
+
+echo '{ "name": ["My game"], "program": "game.bin" }' > game.json
+fructus-package game.json -o game.pkg                   # for the flash
+fructus-flash-section --data 9 game.pkg                 # section 9 of a Model A's
+```
+
+The headers say how to use the hardware, `fructus/display.h` first; they are in
+`/usr/lib/fructus/crt/include/fructus`.  [`docs/tools.md`](docs/tools.md) lists
+them, [`docs/vga.md`](docs/vga.md) has the display in full, and
+[`chooser/README.md`](chooser/README.md) what else `game.json` can say.
+
+### Working on Fructus itself
+
+From a checkout:
 
 ```sh
 just install-deps              # the apt packages: gcc's prerequisites, iverilog, yosys

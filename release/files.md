@@ -52,6 +52,18 @@ Debian 12, Ubuntu 24.04 or newer, amd64 and arm64:
 curl -fsSL -o /tmp/fructus-toolchain.deb https://github.com/erikcorry/fructus/releases/download/VERSION/fructus-toolchain_$(dpkg --print-architecture).deb && sudo apt install /tmp/fructus-toolchain.deb
 ```
 
+Then a program compiles, and runs on the simulator, in a window at the board's
+speed or without one:
+
+```
+fructus-elf-gcc -O2 hello.c -o hello
+fructus-run hello.bin
+fructus-run game.bin --keyboard
+```
+
+[fructus-grav](https://github.com/erikcorry/fructus-grav) is a small demo to
+start a project from, one C file and a Makefile, that needs only this package.
+
 ### Bitstreams alone
 
 Each `.bin` with a `.txt` beside it is a bitstream, and the `.txt` has its

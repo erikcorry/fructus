@@ -3,7 +3,7 @@
 // fcc-run.mjs - run a compiled C program on the simulator
 // =============================================================================
 //
-//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp | --micro] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
+//   node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp | --micro] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--max-frames N] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]
 //
 // prog.bin is the flat image tools/fcc writes: ld/fructus-sim.ld linked at 0,
 // objcopied to binary.  The program starts at 0, where crt/crt0.s has put a
@@ -13,6 +13,10 @@
 // return value falls into exit, exit is a halt, and abort halts with 134.  A
 // program that never halts exits 125 with the pc it was at, and one that
 // touches a guard of the I/O page 124, naming the instruction after it.
+//
+// A PROGRAM THAT NEVER ENDS, as most for a screen don't, is no error where the
+// run was asked to end: 0 when its window is closed, and 0 after the N frames
+// of --max-frames N, which leaves --max unlimited unless it is given too.
 //
 // --static-bp TIMES IT AS THE CORE BUILT WITH FRUCTUS_STATIC_BP, b-game's:
 // every branch guessed taken when it goes backward, with no table.
@@ -137,7 +141,7 @@
 // its offset in FILE, so that a stream that drew wrongly can be replayed.
 // =============================================================================
 
-import { readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
 import { loadSpec } from './isa.js';
 import { Machine } from './sim.js';
 import { Gpu } from './gpu.js';
@@ -163,7 +167,7 @@ const keyboards = [null, null], texts = [null, null], mice = [null, null];
 let mouseKind = 'wheel', liveMouse = false, staticBp = false, micro = process.env.FRUCTUS_CORE === 'micro';
 let ttyLog = null, inputBase = 0, trace = false, tty = false, ttyCommand = null, ttySize = '80x28';
 let liveKeys = false, jumpers = 0, usbHost = null;
-let file = null, max = 5e7, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
+let file = null, max = 5e7, maxSet = false, maxFrames = Infinity, stats = false, frames = null, x11 = false, scale = 1, input = null, paced = false;
 // An option's number, which must be there and be one.
 function number(option, v) {
   const n = Number(v);
@@ -174,7 +178,8 @@ function number(option, v) {
   return n;
 }
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--max') max = number(args[i], args[++i]);
+  if (args[i] === '--max') { max = number(args[i], args[++i]); maxSet = true; }
+  else if (args[i] === '--max-frames') maxFrames = number(args[i], args[++i]);
   else if (args[i] === '--stats') stats = true;
   else if (args[i] === '--static-bp') staticBp = true;
   else if (args[i] === '--micro') micro = true;
@@ -218,10 +223,15 @@ for (let i = 0; i < args.length; i++) {
   else file = args[i];
 }
 if (!file) {
-  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp | --micro] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
+  console.error('usage: node tools/fcc-run.mjs prog.bin [--max N] [--stats] [--static-bp | --micro] [--input FILE [--paced]] [--flash FILE [--flash-save FILE] [--flash-guard] [--flash-worn ADDR]] [--jumpers N] [--usb-keyboard[1] FILE [--usb-hold MS]] [--usb-mouse[1] FILE [--usb-mouse-kind KIND]] [--usb-unplug MS,MS] [--usb-noise N] [--usbfs | --no-usbfs] [--usb-full-speed CONNECTORS [--usb-max0 N]] [--usb-hub [--usb-hub-unplug MS,MS]] [--usb-host FILE] [--frames DIR] [--max-frames N] [--x11 [--scale N]] [--keyboard] [--tty [--tty-command CMD] [--tty-size COLSxROWS] [--tty-log FILE] [--trace]]');
   process.exit(2);
 }
 
+if (!existsSync(file)) {
+  console.error(`fcc-run: no program ${file}`);
+  process.exit(2);
+}
+if (maxFrames !== Infinity && !maxSet) max = Infinity;
 if (liveKeys && !tty) {
   x11 = true;
   max = Infinity;
@@ -424,7 +434,8 @@ const onMouse = pointer && ((what, x, y, button) => {
   note?.(`X: pointer ${what}${button ? ` ${button}` : ''} at ${x}, ${y}`);
   pointer.event(what, x, y, button);
 });
-const win = x11 ? await openWindow({ title: file, scale, ...(onKey ? { onKey } : {}), ...(onMouse ? { onMouse } : {}) }) : null;
+const win = x11 ? await openWindow({ title: file, scale, ...(onKey ? { onKey } : {}), ...(onMouse ? { onMouse } : {}) })
+  .catch((e) => { console.error(`fcc-run: no window: ${e.message}`); process.exit(2); }) : null;
 
 // The shell, on a pty of script(1)'s.  Its --echo is the pty's ECHO flag,
 // which must be on: readline, seeing it off, echoes nothing.
@@ -458,6 +469,7 @@ if (frames) mkdirSync(frames, { recursive: true });
 let latest = null, onScreen = null;
 const gpu = new Gpu(m, {
   onFrame: (pic) => {
+    if (gpu.frames > maxFrames) return;    // drawn in the last slice, or by finish
     if (frames) writeFileSync(`${frames}/frame-${String(gpu.frames).padStart(4, '0')}.png`, png(pic));
     if (win && !live) win.show(pic);
     if (live) latest = pic;
@@ -469,16 +481,19 @@ const gpu = new Gpu(m, {
 // image has at the vector, which is usually nothing: zeroes, so brk forever.
 // With a window the run goes in slices, so that frames reach it as they are
 // drawn rather than all at the end.
+// So does one that --max-frames is to stop.
 // With --tty, a slice is waited for until the wall clock has caught up.
 const HZ = 25175000, began = Date.now(), cyc0 = m.cyc;
-let why, told = 0, drawn = 0, refreshed = 0, cursorHidden = false;
+let why, ended = false, told = 0, drawn = 0, refreshed = 0, cursorHidden = false;
 for (;;) {
-  why = m.run({ max: win ? Math.min(max, m.count + 200000) : max, stopAt: spec.cpu.vectors.io_guard });
+  why = m.run({ max: win || maxFrames !== Infinity ? Math.min(max, m.count + 200000) : max, stopAt: spec.cpu.vectors.io_guard });
   if (sent.length) note?.(`sent ${JSON.stringify(Buffer.from(sent).toString('latin1'))}`);
   if (sent.length) { shell?.stdin.write(Buffer.from(sent)); sent.length = 0; }
-  if (why !== 'ran out' || m.count >= max || !win) break;
+  if (why !== 'ran out' || m.count >= max) break;
+  if (gpu.frames >= maxFrames) { ended = true; break; }
+  if (!win) { if (maxFrames === Infinity) break; continue; }
   if (tty && (win.isClosed || shellStatus !== null)) break;
-  if (live && win.isClosed) break;
+  if (!tty && win.isClosed) { ended = true; break; }
   // The program has a mouse, and so an arrow of its own.
   if (liveMouse && !cursorHidden && keyboards[1].configuration) { win.hideCursor(); cursorHidden = true; }
   if (live) {
@@ -510,7 +525,7 @@ if (tty) {
 }
 gpu.finish();
 if (flashSave && flash.dirty) writeFileSync(flashSave, flash.mem);
-if (win && !win.isClosed) {
+if (win && !win.isClosed && !ended) {
   console.error('fcc-run: the program has stopped; close the window or press a key in it');
   await win.closed;
 }
@@ -544,6 +559,7 @@ if (usbHost && usb.done) {
   process.exit(usb.failed ? 1 : 0);
 }
 if (usbHost) console.error('fcc-run: the USB host was not done');
+if (ended) process.exit(0);
 if (why !== 'halted') {
   console.error(`fcc-run: ${why} after ${m.count} instructions, pc 0x${m.pc.toString(16)}`);
   process.exit(125);
