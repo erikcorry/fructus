@@ -418,7 +418,8 @@ taken_branch_penalty = 3
 # down now so the addresses cannot be claimed by something else later, and so
 # that the spacing is fixed while it is still free to fix.
 [cpu.vectors]
-reset        = 0xfffc   # the board's, not the bare part's: reset presents 0
+reset        = 0xfffc   # by convention a jump to the start: the processor itself
+                        # starts at 0, on the boards too, and never enters here
 brk          = 0xfff8   # IMPLEMENTED: `brk`
 illegal_insn = 0xfff4   # reserved: an opcode the processor does not implement
 nmi          = 0xfff0   # reserved
@@ -520,8 +521,8 @@ pin     = 4      # the board's irq pin low, while [cpu.io] irq_pin bit 0 is set
 #                    bit 4  interrupt on `received'
 #                    bit 5  interrupt while not `busy', for a handler that
 #                           feeds a buffer out and clears it when done
-#                    bits 3 - 5 are read and written; the line is ORed
-#                    with the irq pin's
+#                    bits 3 - 5 are read and written; each interrupt has
+#                    a line of its own, [cpu.irq] uart_rx and uart_tx
 #     uart_divisor   clocks to a bit LESS ONE, 12 bits, written: 217 from
 #                    reset, 115200 baud at the system's 25.125 MHz; 2616 is
 #                    9600.  Reads as the value last written

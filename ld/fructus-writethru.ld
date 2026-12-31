@@ -60,9 +60,9 @@
  * quietly stays zero.  Make such objects constexpr.
  *
  * THE VECTORS ARE JUMPS, a .vectors section, as in ld/fructus-rom16k.ld.
- * The interrupt line - the UART's and the USB port's requests and the
- * pin's - enters at brk, 0xfff8.  The table is the C library's,
- * crt/vectors.s, which sends that to the event queue's handler: the
+ * Each interrupt line enters at a slot of its own, irq0 + 4n, n from
+ * [cpu.irq] in isa/fructus.toml.  The table is the C library's,
+ * crt/vectors.s, which sends each to its driver's handler: the
  * EXTERN below is what links it.  A program with a table of its own
  * defines __vectors, and gets only its own.
  */

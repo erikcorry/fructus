@@ -4,37 +4,27 @@
 
 ## Design principles
 
-**Instruction length comes from the first byte alone.** The decoder is a
-256-entry table and the fetch unit never looks ahead. `tools/decode.js` asserts
-it, which the assembler structurally cannot — it only ever goes the other way.
+**Instruction length comes from the first byte alone.** Because of the layout
+it's just a few LUTs to get the length. The rest of the decoder is fairly
+regular too.  It is table based in the current FPGA implementations.
 
-**Displacements count bytes and are never scaled by access width**, so that
-a V8-style or SOM virtual machine can tag pointers in the low bit. Field offsets come out odd (`ld rd, [rp, #-1]`),
+**Displacements count bytes and are not scaled by access width**, so that
+a V8-style or SOM virtual machine can tag pointers in the low bit.
+Field offsets come out odd in tagged VMs (`ld rd, [rp, #-1]`),
 and a scaled displacement could not express them at all.
 
 **There is no carry flag.** The carry out of a 16-bit add is recoverable from the
 result — `sum < A` — so 32-bit arithmetic is add, compare, conditionally bump.
 
-**`r5` belongs to the assembler.** Any immediate that does not fit its
-instruction expands through it, so no function can promise to preserve it. This
-is MIPS's `$at`, and it costs what MIPS's does.  It can be disabled for gcc
-and assembler authors who are familiar with the restrictions on immediate range.
+**`r5` belongs to the assembler.** Not all immediates fit in the instruction
+encoding.  Any immediate that does not fit its
+instruction expands through r5 in the assembler, so naturally r5 is caller-save.
+This is like MIPS's `$at`.  In practice, though, most code disables this feature.
+gcc doesn't need it and hand-crafted (or AI crafted) assembler is mostly just written
+with an awareness of which constants are encodable, freeing up r5 as a regular register.
 
-The rule that follows is **don't keep anything in `r5` that has to survive** —
-not "check whether this particular instruction expands". Whether `lsr r5, lr, #14`
-expands depends on which forms exist for that mnemonic, which is not something a
-reader should have to know. So it is enforced rather than remembered: `npm test`
-assembles every file in `libc/` and `libgcc/` against the `--noat` ruledef,
-which omits every rule that borrows the scratch. A file that assembles there
-cannot contain an expansion, and `r5` in it is an ordinary register.
-`isa/abi.s` is the one exception, and expands exactly once on purpose to show
-what it costs — the suite pins the count at one.
-
-**Unaligned 16-bit access is legal**, with no fault, which is what lets the
-stack pack byte arguments without padding.  It is not free: memory is a word
-wide, so an aligned word moves in one cycle and an unaligned one a byte at a
-time, a cycle a byte.  The first address decides for a whole `push`, `pop`,
-`stm` or `ldm`, so a stack kept even moves a register a cycle.
+**Unaligned 16-bit access is legal**, with no fault, but on the current
+implementation it costs a cycle because the data bus is 16 bits aligned.
 
 **The exception instructions are the lowest opcodes** — `brk` at `0x00`,
 `halt` at `0x01` — so erased memory, an unwritten ROM and a wild jump into a
@@ -59,65 +49,31 @@ simulator does not keep a list of which instructions are which: the semantics
 say which assign `pc` conditionally, which unconditionally, and which touch
 memory.
 
-## Possible enhancements
-
-The opcode map makes the gaps visible, and two of them are worth naming. Neither
-is implemented; they are here so the space does not get spent on something else
-by accident. (Two earlier entries here, a multi-register store and an indexed
-`ld rd, [ra, rb]`, have since become `stm`/`ldm` and the `[ra, rb]` forms of
-`ld`, `ld8`, `st` and `st8`.)
-
-### `rsb` with a `#1<<n` immediate
-
-Slot `+4` of every ALU group is the immbit5 slot, and four of the eight
-operations now use theirs — `add` (0x3c), `xor` (0x4c), `or` (0x54), `and`
-(0x5c). `rsb` (0x44) is the one left that could plausibly want it:
-`rsb rd, rd, #1<<n` computes (2ⁿ − rd), plausible for mirroring an index, and
-no routine here has wanted one yet. The shifts leave theirs free because a
-shift distance is four bits.
-
-One opcode each and no new hardware — the 4-to-16 decoder is already built for
-the other three. Cheap enough that the question is whether they earn their line
-in the documentation, not whether the map can afford them.
-
-The other three free `+4` slots — `shl`, `asr` and `lsr` at 0x64, 0x6c and 0x74
-— are free for a reason and should stay that way. A shift count is masked to
-four bits, so `1<<4` and everything above it reads as a shift of zero. immbit5
-is meaningless there.
-
 ### The one-byte region
 
-Thirty-two slots, `x000_xxxx`, and every one-byte instruction is in it:
-the ones that take more than a cycle in `0000_xxxx` — `brk` and `halt` at the
-bottom, `jmp r5` and `call r5` at 0x02 and 0x03 (the low bits of `jmp ra` and
-`call ra`), the one-byte loads and store, `ret`, `rti`, `sei`, `cli`, pushes
-and pops — and the single-cycle ones in `1000_xxxx`: `nop` at 0x82 and pinned
-abbreviations — `add r0, r0, #1`, `mov r0, r1`, `mov r0, #0` and their
-neighbours at one byte instead of two, as `push lr` and `ld r0, [sp, #0]` are
-in the lower half.
+Thirty-two slots make up the one-byte instruction range: `x000_xxxx`.  Some
+of the instructions in this range are special instructions that are naturally
+without parameters, like `brk` and `halt`, `ret`, `rti`, `sei`, and `cli`.
 
-`mov r0, #0` (0x88) is there for the 65C02's reason: `STZ` was one of that
-part's most valuable additions because clearing a location is the commonest
-thing a program does that the 6502 had no short way to say. Zeroing a register
-is the same observation one level in — loop counters, accumulators, null
-pointers, cleared flags — and `r0` is where a return value and a first argument
-live.
+The rest of the one-byte range is filled up with one-byte aliases for instructions
+that occur frequently in the test programs. They have no performance-advantage,
+only a code density advantage.  This is abbreviations like `add r0, r0, #1`,
+`mov r0, r1`, `mov r0, #0` or the common stack operations like
+`push lr` and `ld r0, [sp, #0]`.
 
-**The second sixteen were spent by count**, not by guess: the fully pinned
+**The one byte instructions were selected based on their static frequencies**:
+the fully pinned
 instructions that occur most in SOM++'s DeltaBlue and in CoreMark at `-Os` and
-`-O2` with `malloc` linked in, taken across all three so that no one program's
-habits — an interpreter's dispatch, say — decide it. `jmp r5` and `call r5` are
-the exception: r5 carries no argument, so an indirect target with its
-arguments in r0-r3 can wait there, and gcc stages an indirect tail call in it
-already.
+`-O2` with `malloc` linked in.
 
 ## The zero page
 
 Not an addressing mode, a convention with a relocation behind it. A register
 holding 0x0200 is a base from which `[rb, #imm10]` reaches the whole of
 0x0000–0x03ff, since imm10 is signed, and 0x0200 is a single set bit, so the
-base costs a two-byte `mov`. The 6502's zero page was the same idea with the
-base wired to zero.
+base costs a two-byte `mov`. This was inspired by the 6502's zero page,
+but in practice it's a tough tradeoff to dedicate a register to accessing
+globals, so it's not much used.
 
 ```
 0x0000 - 0x01ff  zp_lo   .zplo, .zplo.bss    [rb, #-512..-1]
@@ -127,9 +83,10 @@ base wired to zero.
                  the system puts its top
 ```
 
-In assembly, `.zplo` and `.zphi` switch to the two halves, and `#zp(sym)` in
-any imm10 field is the symbol's displacement from the base, placed by the
-linker as `R_FRUCTUS_ZP10`:
+The linker understands this, so you can just mark a variable as .zplo
+(0-0x1ff) or .zphi (0x200-0x3ff) and it will relocate load and store
+instructions under the assumption that the base register points at
+0x200.
 
 ```
         .zplo
@@ -139,12 +96,6 @@ count:  .2byte  0
         ld      r0, [r4, #zp(count)]     ; 3 bytes, the imm10 form always
         st      r1, [r4, #zp(count)+2]
 ```
-
-The linker refuses an address outside 0x0000–0x03ff, and the linker scripts
-refuse a half that overflows. A program that wants zp_hi for something else
-never says `.zphi`. A symbol is taken in an imm10 field only through `zp()`,
-so `ld r0, [r4, #count]` is still an error rather than an address quietly
-read as a displacement.
 
 In C, `__attribute__ ((zp))` puts a variable with static storage in zp_lo and
 `__attribute__ ((zp ("hi")))` in zp_hi. Its address stays an ordinary one, so
@@ -158,24 +109,55 @@ one variable used often. An element at a variable index is reached
 of the function, so the register allocator decides whether to keep it or to
 rematerialize the `mov` where it is used.
 
-On the simulator, `ld/fructus-sim.ld` keeps 0x0000–0x0002 for a `jmp _start`,
-since the CPU starts at 0. Above the zero page and the I/O page is a 4K
-stack, 0x0500–0x14ff, then malloc's heap up to 0x7fff, then the program from
-0x8000. `-Wl,--defsym=__stack_top=...` moves the boundary between the stack
-and the heap; it must be a multiple of 256. A program that needs more than
-32K moves the boundary between the heap and itself by defining `__heap_end`,
-`asm (".globl __heap_end\n.set __heap_end, 0x6000");` for 40K, which the
-script's default gives way to. The console is at 0x0420. The `jmp` also keeps every object off address 0, which is NULL;
-`ld/fructus-rom16k.ld` keeps the two bytes free for the same reason.
-`ld/fructus-writethru.ld`, for programs that draw in WRITETHRU, keeps
-everything written below 0x8000: the stack from 0x0500 to 0x0fff, then
-`.data` and `.bss`. Above 0x8000 are the font, the constants, `.upper` and
-then as much of the code as fits; ld's `--enable-non-contiguous-regions`,
-which `tools/fcc` always passes, puts the code that doesn't fit after `.bss`
-instead, and malloc's heap is what is left up to 0x7fff. Code spills a
-whole input section at a time, so `-ffunction-sections` lets it spill a
-function at a time.
-`tools/fpga-system.sv` has its registers in the I/O page.
+## Memory map
+
+Memory is 64 KB of RAM, flat, for code and data alike. The machine fixes only
+these addresses, the same on the simulator and on the boards:
+
+| Address | |
+|---|---|
+| 0x0000 | where the processor starts from reset |
+| 0x0400–0x04ff | [the I/O page](#the-io-page) |
+| 0x8000–0xffff | in two of the display's modes, stores here, or loads and stores, go to a frame buffer instead ([`vga.md`](vga.md)) |
+| 0xffcc–0xffff | [the vectors](#the-vectors) |
+
+The rest is the linker script's choice, and **the simulator's script and the
+Model A's lay a program out differently**. `tools/fcc` uses the simulator's
+unless told otherwise with `-T`.
+
+| | Simulator: `ld/fructus-sim.ld` | Model A: `ld/fructus-writethru.ld` |
+|---|---|---|
+| 0x0000–0x0002 | `jmp _start` | the same |
+| 0x0003–0x03ff | the zero page | the same |
+| 0x0400–0x04ff | the I/O page | the same |
+| from 0x0500 | the stack, 4K, to 0x14ff | the stack, 2.75K, to 0x0fff |
+| to 0x7fff | malloc's heap | `.data`, `.bss`, code that doesn't fit above 0x8000, then malloc's heap |
+| from 0x8000 | code, constants, `.data`, `.bss` | the font, constants, `.upper`, then as much of the code as fits, to 0xffcb |
+| 0xffcc–0xffff | the vectors if the program uses the event queue, else more program | the vectors, always |
+
+The Model A's script keeps everything a program writes below 0x8000 because it
+is for programs that draw in the display's WRITETHRU mode, where a store above
+that goes to the frame buffer and not to memory.
+
+In both, the `jmp` at 0 also keeps every object off address 0, which is NULL,
+and `-Wl,--defsym=__stack_top=...` moves the top of the stack. On the
+simulator's script that must be a multiple of 256, and a program that needs
+more than 32K moves its start down into the heap by defining `__heap_end`:
+`asm (".globl __heap_end\n.set __heap_end, 0x6000");` for 40K. On the Model A's,
+code spills a whole input section at a time, so `-ffunction-sections` lets it
+spill a function at a time.
+
+The simulator, `tools/fcc-run.mjs`, also behaves differently in three ways:
+
+| | Simulator | Model A |
+|---|---|---|
+| memory at the start | the image, and zero everywhere else | all 64 KB copied from flash |
+| `halt` | ends the run, with `r0` as the exit status, even with interrupts on | waits for an interrupt |
+| touching a guard | ends the run, with exit status 124 | enters `io_guard` |
+
+It models the display and its modes, so a program linked with the Model A's
+script runs on it too. The reverse doesn't hold: the simulator's script leaves
+`.bss` out of the image and relies on memory starting as zeros.
 
 ## The I/O page
 
@@ -185,36 +167,36 @@ function at a time.
 ```
 0x0400 - 0x040f  guard
 0x0410 - 0x047f  the CPU's   0x0410 shadow_sp, 0x0412 shadow_lr, 0x0414 shadow_isp,
+                             0x0418 the irq pin's interrupt enable,
                              0x0424 cycles (two words, low first);
-                             the system's UART: 0x0420 data (the console),
-                             0x0422 status, 0x0428 divisor
+                 devices'    the UART's 0x0420 data (the console), 0x0422 status
+                             and 0x0428 divisor; USB, SPI and sound from 0x0430:
+                             docs/io.md
 0x0480 - 0x04ef  the GPU's   docs/vga.md, "Registers"
 0x04f0 - 0x04ff  guard
 ```
 
-**The guards trap.** A load or store that touches one runs out unchanged,
-writing the memory behind a guard as it would any other, and then the CPU
-enters `io_guard`, 0xffcc, in place of the next instruction, as an interrupt
-does, so `lr` is that next instruction's address. The top guard is a stack
-guard: the stack grows down towards it, so a push past the bottom traps. The
-bottom one catches a zero page array indexed off its end. Both are debugging
-aids, not something to recover from. The handler has a stack to report on,
-since entry moves `sp` to `shadow_isp`, but a frame larger than 16 bytes can
-step over the top guard with an `sp`-relative store.
+**The guards trap.** The top guard is a stack guard: the stack grows down
+towards it, so a push past the bottom traps. The bottom one catches a zero page
+array indexed off its end. The load or store completes, writing the memory
+behind the guard as it would any other, and then the CPU enters `io_guard` as
+it would [an interrupt](#interrupts), but whether or not interrupts are on.
+Up to two more instructions may run first, so `lr` is just after the culprit,
+not exactly at it. This is a debugging aid, not something to recover from, and
+a frame larger than 16 bytes can step over the top guard with an `sp`-relative
+store.
 
-**One register to a 16-bit word**, at its even address, so an aligned `st`
-writes exactly one register and a wide data bus never has to merge two
+**One IO register to a 16-bit word**, at its even address, so an aligned `st`
+writes exactly one IO register and a wide data bus never has to merge two
 unrelated ones. A register of 8 bits or fewer takes `st8` there as well. **A
 large array is an address and a data register**, a word each: the address
 increments on every access to the data register and wraps at the array's size.
-A register the hardware changes, like a status word or an array's address,
-reads as its current value.
-So the GPU's 2 KB of sprite patterns cost the page four bytes.
+So the GPU's 2 KB of sprite patterns cost the IO page four bytes.
 
-**The shadows have a word each**, so a handler can read the interrupted code's
-`sp` and `lr` for a crash report, a scheduler can swap them, and boot code can
-set `shadow_isp` with a store instead of the `rti` it needs otherwise. They
-are still not registers: no instruction names them.
+**Registers the hardware changes**, like a device's status word, need the
+display mode's late bit set to be read. `fructus_io_load` in
+`crt/include/fructus/io.h` does that; `docs/vga.md`, "Registers", says why.
+The shadow registers and the cycle counter don't need it.
 
 **The cycle counter** counts every clock since reset, 32 bits in two
 read-only words at 0x0424, low word first. It has no hold register, so the
@@ -224,3 +206,128 @@ go round once more if the high word changed. `fructus_cycles()` in
 as `rtl/cpu.sv` at every load, which `tests/cpu-check.mjs` holds it to, so a
 difference of two readings there is what the hardware takes.
 
+## Interrupts
+
+A C program that uses the event queue needs none of this: see "Interrupts as
+events" in [`tools.md`](tools.md).
+
+**There is no second register set.** A handler runs with the same eight
+registers and the same `pc` as the code it interrupted. Entering a handler and
+leaving it only copy a few values between those and three shadow registers:
+entry puts the interrupted `sp` and `lr` aside in shadow registers, since it
+needs `sp` for the handler's stack and `lr` for the return address, and `rti`
+puts them back. `r0` to `r5` are not touched, so the handler finds the
+interrupted code's values in them and must leave them as they were.
+
+Besides the ordinary registers, then, there is one flag and the three shadow
+registers:
+
+| | |
+|---|---|
+| `ie` | interrupts are on. No instruction reads it but `cli` |
+| `shadow_sp`, 0x0410 | the interrupted code's `sp`, while a handler runs |
+| `shadow_lr`, 0x0412 | the interrupted code's `lr`, while a handler runs |
+| `shadow_isp`, 0x0414 | the handlers' `sp`, while a handler isn't running |
+
+Reset clears `ie`. It leaves the shadow registers undefined, so set
+`shadow_isp` to the top of an interrupt stack before turning interrupts on.
+
+The shadow registers never stand in for `sp` or `lr`: an instruction that names
+`sp` means the one `sp`, in a handler too. No instruction has a shadow register
+as an operand, but each is a word in the I/O page for loads and stores. A crash handler can report the interrupted
+`sp` and `lr`, and a scheduler can swap them.
+
+### Entry and return
+
+An interrupt is taken between two instructions. It does what `brk` does, except
+that `brk` has a vector of its own. `rti` is the exact inverse:
+
+| Entry | `rti` |
+|---|---|
+| `shadow_lr = lr` | `pc = lr` |
+| `lr = pc` | `lr = shadow_lr` |
+| `shadow_sp = sp` | `shadow_isp = sp` |
+| `sp = shadow_isp` | `sp = shadow_sp` |
+| `ie = 0` | `ie = 1` |
+| `pc = vector` | |
+
+`pc` is the address of the next instruction to run, so after a `brk` or a
+`halt`, `rti` goes on after it. Four things follow:
+
+* **Entry touches no memory**, so it works even when the interrupted `sp` is bad.
+* **A handler saves what it uses** of `r0` to `r5`, and `lr`, its return
+  address, if it makes a call. It must pop all it pushed before `rti`, which keeps `sp` as the
+  next handler's.
+* **`rti` always turns interrupts on**, so a `brk` in code that had them off
+  returns with them on.
+* **Handlers don't nest.** A second entry, by `brk` or a guard too, overwrites
+  `shadow_sp` and `shadow_lr` and starts again at the top of the interrupt
+  stack. A handler that wants to be interrupted must first save those two, and
+  point `shadow_isp` at stack that it won't use itself. Before its `rti` it
+  turns interrupts off and restores the two.
+
+### `cli` and `sei`
+
+| | |
+|---|---|
+| `cli` | `r5 = ie; ie = 0` |
+| `sei` | `ie = r5 & 1` |
+
+They are a pair: `cli` turns interrupts off and leaves in `r5` whether they were
+on, and `sei` *restores* that. So critical sections nest, and work in handlers:
+
+```
+        cli
+        ...             ; interrupts are off; r5 must survive, or be saved
+        sei             ; as they were before the cli
+```
+
+`sei` alone does not turn interrupts on: that is `mov r5, #1` and then `sei`.
+`r5` is also the assembler's scratch register, so watch for an immediate between
+the two that expands through it.
+
+* **After `cli`, no interrupt is taken**, starting with the very next
+  instruction. One that arrives during the `cli` comes before it or waits.
+* **After a `sei` that turns them on, or an `rti`**, an interrupt already waiting
+  may be taken before the next instruction, or after it. The pipelined core
+  does the first and the microcoded core the second, so don't rely on either.
+
+**`halt` stops until an interrupt**, which then returns to the instruction after
+the `halt`. With interrupts off it stops until reset. `sei` followed by `halt`
+is not a safe way to wait for an event: the interrupt can be taken between the
+two, and then the `halt` sleeps with the event already there. `events_run` spins
+instead.
+
+### The vectors
+
+Each vector is an address the processor jumps to, not a pointer it reads. The
+slots are four bytes apart, room for a `jmp` and a spare byte. `[cpu.vectors]`
+and `[cpu.irq]` in `isa/fructus.toml` are the authority.
+
+| Slot | | Entered when | On when | Until |
+|---|---|---|---|---|
+| 0xffcc | `io_guard` | a load or store touched a guard | always | |
+| 0xffd0 | `irq0`, UART receive | a byte is waiting | 0x0422 bit 4 | the byte is read |
+| 0xffd4 | `irq1`, display line | every eighth line begins | 0x0486 bit 0 | 0x0486 is written |
+| 0xffd8 | `irq2`, UART transmit | the transmitter is idle | 0x0422 bit 5 | a byte is sent |
+| 0xffdc | `irq3`, USB | a transaction ends or times out, or a frame begins | 0x0434 bits 0–2 | the flag is cleared in 0x0432 |
+| 0xffe0 | `irq4`, the irq pin | the pin is low | 0x0418 bit 0 | the pin is high |
+| 0xffe4–0xffec | `irq5`–`irq7` | unused | | |
+| 0xfff0 | `nmi` | reserved, never entered | | |
+| 0xfff4 | `illegal_insn` | reserved, never entered: an unused opcode stops the processor until reset | | |
+| 0xfff8 | `brk` | `brk` runs | always | |
+| 0xfffc | `reset` | never entered by the processor, which starts at 0 | | |
+
+**Every device's enable is off at reset**, so hardware a program doesn't use
+never interrupts it. If several lines are high, the lowest number goes first.
+
+**The lines are levels.** The processor doesn't remember an interrupt; the
+device holds its line high until it is served. A handler that returns without
+doing what the last column says is entered again at once.
+
+`crt/vectors.s` is the library's table. Each line's slot jumps to its driver's
+handler, `__irq_uart_rx` for example, or to a `halt` if the program has no
+driver for it. A program with a table of its own defines `__vectors`, and the
+library's is left out.
+
+A handler inherits the display's mode, and must leave it as it found it.
