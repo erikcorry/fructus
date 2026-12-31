@@ -36,7 +36,7 @@ add     r1, r0, #-42    ; 3
 ...
 ```
 
-The `and` is needed. The ABI (`isa/abi.s`, "8-bit arguments") leaves the high
+The `and` is needed. The ABI ([`isa/abi.s`](../isa/abi.s), "8-bit arguments") leaves the high
 byte of a byte argument unspecified, and the range test is a 16-bit unsigned
 compare. Writing the extension back into `r0` is legal for the same reason: a
 returned `char` has unspecified high bits too, so a cleared high byte is as
@@ -138,7 +138,7 @@ loop over insns plus the condition checks.
 
 - **Zero extension:** 1 byte for each extension that the allocator can now
   tie. `and rd, ra, #255` is imm10 and 3 bytes, while `and rd, rd, #0x00ff`
-  is immask5 and 2 bytes (`isa/fructus.toml`, "There is no zxt8").
+  is immask5 and 2 bytes ([`isa/fructus.toml`](../isa/fructus.toml), "There is no zxt8").
 - **Sign extension:** `sxt8 rd, ra` is 2 bytes either way, so no byte saved
   in the instruction. Merging the two pseudos still frees a register, which
   can save a spill or a move in a function short of registers.

@@ -1,5 +1,27 @@
 # Instruction set architecture
 
+## Registers
+
+Eight registers of 16 bits, the program counter, and a little state for
+interrupts. There are no flags to
+test: a conditional branch does its own comparison.
+
+| Register | Role | Notes |
+|---|---|---|
+| `r0` | first argument, return value | Caller-saved. Has many 1-byte encodings, such as `mov r0, #0` and `add r0, r0, #1`. |
+| `r1` | second argument, second word of a return value | Caller-saved. |
+| `r2`, `r3` | third and fourth arguments, third and fourth words of a return value | Caller-saved if the function's signature uses them for arguments or its return value, otherwise callee-saved. |
+| `r4` | general | Always callee-saved, and never an argument. The frame pointer in the few functions that need one. |
+| `r5` | scratch | Caller-saved, and never an argument. The assembler may use it to build an immediate that doesn't fit. `cli` leaves the old interrupt enable here and `sei` takes it from here. `jmp r5` and `call r5` are one byte. |
+| `r6` | `sp`, the stack pointer | The stack grows down. `push` and `pop` use it, and entering or leaving an interrupt handler switches it to another stack. |
+| `r7` | `lr`, the link register for return addresses | `call` puts the return address here, not on the stack, and `ret` jumps to it, so a function that makes calls must save it. Once saved, it is free for general use. |
+| `pc` | program counter | Has no number, so no instruction can name it as an operand. During an instruction it is the address of the next one, which is what branches are relative to and what `call` puts in `lr`. |
+| `shadow_sp`, `shadow_lr`, `shadow_isp` | shadow registers | Used automatically by interrupts and `rti`. Have no numbers, but each has an address in the I/O page: 0x0410, 0x0412 and 0x0414. See [Interrupts](#interrupts). |
+| `ie` | interrupt enable | One bit, 0 from reset. Has no number and no address: `cli` clears it and leaves the old value in `r5`, and `sei` sets it from `r5`. Interrupts clear it and `rti` sets it. |
+
+The calling convention in full, with variadic functions and 32-bit values, is in
+the comments of [`isa/abi.s`](../isa/abi.s).
+
 ![The Fructus opcode map: 169 assigned first bytes in an eight-column grid, coloured by addressing mode, with a key](opcodes.svg)
 
 ## Design principles
@@ -122,10 +144,10 @@ these addresses, the same on the simulator and on the boards:
 | 0xffcc–0xffff | [the vectors](#the-vectors) |
 
 The rest is the linker script's choice, and **the simulator's script and the
-Model A's lay a program out differently**. `tools/fcc` uses the simulator's
+Model A's lay a program out differently**. [`tools/fcc`](../tools/fcc) uses the simulator's
 unless told otherwise with `-T`.
 
-| | Simulator: `ld/fructus-sim.ld` | Model A: `ld/fructus-writethru.ld` |
+| | Simulator: [`ld/fructus-sim.ld`](../ld/fructus-sim.ld) | Model A: [`ld/fructus-writethru.ld`](../ld/fructus-writethru.ld) |
 |---|---|---|
 | 0x0000–0x0002 | `jmp _start` | the same |
 | 0x0003–0x03ff | the zero page | the same |
@@ -147,7 +169,7 @@ more than 32K moves its start down into the heap by defining `__heap_end`:
 code spills a whole input section at a time, so `-ffunction-sections` lets it
 spill a function at a time.
 
-The simulator, `tools/fcc-run.mjs`, also behaves differently in three ways:
+The simulator, [`tools/fcc-run.mjs`](../tools/fcc-run.mjs), also behaves differently in three ways:
 
 | | Simulator | Model A |
 |---|---|---|
@@ -162,7 +184,7 @@ script runs on it too. The reverse doesn't hold: the simulator's script leaves
 ## The I/O page
 
 256 bytes at 0x0400, between the zero page and the stack. `[cpu.io]` in
-`isa/fructus.toml` is the authority:
+[`isa/fructus.toml`](../isa/fructus.toml) is the authority:
 
 ```
 0x0400 - 0x040f  guard
@@ -195,15 +217,15 @@ So the GPU's 2 KB of sprite patterns cost the IO page four bytes.
 
 **Registers the hardware changes**, like a device's status word, need the
 display mode's late bit set to be read. `fructus_io_load` in
-`crt/include/fructus/io.h` does that; `docs/vga.md`, "Registers", says why.
+[`crt/include/fructus/io.h`](../crt/include/fructus/io.h) does that; [`docs/vga.md`](vga.md), "Registers", says why.
 The shadow registers and the cycle counter don't need it.
 
 **The cycle counter** counts every clock since reset, 32 bits in two
 read-only words at 0x0424, low word first. It has no hold register, so the
 high word can move between the two loads: read high, low and high again, and
 go round once more if the high word changed. `fructus_cycles()` in
-`crt/include/fructus/cycles.h` does that. The simulator gives the same count
-as `rtl/cpu.sv` at every load, which `tests/cpu-check.mjs` holds it to, so a
+[`crt/include/fructus/cycles.h`](../crt/include/fructus/cycles.h) does that. The simulator gives the same count
+as [`rtl/cpu.sv`](../rtl/cpu.sv) at every load, which [`tests/cpu-check.mjs`](../tests/cpu-check.mjs) holds it to, so a
 difference of two readings there is what the hardware takes.
 
 ## Interrupts
@@ -302,7 +324,7 @@ instead.
 
 Each vector is an address the processor jumps to, not a pointer it reads. The
 slots are four bytes apart, room for a `jmp` and a spare byte. `[cpu.vectors]`
-and `[cpu.irq]` in `isa/fructus.toml` are the authority.
+and `[cpu.irq]` in [`isa/fructus.toml`](../isa/fructus.toml) are the authority.
 
 | Slot | | Entered when | On when | Until |
 |---|---|---|---|---|
@@ -325,7 +347,7 @@ never interrupts it. If several lines are high, the lowest number goes first.
 device holds its line high until it is served. A handler that returns without
 doing what the last column says is entered again at once.
 
-`crt/vectors.s` is the library's table. Each line's slot jumps to its driver's
+[`crt/vectors.s`](../crt/vectors.s) is the library's table. Each line's slot jumps to its driver's
 handler, `__irq_uart_rx` for example, or to a `halt` if the program has no
 driver for it. A program with a table of its own defines `__vectors`, and the
 library's is left out.

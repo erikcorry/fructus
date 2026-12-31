@@ -88,7 +88,7 @@ the DSP's pipeline registers, so for a registered configuration go by Lattice's
 figures in `timings_up5k.txt` — `SB_MAC16_MUL_U_16X16_*` in icestorm's chipdb.
 `synth_ice40 -dsp` maps a `*` onto a DSP, but it also moves registers into the
 DSP, including copies of flops that feed other logic, and it rewrites the
-registers of an `SB_MAC16` you instantiated yourself. So `rtl/mul.sv`
+registers of an `SB_MAC16` you instantiated yourself. So [`rtl/mul.sv`](../rtl/mul.sv)
 instantiates its multiplier and nothing here passes `-dsp`. Without the flag,
 a `*` that isn't instantiated becomes some three hundred LUTs.
 

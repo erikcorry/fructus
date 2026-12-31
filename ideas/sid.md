@@ -1,6 +1,6 @@
 # A SID-like sound engine in the FPGA
 
-The inside of the FPGA; `ideas/audio.md` is the circuit outside it.  That
+The inside of the FPGA; [`ideas/audio.md`](audio.md) is the circuit outside it.  That
 circuit takes one bitstream pin and doesn't care what makes the bits, so all of
 this can change without touching the board.
 
@@ -9,10 +9,10 @@ ADSR envelopes, a filter with low, band and high pass and resonance, using the
 multipliers.  Not register-compatible and not cycle-exact; a driver can
 translate SID tunes' register writes if that's wanted.
 
-**A prototype is built and measured: it fits.**  `rtl/audio.sv`, its step ROM
-and tables from `tools/gen-audio.js`, the programming interface in
-`crt/include/fructus/audio.h`, a build option `FRUCTUS_AUDIO` in
-`tools/fpga-system.sv` and `speed.mjs --audio`.  The rest of this page is the
+**A prototype is built and measured: it fits.**  [`rtl/audio.sv`](../rtl/audio.sv), its step ROM
+and tables from [`tools/gen-audio.js`](../tools/gen-audio.js), the programming interface in
+[`crt/include/fructus/audio.h`](../crt/include/fructus/audio.h), a build option `FRUCTUS_AUDIO` in
+[`tools/fpga-system.sv`](../tools/fpga-system.sv) and `speed.mjs --audio`.  The rest of this page is the
 proposal it was built from; where the prototype differs, the next section says so.
 
 ## The prototype, measured
@@ -68,7 +68,7 @@ sums, 11 the filter, 15 the output.
 | registers 0x0440 - 0x0466 | 0x0440 - 0x047f, 8 words a voice | see Registers |
 | stage 0 sample at 0x0436, amp at 0x0438 | `pcm` in the block, amp at 0x043c | SPI took 0x0438 - 0x043b |
 
-Next: hear it on the board, then `[cpu.io]` in `isa/fructus.toml` and the
+Next: hear it on the board, then `[cpu.io]` in [`isa/fructus.toml`](../isa/fructus.toml) and the
 engine in `fcc-run`'s simulator.
 
 ## Smallest version: a square wave buzzer
@@ -86,7 +86,7 @@ out of tune.
 
 - **It's loud, with no volume control.**  Square waves swing the full range: 2.6 V
   peak across the speaker with the 18k default, about 0.85 W into 8 ohm, twice the
-  sine figure in `audio.md`.  Check the speaker's rating.  Gating the output with a
+  sine figure in [`audio.md`](audio.md).  Check the speaker's rating.  Gating the output with a
   fast duty pattern would make volume steps for a few cells more, and the board's
   filter removes the pattern.
 - **Stop it at a constant level.**  Stopping clicks, and that's accepted.
@@ -107,7 +107,7 @@ Places to find room:
 |---|---|---|---|
 | USB port | about 170 cells | no keyboard or mouse | already an option |
 | UART | about 110 cells | no serial console | already an option |
-| dynamic branch predictor | to measure | CoreMark about 5 - 9% slower, DeltaBlue about 5%, from when it landed | needs an option in `rtl/cpu.sv` |
+| dynamic branch predictor | to measure | CoreMark about 5 - 9% slower, DeltaBlue about 5%, from when it landed | needs an option in [`rtl/cpu.sv`](../rtl/cpu.sv) |
 | return stack | about 150 cells | Richards and the like slower; FM to measure | needs an option |
 | sprites | to measure | no sprites | to look at |
 
@@ -312,7 +312,7 @@ plain DAC.
 
 ## Start-up
 
-From `ideas/audio.md`: the pin is pulled high during configuration, which holds
+From [`ideas/audio.md`](audio.md): the pin is pulled high during configuration, which holds
 the filter at the top of its range.  The proposal had software ramp a sample
 register down to mid-scale.  As built, the engine starts at once from silence,
 which is mid-scale, so the step from the configuration level happens while the
@@ -327,7 +327,7 @@ Each is useful alone, and stops being worth continuing if the last one disappoin
    so it fits now.  Software writes samples.  This proves the board and the noise
    floor.  An interrupt per sample, say at 15 kHz, leaves about 1700 cycles each,
    so simple software voices are possible, though with audible aliasing.
-1. **A model.**  JS next to `tools/sim.js`, writing WAV (ffmpeg is here, aplay too).
+1. **A model.**  JS next to [`tools/sim.js`](../tools/sim.js), writing WAV (ffmpeg is here, aplay too).
    Needs no FPGA.  Settles clocks per sample, word widths, the envelope and the
    filter by ear, and gets a test vector for stage 2.  reSID makes a reference for
    how close it sounds.  This is the cheap place to iterate.

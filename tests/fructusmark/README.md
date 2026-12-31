@@ -14,7 +14,7 @@ just fructusmark                        # the same as the first
 ```
 
 **The baseline is 100**: -Os on main, 2026-10-17, at the commit
-named in `baseline.txt`. A score is 100 times the geometric mean of each
+named in [`baseline.txt`](baseline.txt). A score is 100 times the geometric mean of each
 entry's speedup over its baseline cycles, so 110 means ten per cent faster
 on the mean. There is one baseline. -O2 and --no-mul are scored against it
 too, so they show what the level and the multiplier are worth. Every
@@ -49,12 +49,12 @@ Each weighs the same in the mean. Cycles at the baseline:
 | compress | compress 4.0 (tests/spec92) | 26,000,953 | 26,035,457 | 24,305,446 | 24,307,238 |
 | jpeg | IJG libjpeg decoding a photograph (tests/spec92) | 23,424,279 | 50,706,714 | 20,589,055 | 28,198,406 |
 
-**CoreMark's run is reportable** by EEMBC's rules (`coremark.sh`): the
+**CoreMark's run is reportable** by EEMBC's rules ([`coremark.sh`](coremark.sh)): the
 v1.01 sources byte for byte, `ITERATIONS=0` so that it calibrates itself to
 ten seconds at 30 MHz whatever the build's speed (400 iterations at the
 baseline), its CRCs correct, and the validation seeds' run correct too.
 DeltaBlue and Richards are one entry so that one VM doesn't count twice.
-SOM++'s heap is a fixed 24K at every level (`sompp.sh`), so -Os and -O2
+SOM++'s heap is a fixed 24K at every level ([`sompp.sh`](sompp.sh)), so -Os and -O2
 collect garbage the same number of times.
 
 The multiplier is worth most to CoreMark and jpeg: CoreMark's matrix
@@ -65,13 +65,13 @@ multiplies, and is a hair faster without.
 
 ## What moves the score, and what doesn't
 
-**In scope**: the core and its timing (`tools/sim.js` and the RTL it
+**In scope**: the core and its timing ([`tools/sim.js`](../../tools/sim.js) and the RTL it
 mirrors), new instructions, the compiler, the C library and libgcc.
 Those are what FructusMark exists to measure.
 
 **Out of scope**: the programs. The four C programs are in this repository,
 frozen. SOM++ is built from SOMpp's `fructusmark` branch, not its master
-(`sompp.sh`, via `git archive` of `$SOMPP`, `~/github/SOMpp` by default), so
+([`sompp.sh`](sompp.sh), via `git archive` of `$SOMPP`, `~/github/SOMpp` by default), so
 SOM++'s own performance work, such as a hand-written interpreter, doesn't
 reach the score; it is tracked on the SOMpp side. A correctness fix may go
 on the branch, and then the baseline is taken again.

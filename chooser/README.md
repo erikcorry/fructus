@@ -32,7 +32,7 @@ section to itself, so it is installed or replaced whole:
 | 0x12000 | 56 KB | storage, the program's own: fonts, levels, saves |
 
 The section's first 8 bytes are a magic number, and the chooser looks for it at
-the start of every section. `tools/chooser-entry.mjs` makes an entry from a
+the start of every section. [`tools/chooser-entry.mjs`](../tools/chooser-entry.mjs) makes an entry from a
 JSON file and two pictures, and `tools/flash-image.mjs --entry` puts each one
 in the next section, with its program:
 
@@ -84,7 +84,7 @@ All text is ASCII.
 ### The QR code
 
 The QR code comes from `url`, up to 53 bytes. It's encoded on the host by
-`tools/qr.mjs`, so the chooser stores the modules, and the URL's text as
+[`tools/qr.mjs`](../tools/qr.mjs), so the chooser stores the modules, and the URL's text as
 well, at offset 656, which it shows right-justified under the code.
 
 ### The pictures
@@ -122,7 +122,7 @@ looks through those three for the name, so it doesn't matter which one it is
 in. If there is none, it says "Needs bitstream game 1" and doesn't start the
 program.
 
-The names and versions are `provides` in `tools/builds.mjs`: `game`,
+The names and versions are `provides` in [`tools/builds.mjs`](../tools/builds.mjs): `game`,
 `embedded` and `updater`, all at version 1. `a-game` and `b-game` are both
 `game`, so a game is one package for both boards. The version goes up when a
 build has something new that a program may need.
@@ -133,7 +133,7 @@ are sections 4 and 5, and 3, the updater's, is section 1. It must be a
 
 ### As a file for the updater
 
-`tools/package.mjs` makes a file from an entry, a bitstream or the chooser, and
+[`tools/package.mjs`](../tools/package.mjs) makes a file from an entry, a bitstream or the chooser, and
 Model B's updater installs it from a PC into the section named:
 
 ```
@@ -142,7 +142,7 @@ dfu-util -a 7 -D build/packages/teletext.pkg        # into section 7
 dfu-util -a 7 -D build/packages/empty.pkg           # and wiped
 ```
 
-Linux keeps the board to root until it has `tools/udev/60-fructus.rules`, which
+Linux keeps the board to root until it has [`tools/udev/60-fructus.rules`](../tools/udev/60-fructus.rules), which
 the `.deb` installs; by hand, copy it to `/etc/udev/rules.d/` and plug the board
 in again. The files say that they are for the updater, USB's 1209:fc75, and
 `dfu-util` sends them to nothing else.
@@ -153,7 +153,7 @@ A program installed over one of the same name keeps its storage, but for the
 ## How it starts a program
 
 A store to `spi_boot` (0x043e, `fructus_spi_boot` in
-`crt/include/fructus/spi.h`) reloads memory from the flash and resets
+[`crt/include/fructus/spi.h`](../crt/include/fructus/spi.h)) reloads memory from the flash and resets
 everything, as at power-up:
 - **Which image:** it reads the 64 KB at the stored byte's page,
   `CHOOSER_PAGE(k)` = 2k for section k.
@@ -167,7 +167,7 @@ For another bitstream it is a **warm boot** instead (`fructus_warm_boot`):
 - **The store:** the word to `spi_boot` has the bitstream in bits 9:8.
   Bitstream 0's builds then reconfigure the FPGA with `SB_WARMBOOT`, and
   leave memory alone.
-- **The other side:** the new bitstream's `rtl/spiboot.sv`, built `WARM`,
+- **The other side:** the new bitstream's [`rtl/spiboot.sv`](../rtl/spiboot.sv), built `WARM`,
   reads the record before loading anything, and loads that page. Without a
   good record, for instance if the SPRAM lost it, it goes back to bitstream
   0, the chooser. Whether SPRAM keeps its contents through a warm boot is
@@ -198,7 +198,7 @@ The screen is drawn whole into one 32 KB frame buffer:
   its slanted edges are antialiased, in orange from colour-font set 4.
   Its 10 glyphs sit in the 5-pixel font's control codes, which nothing
   shows: a colour-font glyph row is `font + 128·y + 2c`, the 5-pixel font's
-  `font + 128·y + c`, the same 128 bytes. `logo.mjs` makes `logo.h` from the
+  `font + 128·y + c`, the same 128 bytes. [`logo.mjs`](logo.mjs) makes [`logo.h`](logo.h) from the
   letters, a 3 × 5 font of half-cell steps, slanted half a cell a row
   (`node chooser/logo.mjs --header chooser/logo.h --png logo.png` to change
   them and see the result). "Model A" is a 5-pixel text line below it.
@@ -208,4 +208,4 @@ The screen is drawn whole into one 32 KB frame buffer:
   and COPYs it to B, and during a pass `shine()` writes the hidden buffer's
   40 pointers, each to the orange colour line or the yellow one, and flips.
 
-`chooser.cc`'s header has the buffer's map, byte by byte.
+[`chooser.cc`](chooser.cc)'s header has the buffer's map, byte by byte.

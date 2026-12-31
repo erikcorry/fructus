@@ -149,7 +149,7 @@ them for 16.
 The scroll s is 3 bits, the inverse of bit 15 of the line's
 `background_color` (bit 0), `character_data` (bit 1) and `character_color`
 (bit 2) entries - the only spare bits in the tables - so pointers in the
-CPU's form mean s = 0. `DISPLAY_SCROLL (p, s, i)` in `fructus/display.h`
+CPU's form mean s = 0. `DISPLAY_SCROLL (p, s, i)` in [`fructus/display.h`](../crt/include/fructus/display.h)
 makes the entry.
 
 **With the text off there is no fine scroll**: all three bits are ignored
@@ -316,7 +316,7 @@ pixel           the low bpp bits of the shift register
 3 bpp is not a special case: 5 pixels per word, and bit 15 is dropped when
 the next word loads.
 
-`rtl/video/background.sv` implements this: 143 LUT4s and 66 flops by yosys,
+[`rtl/video/background.sv`](../rtl/video/background.sv) implements this: 143 LUT4s and 66 flops by yosys,
 about 3% of a UP5K. Its output reaches `pixel` a parameter `LATENCY`
 cycles after the column, at least 4. The display's `LATENCY` is 8, and the
 background makes up the difference by **running late** - delaying `active`
@@ -324,7 +324,7 @@ by 4 cycles, 4 flops, instead of delaying its byte, 8 flops a cycle. The
 shift must be even so its reads stay on odd cycles, which is why the text
 generator was made to take 8 cycles rather than 9. The line's pointer, depth
 and width come straight from the table words as they arrive.
-`tests/background-check.mjs` checks every column of every depth code and
+[`tests/background-check.mjs`](../tests/background-check.mjs) checks every column of every depth code and
 supported width against a reference built from this section.
 
 ### Memory cycles
@@ -360,7 +360,7 @@ hardware than they were worth.)
 
 ### Text generator
 
-`rtl/video/foreground.sv` makes the glyph bit and foreground colour for each
+[`rtl/video/foreground.sv`](../rtl/video/foreground.sv) makes the glyph bit and foreground colour for each
 column, from three byte reads per cell on the even cycles. At the cell's
 phase, x mod 8 (x mod 16 with the 16-pixel font):
 
@@ -457,7 +457,7 @@ reads following its code's by flops, 2 and 4 cycles later or 2 and 3 at 5
 pixels, and the generator keeps its turn at the port for the 4 cycles after
 `active` that they can take.
 
-`tests/foreground-check.mjs` checks every column at all three widths, the
+[`tests/foreground-check.mjs`](../tests/foreground-check.mjs) checks every column at all three widths, the
 colour font, and with text off, pointers of either parity, lines ending
 anywhere in a cell, and that no read
 lands on the background's cycles, against a reference built from this
@@ -481,7 +481,7 @@ and up: see [8-bit pixel format](#8-bit-pixel-format).
 
 ### Top level
 
-`rtl/video/video.sv` joins the timing, the line tables, both generators, the
+[`rtl/video/video.sv`](../rtl/video/video.sv) joins the timing, the line tables, both generators, the
 palette and the decode:
 
 - **The line tables are read as the front porch ends**: line n's four
@@ -517,7 +517,7 @@ flops. With the sprite engine a line must be at least 705 cycles.
 
 ### The whole system on a UP5K
 
-`tools/fpga-system.sv` puts the CPU, its 64 KB in two SPRAMs, the display and
+[`tools/fpga-system.sv`](../tools/fpga-system.sv) puts the CPU, its 64 KB in two SPRAMs, the display and
 both frame buffers on one part: about 3,300 logic cells (63%), 10 of 30 block
 RAMs, all 4 SPRAMs, and one of the 8 DSP multipliers, for `mul`. It places at
 27.7 MHz (`just speed-system`, medians of sixteen seeds, 26.9 to 29.1), and
@@ -534,8 +534,8 @@ rules:
   of the CPU's 64 KB over two SPRAMs, which costs about 1.4 MHz on its own.
   So register and frame buffer writes land a cycle late, out of flops, and
   the CPU reads a frame buffer only in blit mode, a cycle late (see
-  `rtl/cpu.sv`).
-- **The SPRAMs are pinned** by `tools/fpga-system.py`: the CPU's pair on one
+  [`rtl/cpu.sv`](../rtl/cpu.sv)).
+- **The SPRAMs are pinned** by [`tools/fpga-system.py`](../tools/fpga-system.py): the CPU's pair on one
   side, the frame buffers on the other. The CPU and the display were pinned
   into regions beside them too, once worth about 1.7 MHz: left to itself the
   placer put the CPU's read mux between the two pairs. What pulled it there
@@ -547,7 +547,7 @@ rules:
   [Text generator](#text-generator)). Before that change, its own address
   path sometimes set the clock of the whole system.
 - **The CPU is synthesised as a hierarchy of its own** (`keep_hierarchy` in
-  `tools/fpga-system.sv`). Flattened into the system, yosys mapped the CPU's
+  [`tools/fpga-system.sv`](../tools/fpga-system.sv)). Flattened into the system, yosys mapped the CPU's
   decode deeper than it maps the CPU alone - ten or eleven cells from the
   SPRAM to an operand flop instead of seven - and the system placed at 24.4
   MHz, below the pixel clock.
@@ -598,7 +598,7 @@ comparators on every RAM the CPU writes - 111 LUT4s and 138 flops for the
 palette and the sprites' RAMs. `(* no_rw_check *)` drops the promise: a CPU
 write in the cycle the display reads the same entry gives one wrong pixel,
 or one sprite drawn wrong for a line. Software already avoids writing those
-at the wrong moment, since that tears. `tests/video-check.mjs` runs whole frames from random
+at the wrong moment, since that tears. [`tests/video-check.mjs`](../tests/video-check.mjs) runs whole frames from random
 line tables, a random palette and sixteen random sprites, at the minimum
 porches (with a 704-column picture, for the sprites' 705-cycle line) and at
 standard VGA's, and compares every cycle's syncs and pins with a reference
@@ -606,7 +606,7 @@ built from this document.
 
 ### Sprites
 
-`rtl/video/sprites.sv`: sixteen 24×21 sprites at 2 bits per pixel, in the
+[`rtl/video/sprites.sv`](../rtl/video/sprites.sv): sixteen 24×21 sprites at 2 bits per pixel, in the
 manner of the VIC-II but twice as many and at full horizontal resolution.
 Pixel value 0 is transparent and 1–3 take the sprite's three colours, each
 1–15 for palette entry 256 + c (a colour of 0 is transparent too). Entries
@@ -620,7 +620,7 @@ glyph pixel p ≠ 0 ? foreground : background
 ```
 
 Sprite 0 is in front of sprite 1 and so on. **Sprite 0 is the mouse
-pointer**: `crt/pointer.c`, `fructus/pointer.h`, keeps its x and y and copies
+pointer**: [`crt/pointer.c`](../crt/pointer.c), [`fructus/pointer.h`](../crt/include/fructus/pointer.h), keeps its x and y and copies
 them to sprite 0 in the vertical blank, or later if the beam is clear of it, so
 the pointer never tears.
 
@@ -728,7 +728,7 @@ blanking.
 
 That is 6 × 6 × 6 = 216 colours, every colour the DACs can make, with true
 greys: 0 is black, 215 white, and 7, 104, 111 and 208 the greys between.
-`DISPLAY_RGB` in `fructus/display.h` makes a byte from levels.
+`DISPLAY_RGB` in [`fructus/display.h`](../crt/include/fructus/display.h) makes a byte from levels.
 
 Palette entries are stored as 8-bit direct-format bytes and go through the
 same decoder as direct pixels. A palette entry of 216–255 shows black.
@@ -1003,13 +1003,13 @@ columns.
 ## Registers
 
 In the GPU's part of the I/O page, 0x0480-0x04ef; the page's layout, its
-guards and the CPU's part are `[cpu.io]` in `isa/fructus.toml` and "The I/O
+guards and the CPU's part are `[cpu.io]` in [`isa/fructus.toml`](../isa/fructus.toml) and "The I/O
 page" in the README. Each register has a 16-bit word to itself, written by an
 aligned `st`. A register of 8 bits or fewer can also take `st8` to its even
 address, and a write to the odd byte alone is dropped. A large array is an
 address register and a data register: every write to the data register
 writes the entry the address names and increments the address, which wraps
-at the array's size. `tools/fpga-system.sv` implements them. The page is
+at the array's size. [`tools/fpga-system.sv`](../tools/fpga-system.sv) implements them. The page is
 written through into RAM, so a register reads back as last written, and a
 CPU write reaches the registers a cycle after the store. An array's data
 register reads as the word last written to it and does not move the
@@ -1023,7 +1023,7 @@ later, as in BLIT. Without it a load of one of them is the RAM beneath, what
 was last written there, and a load of a data register takes no byte. A load
 sees a mode write from the fourth instruction after it, so the window is: set
 the bit, three instructions, the loads, put the mode back.
-`crt/include/fructus/io.h`'s `fructus_io_load` does that, and the headers
+[`crt/include/fructus/io.h`](../crt/include/fructus/io.h)'s `fructus_io_load` does that, and the headers
 for the display, the UART and USB read through it. An interrupt handler must
 leave the mode as it found it.
 
@@ -1060,7 +1060,7 @@ THE LINE IS SIGNED AND COUNTS THROUGH THE BLANK. Line 0 is the first
 visible line, and the count goes on through the front porch - 480 to 489 at
 the standard timing - and the sync, whose two lines mean nothing; as the
 sync ends it loads minus the back porch's length, so the back porch is -33
-to -1. It is its own counter in `rtl/video/video.sv`, not the one the line
+to -1. It is its own counter in [`rtl/video/video.sv`](../rtl/video/video.sv), not the one the line
 tables and sprites use, which stays 0 through the blank.
 
 THE LINE INTERRUPT. As the count changes to a multiple of 8 - when the
@@ -1068,20 +1068,20 @@ previous line's pixels end, 160 cycles before its own - the flag, status
 bit 14, is set, and while 0x0486's bit 0 is set it raises the processor's
 interrupt line. Any write to 0x0486 clears the flag. So a handler reads the
 status, writes 0x0486 with bit 0 again, and decides in software what the
-line is for: `crt/include/fructus/events.h` makes events of the lines a
+line is for: [`crt/include/fructus/events.h`](../crt/include/fructus/events.h) makes events of the lines a
 program asks for. Every eighth line is 66 interrupts a frame - -32 to -8,
 0 to 472, 480 and 488 - and the handler, entered at the line's own vector
 and written in C, spends about 1.2% of the processor on them; one a line
 was 9%. It costs a 10-bit counter, its compare, and two
-flops; `tests/line-irq-check.mjs` holds the RTL and `tools/gpu.js` to the
+flops; [`tests/line-irq-check.mjs`](../tests/line-irq-check.mjs) holds the RTL and [`tools/gpu.js`](../tools/gpu.js) to the
 same lines.
 
 ## In the simulator
 
-`tools/fcc-run.mjs` runs a program with the display attached
-(`tools/gpu.js`): both frame buffers, the registers above, and the mode's
-routing of data above 0x8000. `crt/include/fructus/display.h` names it all
-for C, and `examples/display.c` uses it. It reads the registers the hardware changes
+[`tools/fcc-run.mjs`](../tools/fcc-run.mjs) runs a program with the display attached
+([`tools/gpu.js`](../tools/gpu.js)): both frame buffers, the registers above, and the mode's
+routing of data above 0x8000. [`crt/include/fructus/display.h`](../crt/include/fructus/display.h) names it all
+for C, and [`examples/display.c`](../examples/display.c) uses it. It reads the registers the hardware changes
 only in the late bit's window, a write to the mode seen from the third
 instruction after, as the board does, so a program that forgets
 `fructus_io_load` fails there too.
@@ -1101,8 +1101,8 @@ hardware's: the processor runs on the pixel clock, so the status register
 counts lines from the simulator's cycle count, a change of mode takes effect
 at the next vertical sync, and until then stores to the buffer still shown or
 being copied into are dropped. Not modelled: blit mode's trap on `push` and
-`pop` above 0x8000. Pixels come from `tools/display.js`, which
-`tests/video-check.mjs` holds to the RTL; `tests/display-check.mjs` checks the
+`pop` above 0x8000. Pixels come from [`tools/display.js`](../tools/display.js), which
+[`tests/video-check.mjs`](../tests/video-check.mjs) holds to the RTL; [`tests/display-check.mjs`](../tests/display-check.mjs) checks the
 model around it.
 
 A compiled program's globals are above 0x8000, with its code, so it draws
@@ -1111,9 +1111,9 @@ with locals in BLIT or WRITETHRU and sets the mode back before using them.
 ## HDMI (experimental)
 
 `-DFRUCTUS_HDMI` replaces the DACs and sync pins with eight pins carrying DVI
-video over an HDMI connector: `rtl/video/tmds.sv`, `rtl/video/tmds_rom.sv`
-(generated by `tools/gen-tmds.js`), pins in `tools/fpga-hdmi.pcf`, measured with
-`node tools/speed.mjs --system --hdmi`, checked by `tests/hdmi-check.mjs`. It
+video over an HDMI connector: [`rtl/video/tmds.sv`](../rtl/video/tmds.sv), [`rtl/video/tmds_rom.sv`](../rtl/video/tmds_rom.sv)
+(generated by [`tools/gen-tmds.js`](../tools/gen-tmds.js)), pins in [`tools/fpga-hdmi.pcf`](../tools/fpga-hdmi.pcf), measured with
+`node tools/speed.mjs --system --hdmi`, checked by [`tests/hdmi-check.mjs`](../tests/hdmi-check.mjs). It
 has not been tried on a monitor. There is no audio, and DDC and hot plug detect
 are not connected.
 

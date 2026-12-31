@@ -180,7 +180,7 @@ plug is touched by people.  Worth leaving footprints.
 
 ## Parts
 
-Each needs its datasheet in `board/datasheets/` and a line in `board/README.md`.
+Each needs its datasheet in `board/datasheets/` and a line in [`board/README.md`](../board/README.md).
 
 | part | what | status |
 |---|---|---|

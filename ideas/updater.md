@@ -1,7 +1,7 @@
 # The updater: Model B's flash, written from a PC
 
 Model B has no FT2232H, so without this its flash takes a test clip.  The
-USB-C's data goes to the FPGA, and `b-updater` (`tools/builds.mjs`),
+USB-C's data goes to the FPGA, and `b-updater` ([`tools/builds.mjs`](../tools/builds.mjs)),
 bitstream 3, is a USB device there.
 
 ## Decided
@@ -16,7 +16,7 @@ bitstream 3, is a USB device there.
   sound, no host on the USB-A sockets, static branch prediction.
 - **Bitstream 3, in section 1 of the flash, and its program in section 3**, with an entry the
   chooser shows like any program's: `CHOOSER_UPDATER` in
-  `crt/include/fructus/chooser.h`.  The chooser starts it when J11's pins 3-4
+  [`crt/include/fructus/chooser.h`](../crt/include/fructus/chooser.h).  The chooser starts it when J11's pins 3-4
   are fitted.
 - **A Model B's owner needs a clip once**, to put the first image in the
   flash, and a Model A's never.  That is what the rest of these are for.
@@ -91,26 +91,26 @@ Model A has no J11, so there an autostart is undone with iceprog too.
 
 ## Done
 
-- `rtl/usbfs.sv`, `ROLE = 1`: the engine; its header has the registers.
-  `tests/usbdev-check.mjs` has a host talk to it, and
-  `tests/updater-check.mjs` the whole system through its pins.
+- [`rtl/usbfs.sv`](../rtl/usbfs.sv), `ROLE = 1`: the engine; its header has the registers.
+  [`tests/usbdev-check.mjs`](../tests/usbdev-check.mjs) has a host talk to it, and
+  [`tests/updater-check.mjs`](../tests/updater-check.mjs) the whole system through its pins.
 - 4943 cells of 5280 and 20 block RAMs; the engine is about 440 of the
   cells.  4 seeds, median 28.04 MHz, best 28.56, against 25.2.
 - Its answers begin 4.7 to 6.1 bits after the host's packet, in simulation
   and without the pads' and the cable's delays; the limit is 6.5.
 
-- **The simulator has the port**: `tools/usbdev.js`, held to the RTL by random
-  sequences run on both in `tests/usbdev-check.mjs`, and
-  `tools/usb-host.js`, a PC's side of endpoint 0.  `tools/fcc-run.mjs
+- **The simulator has the port**: [`tools/usbdev.js`](../tools/usbdev.js), held to the RTL by random
+  sequences run on both in [`tests/usbdev-check.mjs`](../tests/usbdev-check.mjs), and
+  [`tools/usb-host.js`](../tools/usb-host.js), a PC's side of endpoint 0.  `tools/fcc-run.mjs
   --usb-host FILE` runs a program against a session written with it.
-  `crt/include/fructus/usbdev.h` is the program's side, and `tests/usbdev.c` a
+  [`crt/include/fructus/usbdev.h`](../crt/include/fructus/usbdev.h) is the program's side, and [`tests/usbdev.c`](../tests/usbdev.c) a
   device that uses it.
 - What that found: a PC that missed the ACK to a SETUP sends it again over the
   one being read, and the program could not tell.  The token now clears the
   old event, and the new one's sets the reading back to the first byte.
 
 - **The program's USB side, and packages in any section**:
-  `updater/updater.c`, and `tests/dfu-check.mjs`, a PC's side as DFU 1.1 has
+  [`updater/updater.c`](../updater/updater.c), and [`tests/dfu-check.mjs`](../tests/dfu-check.mjs), a PC's side as DFU 1.1 has
   it.  No real `dfu-util` has talked to it yet.  A section is erased whole
   before a package goes in, in two 64 KB blocks, so that it then holds the
   file and nothing else; but a program over one of the same name keeps the
@@ -125,19 +125,19 @@ Model A has no J11, so there an autostart is undone with iceprog too.
   The copy is read back, and tried three times.  Section 0 keeps the boot header
   it had.  That a file is the one that was meant, byte for byte, is for
   `dfu-util`, by the CRC in the file's DFU suffix.
-- **The files**: `tools/package.mjs`, `just packages`.  A build's bitstream whose
+- **The files**: [`tools/package.mjs`](../tools/package.mjs), `just packages`.  A build's bitstream whose
   commit had another boot address is refused.
 - **The USB IDs**, 1209:fc75, from pid.codes, this updater's alone: a program
   that is a USB device needs its own.  The packages' suffix has them, so that
-  `dfu-util` sends one to nothing else, and `tools/udev/60-fructus.rules`, in
+  `dfu-util` sends one to nothing else, and [`tools/udev/60-fructus.rules`](../tools/udev/60-fructus.rules), in
   the .deb, lets it run without root.
-- **The screen**, `updater/screen.cc`: the 32 sections by name, J11's pins 1-2,
+- **The screen**, [`updater/screen.cc`](../updater/screen.cc): the 32 sections by name, J11's pins 1-2,
   what is being done and how far, why a file was refused, and a red band
   while the board must not be unplugged.  A copy into place starts only once
   that is on the screen, and if it fails the band stays.  While a file is
   received the bar is of the section's 128 KB, as DFU doesn't say how long the
   file is.  It is drawn a row at a time between packets, and 128 KB still
-  takes 1.2 s.  `tests/updater-screen-check.mjs` reads the text off the frames.
+  takes 1.2 s.  [`tests/updater-screen-check.mjs`](../tests/updater-screen-check.mjs) reads the text off the frames.
 
 ## To do
 

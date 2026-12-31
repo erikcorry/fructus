@@ -3,7 +3,7 @@
 ld and ld8 write their register as its word arrives, from the memory's port,
 and never stop dispatch (rtl/cpu.sv, THE MEMORY SEQUENCER).  pop and ldm can
 do the same.  It works and costs little, but gains almost nothing today, so
-it is kept here: `ideas/two-cycle-pop.patch`, on top of the commit that made
+it is kept here: [`ideas/two-cycle-pop.patch`](two-cycle-pop.patch), on top of the commit that made
 ld and ld8 two cycles.  It leaves out the generated rtl/classify.sv and
 rtl/ucode.sv: `npm run rtl` after applying it.
 

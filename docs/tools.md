@@ -7,15 +7,15 @@
 | `npm run sim -- <bin>` | runs a flat binary. `--trace`, `--pc`, `--sp`, `--max` |
 | `just profile <prog> [<prog2>]` | where a compiled program's cycles go — by function, kind of cost, mnemonic and, with `-g`, source line — or two builds compared row by row. `--from`/`--to` a symbol, `--per`, `--lines`, `--kinds` |
 | `just bench [<compiler>] [flags]` | five small C kernels in `tests/bench`, their cycles and bytes, for weighing a compiler change |
-| `npm run map` | the opcode map: `build/opcodes.html` and `docs/opcodes.svg` |
-| `npm run manual` | the instruction set reference, `docs/fructus-isa.pdf`, from the spec |
-| `npm run map6502` | the same map for the NMOS 6502: `build/6502.html` and `docs/6502.svg` |
+| `npm run map` | the opcode map: `build/opcodes.html` and [`docs/opcodes.svg`](opcodes.svg) |
+| `npm run manual` | the instruction set reference, [`docs/fructus-isa.pdf`](fructus-isa.pdf), from the spec |
+| `npm run map6502` | the same map for the NMOS 6502: `build/6502.html` and [`docs/6502.svg`](6502.svg) |
 | `npm run rtl` | the generated files in `rtl/`, from the spec |
 | `npm test` | everything, `npm run check` included |
 | `just bitstream <build>` | a ready-made build's bitstream, `build/bitstreams/<build>.bin`: see [Builds](#builds). `--list` has them |
-| `just flash-image <build> <prog.bin> <out>` | that bitstream and a program from `tools/fcc` as a flash image for iceprog. `--entry entry.json` adds a chooser entry and its program, `--full` pads to the whole 4 MB |
+| `just flash-image <build> <prog.bin> <out>` | that bitstream and a program from [`tools/fcc`](../tools/fcc) as a flash image for iceprog. `--entry entry.json` adds a chooser entry and its program, `--full` pads to the whole 4 MB |
 | `just release <version>` | a release's files but for the `.deb`s: see [Builds](builds-and-performance.md) |
-| `tools/flash-section.sh <section> <file.pkg>` | one of `tools/package.mjs`'s packages into one section of Model A's flash, by iceprog. A program's storage stays as it is; `--data` replaces it too, for a first install or over another program |
+| `tools/flash-section.sh <section> <file.pkg>` | one of [`tools/package.mjs`](../tools/package.mjs)'s packages into one section of Model A's flash, by iceprog. A program's storage stays as it is; `--data` replaces it too, for a first install or over another program |
 | `just chooser [<build>]`, `just chooser-show` | [the chooser](../chooser/README.md) and its demo entries as a flash image; on the simulator in a window, with `fcc-run --tty`, so that the terminal entry gets a shell: until the chooser's soft boot its UART lines go to stderr and the shell waits |
 
 Heading for hardware: [docs/fpga-toolchain.md](fpga-toolchain.md) are the
@@ -37,7 +37,7 @@ point formats.
 Unusually, the calling convention depends on the arity. `r2` and `r3` are caller-saved
 when the function takes an argument in them and callee-saved when it does not —
 a static approximation of interprocedural register allocation.
-`isa/abi.s` has the arguments for and against.  So far it's working great.
+[`isa/abi.s`](../isa/abi.s) has the arguments for and against.  So far it's working great.
 
 - r0: caller save
 - r1: caller save
@@ -59,7 +59,7 @@ in the low bit of r5 and `sei` puts it back, so that we can use the same
 routines in interrupt handlers where they are not really needed, since nothing
 can interrupt.
 
-For longer sequences, `fructus/atomic.h` also has avr-libc's `ATOMIC_BLOCK`.
+For longer sequences, [`fructus/atomic.h`](../crt/include/fructus/atomic.h) also has avr-libc's `ATOMIC_BLOCK`.
 
 ### The C library and the drivers in it
 
@@ -75,25 +75,25 @@ the OS/driver functions.
 
 `libc.a` is built from:
 
-- `crt/libc.c`: strings, `ctype`, `strtol`, `qsort`, `printf`
-- `crt/malloc.c`: the heap
-- `crt/events.c`: the event queue and the event loop
-- `crt/events-uart.c`, `crt/events-line.c`, `crt/events-usb.c`: the drivers,
+- [`crt/libc.c`](../crt/libc.c): strings, `ctype`, `strtol`, `qsort`, `printf`
+- [`crt/malloc.c`](../crt/malloc.c): the heap
+- [`crt/events.c`](../crt/events.c): the event queue and the event loop
+- [`crt/events-uart.c`](../crt/events-uart.c), [`crt/events-line.c`](../crt/events-line.c), [`crt/events-usb.c`](../crt/events-usb.c): the drivers,
   one member each, for the UART's received bytes, the display's line
   interrupt and the USB port, each with the handler for its interrupt line
-- `crt/events-usb-keyboard.c`, `crt/events-usb-mouse.c`: keyboards and mice,
-  classes of the USB driver's (`crt/usb-class.h`), each linked only into a
+- [`crt/events-usb-keyboard.c`](../crt/events-usb-keyboard.c), [`crt/events-usb-mouse.c`](../crt/events-usb-mouse.c): keyboards and mice,
+  classes of the USB driver's ([`crt/usb-class.h`](../crt/usb-class.h)), each linked only into a
   program that asks for it
-- `crt/pointer.c`: a mouse pointer, an arrow in sprite 0, for a program that
+- [`crt/pointer.c`](../crt/pointer.c): a mouse pointer, an arrow in sprite 0, for a program that
   wants one
-- `crt/vectors.s`: the interrupt vector table, linked into any program that
+- [`crt/vectors.s`](../crt/vectors.s): the interrupt vector table, linked into any program that
   uses the event queue, on any linker script, and always by
-  `ld/fructus-writethru.ld`: each interrupt line goes to its driver's
+  [`ld/fructus-writethru.ld`](../ld/fructus-writethru.ld): each interrupt line goes to its driver's
   handler, and every fault halts
-- `crt/new.cc`: `operator new` and `delete`, non-throwing
+- [`crt/new.cc`](../crt/new.cc): `operator new` and `delete`, non-throwing
 - `libc/*.s`: `memcpy`, `memset`, `setjmp` and the rest in assembly
 
-`crt/crt0.s` is the startup code, linked separately.
+[`crt/crt0.s`](../crt/crt0.s) is the startup code, linked separately.
 
 The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 `string.h`, ...) and the machine's own, in `crt/include/fructus/`:
@@ -102,9 +102,9 @@ The headers are in `crt/include`: the standard ones (`stdio.h`, `stdlib.h`,
 |---|---|---|
 | `uart.h` | the serial line: send, receive, baud rate | inline in the header; `putchar`, and so `printf`, is in `libc.a` |
 | `atomic.h` | none: `ATOMIC_BLOCK`, a block with interrupts off | inline |
-| `events.h` | the event queue and event loop, and the drivers that feed it: UART bytes and display lines | `libc.a`: `crt/events.c` and a member per driver |
+| `events.h` | the event queue and event loop, and the drivers that feed it: UART bytes and display lines | `libc.a`: [`crt/events.c`](../crt/events.c) and a member per driver |
 | `display.h` | the display's registers and frame buffers | inline |
-| `pointer.h` | a mouse pointer in sprite 0, moved by the mouse's events | `libc.a`: `crt/pointer.c` |
+| `pointer.h` | a mouse pointer in sprite 0, moved by the mouse's events | `libc.a`: [`crt/pointer.c`](../crt/pointer.c) |
 | `io.h` | loading the registers the hardware changes | inline |
 | `cycles.h` | the cycle counter | inline |
 | `spi.h` | the SPI port and the flash on it | inline |
@@ -144,15 +144,15 @@ int main (void)
 The event type comes from a function, not a constant, because calling it is
 what links the driver.  Each device has an interrupt line of its own, and
 the processor enters each line at a vector of its own (`[cpu.irq]` in
-`isa/fructus.toml`), so no handler reads a status to find out why it ran.
-`crt/vectors.s` jumps from each line's slot to a handler named after the
+[`isa/fructus.toml`](../isa/fructus.toml)), so no handler reads a status to find out why it ran.
+[`crt/vectors.s`](../crt/vectors.s) jumps from each line's slot to a handler named after the
 line, `__irq_uart_rx` say, which it defines weakly, to halt.  Each driver
 is a member of `libc.a` of its own that defines its line's handler and its
 getter, and the linker takes a member only for a symbol the program uses.
 So the program gets the drivers whose getters it calls and no others, and
 their handlers replace the weak ones.  A getter also turns its device's
 interrupt on, and it comes once `events_run` or `events_start` turns
-interrupts on.  `teletext/main.cc` is written this way.  A program that takes its events itself, as the terminal
+interrupts on.  [`teletext/main.cc`](../teletext/main.cc) is written this way.  A program that takes its events itself, as the terminal
 does while it draws, calls the getters and `events_start()` and then
 `event_next()`.  One that wants a different vector table defines `__vectors`
 in its own, and the library's is left out.

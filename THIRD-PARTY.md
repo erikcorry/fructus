@@ -6,14 +6,14 @@ others, or follow their work, and stay under their own licences.
 | Part | From | Licence |
 |---|---|---|
 | the FPGA, flash and FTDI circuit of `board/` and `board-b/` | follows tinyVision.ai's [UPduino v3.01](https://github.com/tinyvision-ai-inc/UPduino-v3.0) | MIT, below |
-| `terminal/font5.cc`, the 5x8 font, also in the chooser | [Spleentt](https://github.com/tommythorn/spleentt-5x8-font), from Spleen; its Latin-1 from X11's misc-fixed | BSD 2-clause, below; X11's is public domain |
-| `terminal/font.cc`, the terminal's font, also in the updater | X11's misc-fixed 9x15 | public domain |
-| `teletext/font.cc` | bedstead's SAA5050 glyphs | CC0 |
-| `crt/malloc.c`, and so every C program that allocates | cmpctmalloc, by the Dartino project and Toitware | BSD 3-clause, [`crt/LICENSE.dartino`](crt/LICENSE.dartino) |
+| [`terminal/font5.cc`](terminal/font5.cc), the 5x8 font, also in the chooser | [Spleentt](https://github.com/tommythorn/spleentt-5x8-font), from Spleen; its Latin-1 from X11's misc-fixed | BSD 2-clause, below; X11's is public domain |
+| [`terminal/font.cc`](terminal/font.cc), the terminal's font, also in the updater | X11's misc-fixed 9x15 | public domain |
+| [`teletext/font.cc`](teletext/font.cc) | bedstead's SAA5050 glyphs | CC0 |
+| [`crt/malloc.c`](crt/malloc.c), and so every C program that allocates | cmpctmalloc, by the Dartino project and Toitware | BSD 3-clause, [`crt/LICENSE.dartino`](crt/LICENSE.dartino) |
 | the schematics' symbols and most of the boards' footprints | KiCad's libraries | CC-BY-SA 4.0, with KiCad's exception for designs that use them |
 | `tests/coremark/` | EEMBC's CoreMark | Apache 2.0, and [`LICENSE.md`](tests/coremark/LICENSE.md) for the name |
 | `tests/spec92/` | espresso, eqntott, compress and the Independent JPEG Group's libjpeg | each its own: [`tests/spec92/README.md`](tests/spec92/README.md) |
-| `vendor/gcc`, `vendor/binutils-gdb`, submodules | GNU | GPL 3, and the GCC Runtime Library Exception for libgcc |
+| [`vendor/gcc`](vendor/gcc), [`vendor/binutils-gdb`](vendor/binutils-gdb), submodules | GNU | GPL 3, and the GCC Runtime Library Exception for libgcc |
 
 ## UPduino
 

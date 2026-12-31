@@ -39,7 +39,7 @@ not three with a 1.36k).
 **Chosen:** eight 270 Ω 0603 resistors in a row.  No 270 Ω 0402, nor a
 resistor array, is a basic part.  The row is twice as wide as the socket's
 TMDS pins, which is why the FPGA sits 6 mm further back (`FPGA_DY` in
-`gen-pcb.py`), to give the lanes room to fan out.
+[`gen-pcb.py`](gen-pcb.py)), to give the lanes room to fan out.
 
 **At a larger run:** 0402s or two 4-resistor arrays, and a tighter layout.
 

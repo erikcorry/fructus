@@ -6,7 +6,7 @@ the boot switches, the Qwiic socket and the FT2232H, so there is no console.
 USB-C's data goes to the FPGA, as a device (a bootloader) or, with the board
 powered from J9, as a host; never J9's 5 V and a USB-C supply at once.  The
 flash is written in place with a SOIC-8 test clip, the FPGA held in reset by
-a jumper on J10's pins 3 and 4: `CLIP` in `gen-pcb.py` keeps the top clear
+a jumper on J10's pins 3 and 4: `CLIP` in [`gen-pcb.py`](gen-pcb.py) keeps the top clear
 round U3.  J11 has two jumpers for software, on FPGA pins 2 and 3, each
 pulled up: 1-2 fitted lets the updater write slot 0, the chooser's
 bitstream, and 3-4 fitted starts the updater from the chooser at power-on.
@@ -18,7 +18,7 @@ The Pmod socket, J7, has a bus of its own, apart from the flash's, with all four
 data lines and three selects, for the
 [QSPI Pmod](https://github.com/mole99/qspi-pmod): a flash and two 8 MB PSRAMs.
 The bitstreams don't drive these pins yet, and the socket does nothing until
-they do: `tools/fpga-system.sv` has the header on the flash's pins, as Model A.
+they do: [`tools/fpga-system.sv`](../tools/fpga-system.sv) has the header on the flash's pins, as Model A.
 
 | J7 | Pmod's | FPGA pin | net |
 |---:|---|---:|---|
@@ -32,37 +32,37 @@ they do: `tools/fpga-system.sv` has the header on the flash's pins, as Model A.
 | 10 | PSRAM B select | 4 | `spi_cs2_n` |
 
 Parts keep Model A's references, with gaps.  The layout is placed,
-not routed; the rest of this file, and `RUN-SIZE.md`, are still Model A's.
+not routed; the rest of this file, and [`RUN-SIZE.md`](RUN-SIZE.md), are still Model A's.
 
 # The board
 
-`gen-schematic.py` writes `fructus.kicad_sch` and `jlc/fructus-jlc-bom.csv`, the BOM
-for JLC's assembly: fitted parts only, matched by LCSC number.  `BOM.md` is the
+[`gen-schematic.py`](gen-schematic.py) writes `fructus.kicad_sch` and `jlc/fructus-jlc-bom.csv`, the BOM
+for JLC's assembly: fitted parts only, matched by LCSC number.  [`BOM.md`](BOM.md) is the
 same list to read, with links to each part at LCSC and JLC, and the parts not
 fitted.
-`RUN-SIZE.md` lists the choices made because the board is made a few at a time,
+[`RUN-SIZE.md`](RUN-SIZE.md) lists the choices made because the board is made a few at a time,
 which a larger run would make differently.
 `gen-footprints.py` writes `lib/fructus.pretty`, the footprints KiCad's library
 doesn't have as the makers draw them.  Edit the scripts, not those files.
 
-`gen-pcb.py` builds a new `fructus.kicad_pcb` with the parts placed and no
+[`gen-pcb.py`](gen-pcb.py) builds a new `fructus.kicad_pcb` with the parts placed and no
 tracks, so running it throws the routing away: only the supply links from the
 chips to their decoupling on the back, and the USB-C socket's far VBUS pad to
 the ESD chip, are laid.  It also places each part's
 label on the silkscreen clear of pads, holes and the other labels, or, where
 the parts are packed too tightly for one, on the fab layer (the assembly
-drawing).  On the back's silkscreen it puts `art/opcode-artwork.png`, a
+drawing).  On the back's silkscreen it puts [`art/opcode-artwork.png`](art/opcode-artwork.png), a
 stylised opcode map, 0.2 mm a pixel, where it covers no part, pad or hole: it
-stops if a change of layout puts one under it.  `held.json` keeps the small
+stops if a change of layout puts one under it.  [`held.json`](held.json) keeps the small
 parts where the routed board has them, and the HDMI lanes' tracks: take the
 parts in a change's way out of it and only they are placed afresh.
-`gen-pcb.py hold` writes it again from the finished board.  `route-pcb.py` then routes it with Freerouting, about three minutes
+`gen-pcb.py hold` writes it again from the finished board.  [`route-pcb.py`](route-pcb.py) then routes it with Freerouting, about three minutes
 at the Pi 4's 85 x 56 mm, balances the tracks into small parts' pads against
 tombstoning, takes out the router's dead stubs and vias, splits tracks where
 another ends on their middle (KiCad calls those dangling), and stitches the
 back's ground fill to layer 2's plane with vias.
 
-`gen-jlc.py` then writes JLC's order files into `jlc/`: `fructus-gerbers.zip`
+[`gen-jlc.py`](gen-jlc.py) then writes JLC's order files into `jlc/`: `fructus-gerbers.zip`
 (gerbers and drill files) and `fructus-cpl.csv` (the placements of the BOM's
 parts).  With `fructus-jlc-bom.csv` those are the three files an assembled
 order takes.  They are committed, so ordering the board needs none of the
@@ -72,7 +72,7 @@ JLC fits its own model of each part, by LCSC number, and its models don't all
 agree with KiCad's footprints about where a part's origin is or which way is
 0 degrees.  KiCad's own CPL put 18 of the first order's parts on wrong:
 turned a quarter or a half turn, or off their pads by up to 2 mm.  Its 2D and
-3D previews after the upload show that, and the fixes are in `gen-jlc.py`:
+3D previews after the upload show that, and the fixes are in [`gen-jlc.py`](gen-jlc.py):
 `TURN` turns a part by its LCSC number and `MIDDLE` places it at the middle of
 its pads.  The purple dot there is pin 1 of JLC's footprint, the one to go by;
 the white dot, where there is one, is only the model's.  A part with a
@@ -85,8 +85,8 @@ The scripts need (`just install-board-deps` installs the first two):
 | what | for | from |
 |---|---|---|
 | KiCad 9 | `kicad-cli` and Python's `pcbnew` module, in every script.  KiCad 9 cannot open a board KiCad 10 has saved | apt, `kicad` |
-| Java 25 | Freerouting; `route-pcb.py` runs `/usr/lib/jvm/java-25-openjdk-amd64/bin/java` | apt, `openjdk-25-jre-headless` |
-| Freerouting 2.6.0 | the router; `route-pcb.py` runs `~/bin/freerouting-2.6.0.jar` | <https://github.com/freerouting/freerouting/releases/tag/v2.6.0> |
+| Java 25 | Freerouting; [`route-pcb.py`](route-pcb.py) runs `/usr/lib/jvm/java-25-openjdk-amd64/bin/java` | apt, `openjdk-25-jre-headless` |
+| Freerouting 2.6.0 | the router; [`route-pcb.py`](route-pcb.py) runs `~/bin/freerouting-2.6.0.jar` | <https://github.com/freerouting/freerouting/releases/tag/v2.6.0> |
 
 Parts are chosen partly for their documentation: a full drawing from the
 maker, ideally with a footprint in KiCad's library made from it.

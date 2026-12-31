@@ -42,7 +42,7 @@ four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
     HDMI, which is plain DVI, and the screen is on VGA as well.
   - **The same programs:** they take the same cycles as on `b-game` and play
     at the same pitch and speed.
-  - **Full-speed USB:** `rtl/usbfs.sv`, as in `b-chooser`, for controllers.
+  - **Full-speed USB:** [`rtl/usbfs.sv`](../rtl/usbfs.sv), as in `b-chooser`, for controllers.
     `b-game` has no room for it, so a game meant for both boards can count on
     low-speed devices only.
 - **`a-embedded`** has no display.
@@ -69,13 +69,13 @@ four of its SPRAMs: two are the processor's 64 KB and two the frame buffers.
     984 Hz square wave at a quarter of full scale. No full sound engine.
   - **Both screens:** `FRUCTUS_VGA` beside `FRUCTUS_HDMI` puts the same pixel
     byte on the DACs and into HDMI's ROM in the same cycle, at the PLL's
-    25.2 MHz, 0.1% over VGA's 25.175. `tests/hdmi-check.mjs` holds both
+    25.2 MHz, 0.1% over VGA's 25.175. [`tests/hdmi-check.mjs`](../tests/hdmi-check.mjs) holds both
     outputs to the single-output builds, cycle for cycle.
 - **`b-chooser`** is Model B's bitstream 0, with the same chooser program.
   - **Hardware:** HDMI without sound, both USB connectors and the SPI port.
 - **`b-updater`** is Model B's bitstream 3, for writing the flash from a PC on
   the USB-C with `dfu-util`: [`ideas/updater.md`](../ideas/updater.md).
-  - **Hardware:** the same `rtl/usbfs.sv`, as a device instead of a host, so
+  - **Hardware:** the same [`rtl/usbfs.sv`](../rtl/usbfs.sv), as a device instead of a host, so
     the USB-A sockets do nothing. The chooser starts it when J11's pins 3-4
     are fitted.
 
@@ -89,8 +89,8 @@ just flash-image b-game build/game.bin build/flash.bin
 iceprog build/flash.bin        # Model A, through its FT2232H
 ```
 
-`tools/bitstream.mjs` synthesises a build the same way `tools/speed.mjs`
-measures it (through `tools/fpga.mjs`). It then places it at seeds 1 to 8
+[`tools/bitstream.mjs`](../tools/bitstream.mjs) synthesises a build the same way [`tools/speed.mjs`](../tools/speed.mjs)
+measures it (through [`tools/fpga.mjs`](../tools/fpga.mjs)). It then places it at seeds 1 to 8
 and keeps the seed with the most margin. Each build has one or two clocks to
 meet: the processor's, and for HDMI the 126 MHz serial clock. A seed's margin
 is how far its tightest clock is over its target, as a percentage. nextpnr
@@ -98,13 +98,13 @@ places the same netlist at the same seed the same way, so the same commit and
 tools give the same bitstream. `b-game.txt` records the commit, the seed and
 its margin, the clocks reached and the cells used.
 
-`tools/flash-image.mjs` lays out the chooser's flash layout:
+[`tools/flash-image.mjs`](../tools/flash-image.mjs) lays out the chooser's flash layout:
 
 | Address | Contents |
 |---|---|
 | 0 | icemulti's header, with the addresses of all four bitstreams, and bitstream 0 |
 | 0x020000 | with `--slot 3`, the updater's bitstream, after an 8 KB descriptor with its name and version |
-| 0x042000 | the program's 64 KB, which `rtl/spiboot.sv` loads at power-up and whenever the soft boot button is held: the chooser |
+| 0x042000 | the program's 64 KB, which [`rtl/spiboot.sv`](../rtl/spiboot.sv) loads at power-up and whenever the soft boot button is held: the chooser |
 | 0x060000 | with `--updater`, the updater |
 | 0x080000 | with `--slot 1` and `--slot 2`, bitstreams for programs that need them, the second at 0x0a0000 |
 | 0x0c0000 | with `--entry`, the other programs, up to 26 |
@@ -114,7 +114,7 @@ without a clip, is in the first 512 KB: the updater writes there only with a
 jumper fitted, and the flash's own protect bits can guard exactly that much.
 
 Every program has a 128 KB section to itself, with all that belongs to it: its 8 KB descriptor for the chooser, from
-`tools/chooser-entry.mjs`, its 64 KB memory image, and 56 KB of storage for
+[`tools/chooser-entry.mjs`](../tools/chooser-entry.mjs), its 64 KB memory image, and 56 KB of storage for
 whatever it likes. The section's first 8 bytes are a magic number, by
 which the chooser finds what is there. A section can also be a package of
 data, up to 120 KB after the same descriptor, for a program that needs more:
@@ -151,20 +151,20 @@ current commit's, and puts them in `build/release/v0.3.1/` with everything else
 to attach to the release beside the toolchain's `.deb`: the packages, and
 `model-a-flash.bin`, a whole flash for a new Model A. To make a release:
 
-1. Write what is new in `release/v0.3.1.md`, and commit.
+1. Write what is new in [`release/v0.3.1.md`](../release/v0.3.1.md), and commit.
 2. `sh tools/make-deb.sh`, which builds the `.deb` and tries it: CI does the
    same only once there is a tag.
 3. `just release v0.3.1`.
 4. Tag and push. CI builds and tests the `.deb`s and publishes the release,
-   with that text and `release/files.md`, which says how to use the files.
+   with that text and [`release/files.md`](../release/files.md), which says how to use the files.
 5. Attach the files, with `gh release upload` or in a browser.
 
 ## Performance
 
 [CoreMark](../tests/coremark/) v1.01, EEMBC's sources unmodified (`coremark.md5`
 checks them), built with this repository's GCC and run on the simulator.
-The cycles are the I/O page's counter, which `tests/cpu-check.mjs` holds to
-`rtl/cpu.sv`'s at every load, so they are the hardware's cycles rather than
+The cycles are the I/O page's counter, which [`tests/cpu-check.mjs`](../tests/cpu-check.mjs) holds to
+[`rtl/cpu.sv`](../rtl/cpu.sv)'s at every load, so they are the hardware's cycles rather than
 an estimate. Every build passes EEMBC's validation: ten seconds of run
 time, and the known CRCs for both the performance and validation seeds.
 
@@ -184,7 +184,7 @@ each ready-made build's figure, at its clock and with its predictor. Bytes are t
 the 16×16 multiply in the DSPs; with `-mno-mul`, for a part without one, a
 multiply is a shift-and-add call. GCC 16.2.1, `MEM_METHOD` `MEM_STACK`. `just coremark` regenerates the
 table, in about seven minutes, and `just profile` shows where the cycles go —
-`tools/profile.mjs` has CoreMark at `-Os` against `-O2` as its example.
+[`tools/profile.mjs`](../tools/profile.mjs) has CoreMark at `-Os` against `-O2` as its example.
 CoreMark® is a trademark of EEMBC.
 
 [FructusMark](../tests/fructusmark/README.md) puts CoreMark, SOM++'s DeltaBlue
@@ -203,10 +203,10 @@ it compares the cores at equal clocks.
 
 ### A smaller, slower core
 
-`rtl/micro/cpu.sv` is a microcoded processor (the µ core) that runs the same programs as
-`rtl/cpu.sv` in a fifth of the cells, at about half the speed. `micro: true` in a
-build's options (`tools/fpga.mjs`) puts it in a system, and `--micro` selects
-it in `tools/speed.mjs`, `tools/fcc-run.mjs` and `just fructusmark`. No
+[`rtl/micro/cpu.sv`](../rtl/micro/cpu.sv) is a microcoded processor (the µ core) that runs the same programs as
+[`rtl/cpu.sv`](../rtl/cpu.sv) in a fifth of the cells, at about half the speed. `micro: true` in a
+build's options ([`tools/fpga.mjs`](../tools/fpga.mjs)) puts it in a system, and `--micro` selects
+it in [`tools/speed.mjs`](../tools/speed.mjs), [`tools/fcc-run.mjs`](../tools/fcc-run.mjs) and `just fructusmark`. No
 ready-made build uses it yet. Measured on 2026-12-28, sixteen seeds each:
 
 | | Pipelined | Microcoded |
@@ -221,9 +221,9 @@ ready-made build uses it yet. Measured on 2026-12-28, sixteen seeds each:
 
 - **Bootable is the least that runs on a board:** the processor, its full
   64 KB, and the loader that fills them from the flash at power-up
-  (`rtl/spiboot.sv`), with no peripherals. `node tools/speed.mjs --boot`
+  ([`rtl/spiboot.sv`](../rtl/spiboot.sv)), with no peripherals. `node tools/speed.mjs --boot`
   measures it, and `--boot --micro` the µ core's.
-- **It has the same multiply**, `rtl/mul.sv` and its two DSPs, which costs it
+- **It has the same multiply**, [`rtl/mul.sv`](../rtl/mul.sv) and its two DSPs, which costs it
   19 cells. A multiply takes three cycles, or four with a 10-bit constant.
 - **It accesses memory a byte at a time**, so a word load or store is two
   accesses. A device's register still reads as one word.
@@ -234,5 +234,5 @@ ready-made build uses it yet. Measured on 2026-12-28, sixteen seeds each:
   always HDMI's 126 MHz serial clock: seven, six and four of the eight
   meet both.
 - **Half of its microcode's bits are not in the ROM** but made from the others
-  by 24 LUTs, which saves three block RAMs. `tools/micro-columns.cc` found
-  which; run it again if `tools/gen-micro.js` says its recipe no longer fits.
+  by 24 LUTs, which saves three block RAMs. [`tools/micro-columns.cc`](../tools/micro-columns.cc) found
+  which; run it again if [`tools/gen-micro.js`](../tools/gen-micro.js) says its recipe no longer fits.

@@ -39,14 +39,14 @@ They are four different kinds of work:
 
 ## How a run is checked
 
-`run.sh` builds each benchmark twice from the same sources: for the host
-with the system's gcc, and for Fructus with `tools/fcc`. The host's output is
+[`run.sh`](run.sh) builds each benchmark twice from the same sources: for the host
+with the system's gcc, and for Fructus with [`tools/fcc`](../../tools/fcc). The host's output is
 the reference. A Fructus run passes when its console output matches it byte
 for byte, as SPEC compares a run's output with the expected output. None
 prints a time, so a run's output is the same at any speed.
 
 **The input is out of the compiler's sight.** Every input file is turned
-into a C array by `embed.mjs`, in a translation unit of its own
+into a C array by [`embed.mjs`](embed.mjs), in a translation unit of its own
 (`build/spec92/NAME/files.c`), and the programs reach it only through the
 `mio_files` table, at run time. Nothing is built with -flto, so gcc never
 sees an input while compiling the code that processes it. `--gc-sections`
@@ -55,16 +55,16 @@ works after compilation and doesn't change that.
 ## The machine they run on
 
 There are no files and the C library has no input side, so
-`common/spec92.h` is forced in ahead of every source (`-include`). It
+[`common/spec92.h`](common/spec92.h) is forced in ahead of every source (`-include`). It
 renames stdio (`FILE`, `fopen`, `getc`, `fread`, `fscanf`, `fprintf`, `read`
-on descriptor 0...) to `common/mio.c`'s streams. A read stream runs over an
+on descriptor 0...) to [`common/mio.c`](common/mio.c)'s streams. A read stream runs over an
 embedded file. A write stream goes to the console or to memory, or checks
 each byte against a buffer. `getc` and `putc` are macros with a fast path
 into the buffer, as stdio's were in 1992. scanf is a subset: white space,
 literals, `%d %ld %u %s %c`. mio.c has no renames of its own, and it also
 gives Fructus BSD's `index` and `rindex`.
 
-`common/qsort.c` is a median-of-three quicksort. crt/libc.c's qsort is an
+[`common/qsort.c`](common/qsort.c) is a median-of-three quicksort. crt/libc.c's qsort is an
 insertion sort, which is fine for a test, but on eqntott it would measure
 the libc rather than the CPU. Both builds use ours, because qsort isn't
 stable, and equal keys have to come out in the same order on both or the
@@ -77,7 +77,7 @@ linked with `--gc-sections`, as an embedded build would be.
 
 ### Room to grow
 
-Each program has its own memory layout, set by `ld/fructus-sim.ld`'s
+Each program has its own memory layout, set by [`ld/fructus-sim.ld`](../../ld/fructus-sim.ld)'s
 `__stack_top` and `__heap_end`. **Each has room on both sides**, so a
 compiler whose code is a few per cent bigger, or a C library whose heap is
 a little hungrier, doesn't stop it linking or running. The heap a program
@@ -107,14 +107,14 @@ warnings off. The harnesses are new C, written for this directory.
 
 ### compress: compress 4.0
 
-`compress/compress.c` is 4.3BSD's `usr/src/ucb/compress/compress.c`,
+[`compress/compress.c`](compress/compress.c) is 4.3BSD's `usr/src/ucb/compress/compress.c`,
 `$Header: compress.c,v 4.0 85/07/30` (sccsid 5.9, Berkeley 5/11/86), from
 [unix-history-repo](https://github.com/dspinellis/unix-history-repo),
 branch BSD-4_3. It is the authors' public-domain code, and the version SPEC
 took. Fenced off: `main`, `copystat`, the signal catchers, `rindex`, and
 the file and signal headers. `writeerr` prints and exits.
 
-`compress/harness.c` does what `main` does around `compress()` and
+[`compress/harness.c`](compress/harness.c) does what `main` does around `compress()` and
 `decompress()`. It compresses the input into an 8K buffer, decompresses it
 through a checker that compares each byte with the input, four times, and
 prints the sizes and a CRC of the compressed data. **BITS is 12**, which is
@@ -127,7 +127,7 @@ of compress.c itself, as distributed. SPEC's was a larger text file.
 From [marlls1989/eqntott](https://github.com/marlls1989/eqntott), a mirror
 of code.google.com/p/eqntott: its packager's autoconf release of the 1981
 Berkeley code SPEC used, (C) Regents of the University of California. It is
-used here as BSD-licensed, as the packager does; see `eqntott/COPYING`.
+used here as BSD-licensed, as the packager does; see [`eqntott/COPYING`](eqntott/COPYING).
 `y.tab.c` is his pre-generated parser. Changed: the static tables, sized
 for 64K (`NINPUTS` 32, `NOUTPUTS` 32, `NPTERMS` 2048: `pts[]` alone was
 128K); the chunks of terms and nodes, 64 and 128 at a time rather than 1024
@@ -147,7 +147,7 @@ it has no room at all. `harness.c` runs eqntott's own `main` with
 
 From [classabbyamp/espresso-logic](https://github.com/classabbyamp/espresso-logic),
 a C99 port of the 1989 Berkeley Oct Tools 3.0 code, whose licence allows
-derivatives that keep its notice (`espresso/COPYING`). `main.c` and `main.h`
+derivatives that keep its notice ([`espresso/COPYING`](espresso/COPYING)). `main.c` and `main.h`
 are left out: main's option table reaches every mode espresso has, exact
 minimisation and signatures included. `harness.c` does instead what main
 does by default (`-Despresso`): main's defaults for the globals, getPLA's
@@ -187,7 +187,7 @@ comes out differently there than on its own: upstream does the same.
 This software is based in part on the work of the Independent JPEG Group:
 release 6b of 27-Mar-1998, from [ijg.org](https://www.ijg.org/files/),
 copyright (C) 1991-1998 Thomas G. Lane. Its README, which carries the
-licence, is in `jpeg/README`, unaltered. It is the decompression half, which
+licence, is in [`jpeg/README`](jpeg/README), unaltered. It is the decompression half, which
 is what SPEC95's ijpeg spent most of its time in. The files below were
 changed, as IJG's licence asks to be said:
 
@@ -220,7 +220,7 @@ by روتانا (Rotana), 2 September 2024,
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: decoded
 at 1/2 scale by IJG's djpeg, reduced by averaging 6×6 blocks to 78×91, and
 re-encoded by IJG's cjpeg at quality 75, which also drops the original's
-EXIF data. `jpeg/image.txt` says the same beside the file.
+EXIF data. [`jpeg/image.txt`](jpeg/image.txt) says the same beside the file.
 
 ## What isn't here
 
